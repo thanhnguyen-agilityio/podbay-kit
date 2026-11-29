@@ -1,0 +1,16 @@
+{
+  "project": "myproject",
+  "root": "projects",
+  "role_map": "roles/map.md",
+  "repos": [
+    {"name": "app", "forge": "url", "source": "git@gitlab.example.com:group/app.git", "branch": "develop"},
+    {"name": "team-notes", "forge": "gh", "source": "example-owner/team-notes", "branch": "main", "notes": true},
+    {"name": "podbay-kit", "forge": "gh", "source": "example-owner/podbay-kit", "branch": "main", "kit": true, "on": ["Laptop-1"]}
+  ],
+  "plugins": ["podbay@podbay-kit", "tools@podbay-kit"],
+  "sessions": [
+    {"repo": "team-notes", "ws": "src", "role": "orchestrator", "on": ["Laptop-1", "Desktop-2"]},
+    {"repo": "team-notes", "ws": "auto", "role": "supervisor", "on": ["Laptop-1"]},
+    {"repo": "podbay-kit", "ws": "src", "role": "kit", "on": ["Laptop-1"]}
+  ]
+}
