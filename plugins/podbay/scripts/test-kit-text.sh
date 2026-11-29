@@ -366,5 +366,10 @@ has   "pb-project-setup is started by the user only" skills/pb-project-setup/SKI
 has   "pb-project-setup asks before committing the role map" skills/pb-project-setup/SKILL.md 'Ask before committing it'
 lacks "pb-project-setup skill has no machine path" skills/pb-project-setup/SKILL.md '/Users/|/home/'
 
+has   "pb-orchestrator: an on-demand role gets ws-new, start, describe" skills/pb-orchestrator/SKILL.md '^3a\. .*On-demand role.*ws-new.*start.*describe'
+has   "pb-orchestrator: the on-demand role file is pasted at the top of the first brief" skills/pb-orchestrator/SKILL.md '^3a\. .*paste the full role file text at the top of the first brief'
+has   "pb-orchestrator: an on-demand session reads back its role and top 3 rules" skills/pb-orchestrator/SKILL.md '^3a\. .*read-back of its role and top 3 rules'
+has   "pb-project-setup runs describe after start" skills/pb-project-setup/SKILL.md 'podbay-dev describe'
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

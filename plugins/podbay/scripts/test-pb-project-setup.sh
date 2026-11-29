@@ -73,11 +73,17 @@ for c in 'bad forge|{"project":"p","repos":[{"name":"r","forge":"svn","source":"
          'role_map escaping the repo|{"project":"p","role_map":"../map.md","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","notes":true}]}' \
          'branch like an option|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"--force"}]}' \
          'root key is rejected|{"project":"p","root":"projects","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}]}' \
-         'project with a trailing newline|{"project":"p\\n","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}]}' \
-         'repo name with a trailing newline|{"project":"p","repos":[{"name":"r\\n","forge":"gh","source":"o/r","branch":"main"}]}' \
-         'ws with a trailing newline|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src\\n","role":"x"}]}' \
-         'role with a trailing newline|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x\\n"}]}' \
+         'project with a trailing newline|{"project":"p\n","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}]}' \
+         'repo name with a trailing newline|{"project":"p","repos":[{"name":"r\n","forge":"gh","source":"o/r","branch":"main"}]}' \
+         'ws with a trailing newline|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src\n","role":"x"}]}' \
+         'role with a trailing newline|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x\n"}]}' \
          'auto session without a role_map|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"auto","role":"x"}]}' \
+         'describe with a newline|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x","describe":"a\nb"}]}' \
+         'describe with a backtick|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x","describe":"a`b"}]}' \
+         'describe not a string|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x","describe":5}]}' \
+         'on_demand role with a trailing newline|{"project":"p","role_map":"roles/map.md","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","notes":true}],"roles":{"on_demand":["a\n"]}}' \
+         'on_demand without a role_map|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"roles":{"on_demand":["a"]}}' \
+         'roles not an object|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"roles":["a"]}' \
          'on not a list|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","on":"M2"}]}'; do
   eq "invalid manifest: ${c%%|*}" "$(py 'print(len(m.validate_manifest(json.loads(sys.argv[2]))) > 0)' "${c#*|}")" "True"
 done
@@ -100,6 +106,11 @@ mkdir -p "$D/lk"; printf 'old\n' > "$D/lk/target"; ln -s target "$D/lk/link"
 eq "atomic write: a symlinked file is written through to its target" "$(py 'm.write_atomic(sys.argv[2],"new\n"); import os; print(os.path.islink(sys.argv[2]), open(sys.argv[3]).read().strip())' "$D/lk/link" "$D/lk/target")" "True new"
 printf 'a\r\nb\r\n' > "$D/lk/crlf"
 eq "read_text keeps CRLF" "$(py 'print(repr(m.read_text(sys.argv[2])[0]))' "$D/lk/crlf")" "'a\\r\\nb\\r\\n'"
+
+eq "describe: 120 characters are valid, 121 are not" "$(py 'b=json.loads(sys.argv[2]); s=b["sessions"][0]
+s["describe"]="x"*120; a=m.validate_manifest(b); s["describe"]="x"*121; print(a, len(m.validate_manifest(b))>0)' "$GOOD")" "[] True"
+eq "missing role files: names every role with no file" "$(py 'print(m.missing_role_files(["a","b","a"],"/d",lambda p: p=="/d/a.md"))')" "['b']"
+eq "start lines: start, then describe with a quoted text" "$(py 'print("|".join(m.start_commands("p",[({"repo":"r","ws":"auto","role":"x","describe":"two words"},"/ck/p/src-02/r"),({"repo":"r","ws":"src","role":"y"},"/ck/p/src/r")])))')" "podbay-dev start p r --ws src-02|podbay-dev describe <session id> 'two words'|podbay-dev start p r --ws src"
 
 # ---- the script with fake tools in a fake HOME
 H="$D/home"; CK="$D/ck"; BIN="$D/bin"; R="$D/remotes"; LOG="$D/calls.log"
@@ -125,8 +136,9 @@ cat > "$D/seed-notes/roles/map.md" <<'EOM'
 - `~/elsewhere/proj-x` = supervisor @M2
 Keep this line.
 EOM
+for r in orchestrator supervisor kit app-feature; do printf '# Role: %s\n' "$r" > "$D/seed-notes/roles/$r.md"; done
 cat > "$D/seed-notes/podbay-project.json" <<'EOM'
-{"project":"proj","role_map":"roles/map.md",
+{"project":"proj","role_map":"roles/map.md","roles":{"on_demand":["app-feature"]},
  "repos":[
   {"name":"app","forge":"gh","source":"own/app","branch":"develop"},
   {"name":"notes","forge":"gh","source":"own/notes","branch":"main","notes":true},
@@ -134,7 +146,7 @@ cat > "$D/seed-notes/podbay-project.json" <<'EOM'
  "plugins":["podbay@podbay-kit"],
  "sessions":[
   {"repo":"notes","ws":"src","role":"orchestrator","on":["M2","Mac-mini"]},
-  {"repo":"app","ws":"auto","role":"supervisor","on":["M2"]},
+  {"repo":"app","ws":"auto","role":"supervisor","describe":"Supervises the build","on":["M2"]},
   {"repo":"kit","ws":"src","role":"kit","on":["M2"]}]}
 EOM
 seed notes; seed app develop; seed kit
@@ -205,6 +217,12 @@ grep -qx '.podbay/' "$CK/proj/src/kit/.git/info/exclude" && ok ".podbay/ is in .
 ! grep -q '^claude plugin install' "$LOG" && ok "plugins are never installed by the script" || bad "plugins are never installed by the script"
 ! grep -Eq 'auth login' "$LOG" && ok "no login is run" || bad "no login is run"
 [ ! -e "$H/.claude/settings.json" ] && ok "~/.claude/settings.json is never created" || bad "~/.claude/settings.json is never created"
+
+grep -q '^podbay-dev start proj notes --ws src$' "$D/o" && grep -q '^podbay-dev start proj app --ws src-01$' "$D/o" && ok "summary lists the start command per session (auto ws resolved)" || bad "summary lists the start command per session"
+grep -q "^podbay-dev describe <session id> 'Supervises the build'$" "$D/o" && ok "summary lists the describe command for a described session" || bad "summary lists the describe command"
+[ "$(grep -c '^podbay-dev describe' "$D/o")" = 1 ] && ok "no describe line for a session without describe" || bad "no describe line for a session without describe"
+! grep -q 'app-feature' "$MAPF" && [ ! -e "$CK/proj/src-02" ] && ok "an on-demand role gets no role-map line and no checkout" || bad "an on-demand role gets no role-map line and no checkout"
+! grep -q 'needs you.*role file' "$D/o" && ok "role files of the sessions and on-demand roles exist: no 'needs you'" || bad "role files exist"
 
 # run again: idempotent
 before="$(snap)"; runps "$MANIFEST" >"$D/o" 2>&1
@@ -322,6 +340,16 @@ git -C "$CK/proj4/src/notes" remote set-url origin https://github.com/other/note
 h1="$(shasum "$CK/proj4/src/notes/roles/map.md" | cut -c1-40)"
 runps "$D/m4.json" >"$D/o" 2>&1
 { grep -q '^needs you .*role map.*origin of the notes repo' "$D/o" && [ "$h1" = "$(shasum "$CK/proj4/src/notes/roles/map.md" | cut -c1-40)" ]; } && ok "notes repo with a wrong origin: role map not rewritten" || bad "notes repo with a wrong origin: role map not rewritten"
+
+# a role file that does not exist: needs you
+cat > "$D/m9.json" <<'EOM'
+{"project":"proj9","role_map":"roles/map.md","repos":[{"name":"notes","forge":"gh","source":"own/notes","branch":"main","notes":true}],
+ "roles":{"on_demand":["ghost"]},"sessions":[{"repo":"notes","ws":"src","role":"orchestrator"}]}
+EOM
+runps "$D/m9.json" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*role files: ghost' "$D/o" && ! grep -q 'needs you.*role files: orchestrator' "$D/o" && [ $rc -eq 1 ]; } && ok "missing role file of an on-demand role: 'needs you' (exit 1)" || bad "missing role file (rc=$rc)"
+runps "$D/m9.json" --check >"$D/o" 2>&1
+grep -q 'role files' "$D/o" && ok "--check also checks the role files" || bad "--check checks the role files"
 
 # machine name and checkouts folder are checked
 for mn in "My Mac" $'M2\nX' 'a`b'; do

@@ -13,6 +13,7 @@ import difflib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -82,6 +83,15 @@ def validate_manifest(d):
     pl = d.get("plugins", [])
     if not isinstance(pl, list) or not all(isinstance(x, str) and PLUGIN.fullmatch(x) for x in pl):
         errs.append("plugins: must be a list of <plugin>@<marketplace>")
+    rl = d.get("roles", {})
+    if not isinstance(rl, dict):
+        errs.append("roles: must be an object like {\"on_demand\": [...]}")
+    else:
+        od = rl.get("on_demand", [])
+        if not isinstance(od, list) or not all(isinstance(x, str) and ROLE.fullmatch(x) for x in od):
+            errs.append("roles.on_demand: must be a list of role names (lowercase letters, digits, hyphens)")
+        elif od and not rm:
+            errs.append("roles.on_demand: needs 'role_map' (the role files sit next to it)")
     ss = d.get("sessions", [])
     if not isinstance(ss, list):
         errs.append("sessions: must be a list")
@@ -97,6 +107,10 @@ def validate_manifest(d):
             errs.append("%s: 'ws' must be src, auto or src-NN" % w)
         if not isinstance(s.get("role"), str) or not ROLE.fullmatch(s["role"]):
             errs.append("%s: 'role' must be lowercase letters, digits and hyphens" % w)
+        if "describe" in s:
+            dsc = s["describe"]
+            if not isinstance(dsc, str) or not dsc.strip() or len(dsc) > 120 or any(c in dsc for c in "\n\r`"):
+                errs.append("%s: 'describe' must be one line of at most 120 characters, with no backtick" % w)
         if s.get("ws") == "auto" and not rm:
             errs.append("%s: ws 'auto' needs 'role_map' and a repo with notes: true" % w)
         on_ok(s, w)
@@ -200,6 +214,28 @@ def plain_kept(text, entries, home):
         if m and m.group(3) is None and os.path.normpath(_expand(m.group(1), home)) in paths:
             res.append(m.group(1))
     return res
+
+
+def missing_role_files(roles, roles_dir, exists=os.path.isfile):
+    """Roles (each once, in order) that have no <roles_dir>/<role>.md."""
+    seen, res = set(), []
+    for r in roles:
+        if r not in seen:
+            seen.add(r)
+            if not exists(os.path.join(roles_dir, r + ".md")):
+                res.append(r)
+    return res
+
+
+def start_commands(project, pairs):
+    """Lines the skill runs after the user's yes: start, then describe, per (session, checkout path)."""
+    out = []
+    for s, path in pairs:
+        ws = os.path.basename(os.path.dirname(path))
+        out.append("podbay-dev start %s %s --ws %s" % (project, s["repo"], ws))
+        if s.get("describe"):
+            out.append("podbay-dev describe <session id> %s" % shlex.quote(s["describe"]))
+    return out
 
 
 def plugin_installed(listing, name):
@@ -532,6 +568,22 @@ def step_role_map(rep, map_file, role_text, role_err, sessions, resolved, home, 
     print(diff, end="", flush=True)
 
 
+def step_role_files(rep, notes_co, role_map, roles, notes_planned):
+    rdir = os.path.join(notes_co, os.path.dirname(role_map))
+    item = "roles %s" % ", ".join(sorted(set(roles))) if roles else "roles"
+    if not os.path.isdir(notes_co):
+        if notes_planned:
+            rep.fix("role files", item, "check after clone")
+        else:
+            rep.add("role files", item, "needs you", "no notes checkout at %s" % notes_co)
+        return
+    missing = missing_role_files(roles, rdir)
+    if missing:
+        rep.add("role files", ", ".join(missing), "needs you", "no file %s/<role>.md; add it in the notes repo" % rdir)
+    else:
+        rep.add("role files", item, "ok", "every role has a file in %s" % rdir)
+
+
 def step_kit_env(rep, ck_project, repos, planned=(), origin_ok=None):
     origin_ok = origin_ok if origin_ok is not None else {}
     for r in repos:
@@ -676,6 +728,12 @@ def main(argv=None):
         rep.add("role map", map_file, "needs you", "origin of the notes repo does not match the manifest source; not rewritten")
     elif map_file:
         step_role_map(rep, map_file, role_text, role_err, sessions, resolved, home, ck_project, notes_planned)
+    if map_file:
+        all_roles = [s["role"] for s in man.get("sessions", [])] + list(man.get("roles", {}).get("on_demand", []))
+        if origin_ok.get(notes["name"]) is False:
+            rep.add("role files", "roles", "needs you", "origin of the notes repo does not match; role files not checked")
+        else:
+            step_role_files(rep, os.path.join(ck_project, "src", notes["name"]), man["role_map"], all_roles, notes_planned)
     step_kit_env(rep, ck_project, repos, planned, origin_ok)
     step_plugins(rep, man.get("plugins", []))
     if map_file:
@@ -686,6 +744,11 @@ def main(argv=None):
         print("| %-10s | %-9s | %s%s |" % (step, status, item, " - " + note if note else ""))
     need = sum(1 for r in rep.rows if r[2] == "needs you")
     todo = sum(1 for r in rep.rows if r[2] in ("fixed", "would fix"))
+    cmds = start_commands(project, [(s, resolved[s["role"]]) for s in sessions if s["role"] in resolved])
+    if cmds:
+        print("\nStart commands for this machine (the skill runs them after the user's yes; <session id> is what start prints)")
+        for c in cmds:
+            print(c)
     print("\n%d needs you, %d %s, %d ok" % (need, todo, "would fix" if a.check else "fixed", len(rep.rows) - need - todo))
     return 1 if need else 0
 

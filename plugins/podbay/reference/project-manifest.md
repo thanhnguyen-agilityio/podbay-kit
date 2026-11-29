@@ -8,7 +8,8 @@
 | `role_map` | no | Path of the role map inside the notes repo (relative, no `..`). Needs one repo with `notes: true`. Required when a session uses `ws: auto`. |
 | `repos[]` | yes | `name` (checkout folder), `forge` (`gh`, `glab` or `url`), `source` (what `podbay-dev clone` takes), `branch`, optional `notes`, `kit` (true), `on`. |
 | `plugins[]` | no | `<plugin>@<marketplace>`; missing ones are printed, never installed. |
-| `sessions[]` | no | `repo`, `ws` (`src`, `auto` or `src-NN`), `role` (lowercase, digits, hyphens), optional `on`. |
+| `sessions[]` | no | `repo`, `ws` (`src`, `auto` or `src-NN`), `role` (lowercase, digits, hyphens), optional `on`, optional `describe` (one line, at most 120 characters, no backtick: what the session is about). |
+| `roles.on_demand[]` | no | Role names with no standing session. Needs `role_map`. |
 
 `on` is a list of machine names (exact case, as `podbay-dev setup` shows). No `on` means every machine. At most one repo has `notes: true`.
 
@@ -21,10 +22,15 @@ Checkout path: `<checkouts>/<project>/<ws>/<repo>`. The checkouts folder is `--c
 3. Sessions: `src` is the repo checkout. `auto` reuses the `src-NN/<repo>` the role map already gives this role on this machine; else it clones the `src` checkout's origin into the lowest free `src-NN` (01, 02, ...). `src-NN` must exist.
 4. Role map: only this machine's lines change. Lines ending ` @<other machine>` stay. Plain lines and `@<this machine>` lines of the roles set up here are replaced by `` - `~/<path>` = <role> @<this machine> ``. Only lines for this project's checkouts (`<checkouts>/<project>/`) on this machine change: those of the roles set up here, and those whose checkout is gone. Plain lines, lines of other machines or projects, and other text stay; a plain line on a path that gets a new `@<this machine>` line is kept (the `@` line wins on this machine) and the note says so. Nothing is committed; the diff is printed.
 5. Kit env: for repos with `kit` or `notes`, `.claude/settings.local.json` gets env `PB_KIT_REPO` (real path, merged with existing JSON) and `.podbay/` goes into `.git/info/exclude`. Uncommitted-work checks ignore these two files.
-6. Plugins: compared with `claude plugin list`.
-7. `PB_ROLE_MAP`: if `~/.claude/settings.json` env does not point at the role map, the line to add is printed.
+6. Role files: `<roles dir>/<role>.md` (the folder of `role_map`, in the notes repo) must exist for every session role and every on-demand role; a missing one is "needs you".
+7. Plugins: compared with `claude plugin list`.
+8. `PB_ROLE_MAP`: if `~/.claude/settings.json` env does not point at the role map, the line to add is printed.
 
 An existing `src/<repo>` whose `origin` does not name the manifest `source` (owner/repo, ssh and https forms count as equal) is "needs you" and its branch is not switched. A role map that cannot be read makes `auto` sessions "needs you" (nothing is cloned). A role line of this project and machine for a role that the manifest names is replaced even when its repo is not in this machine's slice. Repo `name` must equal the folder `podbay-dev clone` creates in `src/` (the last part of `source`, without `.git`); otherwise the repo step says "needs you" and names the real folder. Machine names follow the role map rule (letters, digits, `.`, `_`, `-`); a checkouts folder with a backtick or newline is refused. A checkout in detached HEAD, or whose `origin` does not match, is never switched, cloned from, or written to (kit env, role map). Files are written through a temp file and renamed. Git runs with `GIT_TERMINAL_PROMPT=0`.
+
+On-demand roles get no checkout and no role-map line. The orchestrator creates their sessions when there is a task (`podbay-dev ws-new`, `start`, `describe`), and the idle rule stops them (`reference/idle-sessions.md`).
+
+The script never starts a session. Its summary lists, per session of this machine, `podbay-dev start <project> <repo> --ws <ws>` (`auto` shown as the chosen `src-NN`) and, for a session with `describe`, `podbay-dev describe <session id> '<text>'`. The skill runs them after the user's yes; `<session id>` is what `start` prints.
 
 Each step prints `ok`, `fixed`, `needs you` or `would fix` (`--check`, which changes nothing). Exit 0 when nothing needs you, 1 otherwise, 2 for a bad manifest or an unknown machine. Running again is safe.
 
