@@ -89,6 +89,18 @@ mkdir -p "$D/at"; echo old > "$D/at/f"
 eq "atomic write: content replaced, no temp file left" "$(py 'm.write_atomic(sys.argv[2],"new\n"); import os; print(open(sys.argv[2]).read().strip(), sorted(os.listdir(os.path.dirname(sys.argv[2]))))' "$D/at/f")" "new ['f']"
 eq "read error other than a missing file is not called 'missing'" "$(py 'print(m.read_text(sys.argv[2])[1] not in (None,"missing"), m.read_text(sys.argv[2]+"/nope")[1])' "$D/at")" "True missing"
 
+eq "role map: CRLF file keeps CRLF on every line" "$(py "
+t='# T\r\n- \`~/x\` = a @B\r\nend\r\n'
+r=m.rewrite_role_map(t,'M2',[('/h/p/a/src/app','k')],'$PD','/h')
+print(r.count('\r\n'), r.count('\n'), r.endswith('end\r\n') or r.endswith('\r\n'))")" "4 4 True"
+eq "role map: a missing trailing newline stays missing" "$(py "
+r=m.rewrite_role_map('# T\n- \`~/x\` = a @B','M2',[('/h/p/a/src/app','k')],'$PD','/h')
+print(r.endswith('@M2'), r.endswith('\n'))")" "True False"
+mkdir -p "$D/lk"; printf 'old\n' > "$D/lk/target"; ln -s target "$D/lk/link"
+eq "atomic write: a symlinked file is written through to its target" "$(py 'm.write_atomic(sys.argv[2],"new\n"); import os; print(os.path.islink(sys.argv[2]), open(sys.argv[3]).read().strip())' "$D/lk/link" "$D/lk/target")" "True new"
+printf 'a\r\nb\r\n' > "$D/lk/crlf"
+eq "read_text keeps CRLF" "$(py 'print(repr(m.read_text(sys.argv[2])[0]))' "$D/lk/crlf")" "'a\\r\\nb\\r\\n'"
+
 # ---- the script with fake tools in a fake HOME
 H="$D/home"; CK="$D/ck"; BIN="$D/bin"; R="$D/remotes"; LOG="$D/calls.log"
 mkdir -p "$H" "$CK" "$BIN" "$R"; : > "$LOG"
@@ -248,6 +260,78 @@ git config --global --unset "url.$R/app.git.insteadOf" 'own/gone'
 git config --global "url.$R/missing.git.insteadOf" https://github.com/own/gone.git
 runps "$D/m3.json" >"$D/o" 2>&1; rc=$?
 { grep -q '^needs you .*sessions: session supervisor' "$D/o" && [ ! -e "$CK/proj3/src-01" ]; } && ok "failed clone: 'needs you' and no partial src-NN left" || bad "failed clone leaves no partial src-NN (rc=$rc)"
+
+# detached HEAD with an unpushed commit: never switched
+git -C "$CK/proj/src/app" checkout -q --detach; git -C "$CK/proj/src/app" -c user.name=T -c user.email=t@x commit -q --allow-empty -m unpushed
+DET="$(git -C "$CK/proj/src/app" rev-parse HEAD)"
+runps "$MANIFEST" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*repo app branch.*detached' "$D/o" && [ "$(git -C "$CK/proj/src/app" rev-parse HEAD)" = "$DET" ] && [ "$(git -C "$CK/proj/src/app" rev-parse --abbrev-ref HEAD)" = HEAD ]; } && ok "detached HEAD is 'needs you' and never switched" || bad "detached HEAD is 'needs you' (rc=$rc)"
+git -C "$CK/proj/src/app" switch -q develop 2>/dev/null || git -C "$CK/proj/src/app" switch -q -C develop "$DET"
+
+# wrong origin of a mapped auto workspace: needs you, branch untouched
+git -C "$CK/proj/src-01/app" switch -q main; git -C "$CK/proj/src-01/app" remote set-url origin https://github.com/other/app.git
+runps "$MANIFEST" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*sessions: session supervisor.*origin' "$D/o" && [ "$(git -C "$CK/proj/src-01/app" rev-parse --abbrev-ref HEAD)" = main ]; } && ok "mapped auto ws with a wrong origin: 'needs you', branch untouched" || bad "mapped auto ws with a wrong origin (rc=$rc)"
+git -C "$CK/proj/src-01/app" remote set-url origin https://github.com/own/app.git
+runps "$MANIFEST" >"$D/o" 2>&1
+eq "mapped auto ws with the right origin is switched" "$(git -C "$CK/proj/src-01/app" rev-parse --abbrev-ref HEAD)" "develop"
+
+# wrong origin of the kit repo: no settings.local.json or exclude written
+rm -f "$CK/proj/src/kit/.claude/settings.local.json"; sed -i.bak '/podbay/d' "$CK/proj/src/kit/.git/info/exclude"; rm -f "$CK/proj/src/kit/.git/info/exclude.bak"
+git -C "$CK/proj/src/kit" remote set-url origin https://github.com/other/kit.git
+runps "$MANIFEST" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*kit env: repo kit' "$D/o" && [ ! -e "$CK/proj/src/kit/.claude/settings.local.json" ] && ! grep -q podbay "$CK/proj/src/kit/.git/info/exclude"; } && ok "kit repo with a wrong origin: nothing written" || bad "kit repo with a wrong origin: nothing written (rc=$rc)"
+git -C "$CK/proj/src/kit" remote set-url origin https://github.com/own/kit.git
+runps "$MANIFEST" >"$D/o" 2>&1
+[ -f "$CK/proj/src/kit/.claude/settings.local.json" ] && ok "kit repo with the right origin is written again" || bad "kit repo with the right origin is written again"
+
+# a non-ASCII value in settings.local.json is kept as it is
+printf '{"name":"\xc3\xa9"}\n' > "$CK/proj/src/kit/.claude/settings.local.json"
+runps "$MANIFEST" >"$D/o" 2>&1
+grep -q 'é' "$CK/proj/src/kit/.claude/settings.local.json" && ok "settings.local.json keeps non-ASCII text (no \\u escapes)" || bad "settings.local.json keeps non-ASCII text"
+
+# src/<repo> is a file: needs you, no clone
+cat > "$D/m7.json" <<'EOM'
+{"project":"proj7","repos":[{"name":"app","forge":"gh","source":"own/app","branch":"main"}]}
+EOM
+mkdir -p "$CK/proj7/src"; echo x > "$CK/proj7/src/app"; : > "$LOG"
+runps "$D/m7.json" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*repos: repo app' "$D/o" && ! grep -q 'podbay-dev clone' "$LOG"; } && ok "src/<repo> that is a file: 'needs you', no clone" || bad "src/<repo> that is a file (rc=$rc)"
+
+# repo name that is not the folder podbay-dev clone makes
+cat > "$D/m8.json" <<'EOM'
+{"project":"proj8","repos":[{"name":"wrongname","forge":"gh","source":"own/app","branch":"main"}]}
+EOM
+runps "$D/m8.json" >"$D/o" 2>&1; rc=$?
+{ grep -q "^needs you .*repos: repo wrongname.*'app'" "$D/o"; } && ok "repo name that differs from the cloned folder: 'needs you' names the real folder" || bad "repo name differs from the cloned folder (rc=$rc)"
+
+# auto session whose source checkout has a wrong origin: needs you, nothing cloned
+cat > "$D/m4.json" <<'EOM'
+{"project":"proj4","role_map":"roles/map.md",
+ "repos":[{"name":"app","forge":"gh","source":"own/app","branch":"main"},{"name":"notes","forge":"gh","source":"own/notes","branch":"main","notes":true}],
+ "sessions":[{"repo":"app","ws":"auto","role":"supervisor"}]}
+EOM
+mkdir -p "$CK/proj4/src"; git clone -q https://github.com/own/app.git "$CK/proj4/src/app"; git clone -q https://github.com/own/notes.git "$CK/proj4/src/notes"
+git -C "$CK/proj4/src/app" remote set-url origin https://github.com/other/app.git
+runps "$D/m4.json" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*sessions: session supervisor' "$D/o" && [ ! -e "$CK/proj4/src-01" ]; } && ok "auto session: never clones from a src with a wrong origin" || bad "auto session clones from a src with a wrong origin (rc=$rc)"
+
+# notes repo with a wrong origin: the role map is not rewritten
+git -C "$CK/proj4/src/app" remote set-url origin https://github.com/own/app.git
+git -C "$CK/proj4/src/notes" remote set-url origin https://github.com/other/notes.git
+h1="$(shasum "$CK/proj4/src/notes/roles/map.md" | cut -c1-40)"
+runps "$D/m4.json" >"$D/o" 2>&1
+{ grep -q '^needs you .*role map.*origin of the notes repo' "$D/o" && [ "$h1" = "$(shasum "$CK/proj4/src/notes/roles/map.md" | cut -c1-40)" ]; } && ok "notes repo with a wrong origin: role map not rewritten" || bad "notes repo with a wrong origin: role map not rewritten"
+
+# machine name and checkouts folder are checked
+for mn in "My Mac" $'M2\nX' 'a`b'; do
+  runps "$MANIFEST" --check --machine "$mn" >"$D/o" 2>&1; rc=$?
+  [ $rc -eq 2 ] && ok "machine name $(printf %q "$mn") is refused (exit 2)" || bad "machine name $(printf %q "$mn") is refused (rc=$rc)"
+done
+for cd in $'/tmp/a\nb' '/tmp/a`b'; do
+  runps "$MANIFEST" --check --machine M2 --checkouts-dir "$cd" >"$D/o" 2>&1; rc=$?
+  [ $rc -eq 2 ] && ok "checkouts dir $(printf %q "$cd") is refused (exit 2)" || bad "checkouts dir $(printf %q "$cd") is refused (rc=$rc)"
+done
 
 # the other machine: only its own repos and sessions
 FAKE_MACHINE=Mac-mini runps "$MANIFEST" --check >"$D/o" 2>&1

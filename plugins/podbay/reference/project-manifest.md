@@ -24,11 +24,11 @@ Checkout path: `<checkouts>/<project>/<ws>/<repo>`. The checkouts folder is `--c
 6. Plugins: compared with `claude plugin list`.
 7. `PB_ROLE_MAP`: if `~/.claude/settings.json` env does not point at the role map, the line to add is printed.
 
-An existing `src/<repo>` whose `origin` does not name the manifest `source` (owner/repo, ssh and https forms count as equal) is "needs you" and its branch is not switched. A role map that cannot be read makes `auto` sessions "needs you" (nothing is cloned). Files are written through a temp file and renamed. Git runs with `GIT_TERMINAL_PROMPT=0`.
+An existing `src/<repo>` whose `origin` does not name the manifest `source` (owner/repo, ssh and https forms count as equal) is "needs you" and its branch is not switched. A role map that cannot be read makes `auto` sessions "needs you" (nothing is cloned). A role line of this project and machine for a role that the manifest names is replaced even when its repo is not in this machine's slice. Repo `name` must equal the folder `podbay-dev clone` creates in `src/` (the last part of `source`, without `.git`); otherwise the repo step says "needs you" and names the real folder. Machine names follow the role map rule (letters, digits, `.`, `_`, `-`); a checkouts folder with a backtick or newline is refused. A checkout in detached HEAD, or whose `origin` does not match, is never switched, cloned from, or written to (kit env, role map). Files are written through a temp file and renamed. Git runs with `GIT_TERMINAL_PROMPT=0`.
 
 Each step prints `ok`, `fixed`, `needs you` or `would fix` (`--check`, which changes nothing). Exit 0 when nothing needs you, 1 otherwise, 2 for a bad manifest or an unknown machine. Running again is safe.
 
 ## Known limits
-- A role map with CRLF line endings is not recognised.
+- A role map keeps its line endings: a CRLF file stays CRLF (a file with mixed endings becomes all CRLF) and a missing final newline stays missing.
 - Paths in the role map are compared with exact case, also on a case-insensitive disk.
 - `--checkouts-dir` is not passed on to `podbay-dev`; `podbay-dev clone` puts checkouts where `podbay-dev setup` says, and the script then looks in `--checkouts-dir`.

@@ -163,6 +163,9 @@ def rewrite_role_map(text, machine, entries, project_dir, home, exists=os.path.e
     line wins over them in pb-role.py), lines of other machines or other projects, and all other text.
     The new lines go where the first dropped line was (else after the last map line, else at the end).
     Running it twice changes nothing more."""
+    crlf = "\r\n" in text
+    had_nl = text.endswith("\n") or text == ""
+    text = text.replace("\r\n", "\n")
     roles = set(r for _, r in entries)
     paths = set(os.path.normpath(p) for p, _ in entries)
     new_lines = [map_entry(p, r, machine, home) for p, r in entries]
@@ -184,7 +187,8 @@ def rewrite_role_map(text, machine, entries, project_dir, home, exists=os.path.e
     if pos is None:
         pos = (last_map + 1) if last_map is not None else len(out)
     out[pos:pos] = new_lines
-    return "\n".join(out) + "\n"
+    res = "\n".join(out) + ("\n" if had_nl else "")
+    return res.replace("\n", "\r\n") if crlf else res
 
 
 def plain_kept(text, entries, home):
@@ -241,9 +245,10 @@ def origin_matches(forge, source, origin):
 
 
 def write_atomic(path, text):
+    path = os.path.realpath(path)  # a symlinked file is written through to its target
     tmp = "%s.tmp-%d" % (path, os.getpid())
     try:
-        with open(tmp, "w", encoding="utf-8") as fh:
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
         if os.path.exists(path):
             shutil.copymode(path, tmp)
@@ -256,7 +261,7 @@ def write_atomic(path, text):
 def read_text(path):
     """(text, error): error is None, "missing", or the reason the file could not be read."""
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8", newline="") as fh:
             return fh.read(), None
     except FileNotFoundError:
         return None, "missing"
@@ -324,6 +329,9 @@ def ensure_branch(rep, step, item, co, branch):
     if cur == branch:
         rep.add(step, item, "ok", "on %s" % branch)
         return
+    if cur == "HEAD":
+        rep.add(step, item, "needs you", "detached HEAD (maybe with commits that are on no branch), not switched to '%s'; switch by hand" % branch)
+        return
     if is_dirty(co):
         rep.add(step, item, "needs you", "has uncommitted work on '%s', not switched to '%s'; commit or stash, then run again" % (cur, branch))
         return
@@ -373,36 +381,54 @@ def step_tools(rep, repos):
         rep.add("tools", "podbay-dev", "ok", out.split("\n")[0])
 
 
+def origin_check(r, co):
+    """(ok, text): does the checkout's origin name the manifest source?"""
+    rc, origin = git(co, "config", "--get", "remote.origin.url")
+    return (rc == 0 and origin_matches(r["forge"], r["source"], origin)), (origin if rc == 0 else "")
+
+
 def step_repos(rep, project, ck_project, repos):
+    """Return (names planned for clone under --check, {name: origin ok}). Gates later steps on the origin."""
     exe = podbay_dev()
-    planned = set()
+    planned, origin_ok = set(), {}
     for r in repos:
         co = os.path.join(ck_project, "src", r["name"])
         item = "repo %s" % r["name"]
+        if os.path.exists(co) and not os.path.isdir(co):
+            rep.add("repos", item, "needs you", "%s is a file, not a checkout; move it away, then run again" % co)
+            continue
         if not os.path.isdir(co):
             if rep.check:
                 rep.fix("repos", item, "clone with podbay-dev clone %s %s %s" % (r["forge"], r["source"], project))
                 planned.add(r["name"])
+                origin_ok[r["name"]] = True
                 continue
             if not exe:
                 rep.add("repos", item, "needs you", "podbay-dev is missing, cannot clone")
                 continue
+            srcdir = os.path.join(ck_project, "src")
+            before = set(os.listdir(srcdir)) if os.path.isdir(srcdir) else set()
             rc, out = run([exe, "clone", r["forge"], r["source"], project])
             if rc != 0 or not os.path.isdir(co):
-                rep.add("repos", item, "needs you", "clone failed: %s" % (out.split("\n")[-1] if out else "no checkout at " + co))
+                made = sorted(set(os.listdir(srcdir)) - before) if os.path.isdir(srcdir) else []
+                why = ("podbay-dev clone made the folder %s, but the manifest 'name' is '%s'; make them equal" % (", ".join("'%s'" % x for x in made), r["name"])) if rc == 0 and made else \
+                      "clone failed: %s" % (out.split("\n")[-1] if out else "no checkout at " + co)
+                rep.add("repos", item, "needs you", why)
                 continue
             rep.fix("repos", item, "cloned")
-        rc, origin = git(co, "config", "--get", "remote.origin.url")
-        if rc != 0 or not origin_matches(r["forge"], r["source"], origin):
-            rep.add("repos", item + " origin", "needs you", "origin is '%s', the manifest says '%s'; not switching its branch" % (origin or "none", r["source"]))
+        ok, origin = origin_check(r, co)
+        origin_ok[r["name"]] = ok
+        if not ok:
+            rep.add("repos", item + " origin", "needs you", "origin is '%s', the manifest says '%s'; nothing is done with this repo" % (origin or "none", r["source"]))
             continue
         ensure_branch(rep, "repos", item + " branch", co, r["branch"])
-    return planned
+    return planned, origin_ok
 
 
-def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, home, planned_repos, map_planned=False):
+def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, home, planned_repos, map_planned=False, origin_ok=None):
     """Return {role: checkout path} for the sessions that resolved."""
     resolved, used = {}, set()
+    origin_ok = origin_ok if origin_ok is not None else {}
     exists = lambda p: os.path.isdir(p)
     for s in sessions:
         repo, ws, role = s["repo"], s["ws"], s["role"]
@@ -438,6 +464,10 @@ def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, 
         if mapped and exists(os.path.join(ck_project, mapped, repo)):
             p = os.path.join(ck_project, mapped, repo)
             used.add(mapped)
+            ok, origin = origin_check(repos_by_name[repo], p)
+            if not ok:
+                rep.add("sessions", item, "needs you", "origin of %s is '%s', the manifest says '%s'; not switching its branch" % (p, origin or "none", repos_by_name[repo]["source"]))
+                continue
             resolved[role] = p
             ensure_branch(rep, "sessions", item, p, repos_by_name[repo]["branch"])
             continue
@@ -447,6 +477,9 @@ def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, 
         p = os.path.join(ck_project, name, repo)
         if not src_ready:
             rep.add("sessions", item, "needs you", "no source checkout at %s to clone from" % src)
+            continue
+        if not origin_ok.get(repo, False):
+            rep.add("sessions", item, "needs you", "the origin of %s does not match the manifest source; not cloning from it" % src)
             continue
         if rep.check:
             resolved[role] = p
@@ -499,14 +532,21 @@ def step_role_map(rep, map_file, role_text, role_err, sessions, resolved, home, 
     print(diff, end="", flush=True)
 
 
-def step_kit_env(rep, ck_project, repos):
+def step_kit_env(rep, ck_project, repos, planned=(), origin_ok=None):
+    origin_ok = origin_ok if origin_ok is not None else {}
     for r in repos:
         if not (r.get("kit") or r.get("notes")):
             continue
         co = os.path.join(ck_project, "src", r["name"])
         item = "repo %s" % r["name"]
         if not os.path.isdir(co):
-            rep.add("kit env", item, "would fix" if rep.check else "needs you", "no checkout yet")
+            if r["name"] in planned:
+                rep.fix("kit env", item, "after clone")
+            else:
+                rep.add("kit env", item, "needs you", "no checkout at %s" % co)
+            continue
+        if not origin_ok.get(r["name"], False):
+            rep.add("kit env", item, "needs you", "origin does not match the manifest source; no settings or exclude written")
             continue
         real = os.path.realpath(co)
         f = os.path.join(co, ".claude", "settings.local.json")
@@ -532,7 +572,7 @@ def step_kit_env(rep, ck_project, repos):
             if need_env:
                 data.setdefault("env", {})["PB_KIT_REPO"] = real
                 os.makedirs(os.path.dirname(f), exist_ok=True)
-                write_atomic(f, json.dumps(data, indent=2) + "\n")
+                write_atomic(f, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
             if not has_excl and rc == 0:
                 os.makedirs(os.path.dirname(exf), exist_ok=True)
                 write_atomic(exf, extext + ("" if extext.endswith("\n") or not extext else "\n") + ".podbay/\n")
@@ -603,11 +643,17 @@ def main(argv=None):
     if not machine:
         print("This machine's name is unknown. Pass --machine NAME, set PB_MACHINE, or run: podbay-dev setup", file=sys.stderr)
         return 2
+    if not NAME.fullmatch(machine):
+        print("The machine name %r is not valid (letters, digits, '.', '_', '-'; the same rule as the role map). Pass --machine NAME." % machine, file=sys.stderr)
+        return 2
     ck = a.checkouts_dir
     if not ck:
         if setup is None:
             setup = podbay_setup()
         ck = setup.get("checkouts") if isinstance(setup.get("checkouts"), str) and setup.get("checkouts") else "~/myprojects"
+    if "`" in ck or "\n" in ck or "\r" in ck:
+        print("The checkouts folder %r has a backtick or a newline; the role map cannot hold such a path." % ck, file=sys.stderr)
+        return 2
     ck = os.path.abspath(os.path.expanduser(ck))
     home = os.path.expanduser("~")
     project = man["project"]
@@ -620,15 +666,17 @@ def main(argv=None):
     print("%s on %s, checkouts in %s%s" % (project, machine, ck, " (check only)" if a.check else ""))
 
     step_tools(rep, repos)
-    planned = step_repos(rep, project, ck_project, repos)
+    planned, origin_ok = step_repos(rep, project, ck_project, repos)
     notes = next((r for r in repos if r.get("notes")), None)
     map_file = os.path.join(ck_project, "src", notes["name"], man["role_map"]) if notes and man.get("role_map") else None
     role_text, role_err = read_text(map_file) if map_file else (None, "missing")
     notes_planned = bool(notes) and notes["name"] in planned
-    resolved = step_sessions(rep, project, ck_project, by_name, sessions, role_text, home, planned, notes_planned)
-    if map_file:
+    resolved = step_sessions(rep, project, ck_project, by_name, sessions, role_text, home, planned, notes_planned, origin_ok)
+    if map_file and origin_ok.get(notes["name"]) is False:
+        rep.add("role map", map_file, "needs you", "origin of the notes repo does not match the manifest source; not rewritten")
+    elif map_file:
         step_role_map(rep, map_file, role_text, role_err, sessions, resolved, home, ck_project, notes_planned)
-    step_kit_env(rep, ck_project, repos)
+    step_kit_env(rep, ck_project, repos, planned, origin_ok)
     step_plugins(rep, man.get("plugins", []))
     if map_file:
         step_role_env(rep, map_file, home)
