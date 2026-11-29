@@ -29,18 +29,33 @@ MAP='# Role map
 - `~/p/b` = kit @M2
 Notes: keep this text.
 '
-eq "role map: other machine lines kept, plain and own lines replaced, text kept" "$(py '
-print(m.rewrite_role_map(sys.argv[2],"M2",{"orchestrator","supervisor"},["- `~/p/a/src/app` = orchestrator @M2","- `~/p/a/src-02/app` = supervisor @M2"]),end="")' "$MAP")" '# Role map
+PD=/h/p/a; E2='[("/h/p/a/src/app","orchestrator"),("/h/p/a/src-02/app","supervisor")]'
+eq "role map: this project's lines for the roles are replaced; plain lines, other machines and text kept" "$(py "
+print(m.rewrite_role_map(sys.argv[2],'M2',$E2,'$PD','/h'),end='')" "$MAP")" '# Role map
+- `~/p/a/src/app` = orchestrator
 - `~/p/a/src/app` = orchestrator @M2
 - `~/p/a/src-02/app` = supervisor @M2
 - `~/q/other` = supervisor @Mac-mini
 - `~/p/b` = kit @M2
 Notes: keep this text.'
-eq "role map: rewriting twice changes nothing more" "$(py '
-e=["- `~/p/a/src/app` = orchestrator @M2"]
-a=m.rewrite_role_map(sys.argv[2],"M2",{"orchestrator"},e); b=m.rewrite_role_map(a,"M2",{"orchestrator"},e); print(a==b)' "$MAP")" "True"
+eq "role map: another project's line for the same role is never dropped" "$(py "
+t='- \`~/p/z/src/app\` = supervisor @M2\n- \`~/p/z/x\` = supervisor\n'
+print(m.rewrite_role_map(t,'M2',[('/h/p/a/src-01/app','supervisor')],'$PD','/h'),end='')")" '- `~/p/z/src/app` = supervisor @M2
+- `~/p/z/x` = supervisor
+- `~/p/a/src-01/app` = supervisor @M2'
+eq "role map: a stale line of this project and machine (checkout gone) is removed" "$(py "
+t='- \`~/p/a/src-05/app\` = oldrole @M2\n'
+print(m.rewrite_role_map(t,'M2',[('/h/p/a/src/app','x')],'$PD','/h',exists=lambda p: False),end='')")" '- `~/p/a/src/app` = x @M2'
+eq "role map: a line of this project and machine for another role is kept while its checkout exists" "$(py "
+t='- \`~/p/a/src-05/app\` = oldrole @M2\n'
+print(m.rewrite_role_map(t,'M2',[('/h/p/a/src/app','x')],'$PD','/h',exists=lambda p: True),end='')")" '- `~/p/a/src-05/app` = oldrole @M2
+- `~/p/a/src/app` = x @M2'
+eq "role map: rewriting twice changes nothing more" "$(py "
+a=m.rewrite_role_map(sys.argv[2],'M2',$E2,'$PD','/h'); b=m.rewrite_role_map(a,'M2',$E2,'$PD','/h'); print(a==b)" "$MAP")" "True"
+eq "role map: a plain line on a new entry's path is kept and reported" "$(py "
+print(m.plain_kept(sys.argv[2],$E2,'/h'))" "$MAP")" "['~/p/a/src/app']"
 eq "role map: new line goes after the last map line when none was dropped" "$(py '
-print(m.rewrite_role_map("# T\n- `~/x` = a @B\nend\n","M2",{"k"},["- `~/y` = k @M2"]),end="")')" '# T
+print(m.rewrite_role_map("# T\n- `~/x` = a @B\nend\n","M2",[("/h/y","k")],"/h/zz","/h"),end="")')" '# T
 - `~/x` = a @B
 - `~/y` = k @M2
 end'
@@ -58,14 +73,28 @@ for c in 'bad forge|{"project":"p","repos":[{"name":"r","forge":"svn","source":"
          'role_map escaping the repo|{"project":"p","role_map":"../map.md","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","notes":true}]}' \
          'branch like an option|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"--force"}]}' \
          'root key is rejected|{"project":"p","root":"projects","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}]}' \
+         'project with a trailing newline|{"project":"p\\n","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}]}' \
+         'repo name with a trailing newline|{"project":"p","repos":[{"name":"r\\n","forge":"gh","source":"o/r","branch":"main"}]}' \
+         'ws with a trailing newline|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src\\n","role":"x"}]}' \
+         'role with a trailing newline|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x\\n"}]}' \
+         'auto session without a role_map|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"auto","role":"x"}]}' \
          'on not a list|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","on":"M2"}]}'; do
   eq "invalid manifest: ${c%%|*}" "$(py 'print(len(m.validate_manifest(json.loads(sys.argv[2]))) > 0)' "${c#*|}")" "True"
 done
+
+eq "plugin check: whole tokens only" "$(py 'print(m.plugin_installed("  podbay@podbay-kit-extra 1.0\n  xpodbay@podbay-kit 1.0\n","podbay@podbay-kit"), m.plugin_installed("  > podbay@podbay-kit (user) 1.0\n","podbay@podbay-kit"))')" "False True"
+eq "dirty: ignores exactly .podbay/ and the settings file, not a .podbay-like name" "$(py 'print(m.dirty_from_porcelain("?? .podbay/\n?? .podbay/x/y\n?? .claude/settings.local.json\n"), m.dirty_from_porcelain("?? .podbayx\n"), m.dirty_from_porcelain("?? .claude/other.json\n"), m.dirty_from_porcelain(" M a.rs\n"))')" "False True True True"
+eq "origin check: gh shorthand, ssh and https forms match, other repo and other host do not" "$(py 'print(m.origin_matches("gh","own/app","https://github.com/own/app.git"), m.origin_matches("gh","own/app","git@github.com:Own/App.git"), m.origin_matches("url","git@gitlab.example.com:g/p.git","https://gitlab.example.com/g/p"), m.origin_matches("gh","own/app","https://github.com/own/other.git"), m.origin_matches("url","git@gitlab.example.com:g/p.git","https://gitlab.other.com/g/p.git"))')" "True True True False False"
+mkdir -p "$D/at"; echo old > "$D/at/f"
+eq "atomic write: content replaced, no temp file left" "$(py 'm.write_atomic(sys.argv[2],"new\n"); import os; print(open(sys.argv[2]).read().strip(), sorted(os.listdir(os.path.dirname(sys.argv[2]))))' "$D/at/f")" "new ['f']"
+eq "read error other than a missing file is not called 'missing'" "$(py 'print(m.read_text(sys.argv[2])[1] not in (None,"missing"), m.read_text(sys.argv[2]+"/nope")[1])' "$D/at")" "True missing"
 
 # ---- the script with fake tools in a fake HOME
 H="$D/home"; CK="$D/ck"; BIN="$D/bin"; R="$D/remotes"; LOG="$D/calls.log"
 mkdir -p "$H" "$CK" "$BIN" "$R"; : > "$LOG"
 printf '[user]\n\tname = T\n\temail = t@example.com\n' > "$H/.gitconfig"
+for n in app notes kit; do printf '[url "%s/%s.git"]\n\tinsteadOf = https://github.com/own/%s.git\n' "$R" "$n" "$n" >> "$H/.gitconfig"; done
+printf '[url "%s/app.git"]\n\tinsteadOf = https://github.com/own/gone.git\n' "$R" >> "$H/.gitconfig"
 export GIT_CONFIG_GLOBAL="$H/.gitconfig"
 # seed <name> [branch...]: a bare remote with main (and the extra branches); files in $D/seed-<name> made before are committed
 seed() {
@@ -81,6 +110,7 @@ cat > "$D/seed-notes/roles/map.md" <<'EOM'
 # Role map
 - `~/elsewhere/mini` = orchestrator @Mac-mini
 - `~/old/place` = kit
+- `~/elsewhere/proj-x` = supervisor @M2
 Keep this line.
 EOM
 cat > "$D/seed-notes/podbay-project.json" <<'EOM'
@@ -104,7 +134,7 @@ echo "podbay-dev \$*" >> "$LOG"
 case "\$1" in
   --version) echo "podbay-dev 9.9.9";;
   setup) if [ -n "\${FAKE_MACHINE-M2}" ]; then echo "{\"checkouts\":\"$CK\",\"machine\":\"\${FAKE_MACHINE-M2}\"}"; else echo "{\"checkouts\":\"$CK\"}"; fi;;
-  clone) n="\$(basename "\$3" .git)"; mkdir -p "$CK/\$4/src"; git clone -q "$R/\$n.git" "$CK/\$4/src/\$n";;
+  clone) n="\$(basename "\$3" .git)"; mkdir -p "$CK/\$4/src"; git clone -q "https://github.com/\$3.git" "$CK/\$4/src/\$n";;
   *) exit 1;;
 esac
 EOM
@@ -152,7 +182,8 @@ MAPF="$CK/proj/src/notes/roles/map.md"
 grep -q '^- `.*/proj/src/notes` = orchestrator @M2$' "$MAPF" && ok "role map has this machine's orchestrator line" || bad "role map has this machine's orchestrator line"
 grep -q 'proj/src-01/app` = supervisor @M2$' "$MAPF" && ok "role map points the supervisor at src-01/app" || bad "role map points the supervisor at src-01/app"
 grep -q '^- `~/elsewhere/mini` = orchestrator @Mac-mini$' "$MAPF" && ok "role map keeps the other machine's line" || bad "role map keeps the other machine's line"
-{ grep -q '^Keep this line.$' "$MAPF" && ! grep -q '^- `~/old/place` = kit$' "$MAPF"; } && ok "role map keeps text and replaces the plain line of a role set up here" || bad "role map keeps text and replaces the plain line"
+{ grep -q '^Keep this line.$' "$MAPF" && grep -q '^- `~/old/place` = kit$' "$MAPF"; } && ok "role map keeps text and plain lines" || bad "role map keeps text and plain lines"
+grep -q '^- `~/elsewhere/proj-x` = supervisor @M2$' "$MAPF" && ok "role map keeps this machine's line of another project" || bad "role map keeps this machine's line of another project"
 [ -z "$(git -C "$CK/proj/src/notes" status --porcelain -- roles | grep -v '^ M')" ] && [ -z "$(git -C "$CK/proj/src/notes" log --oneline origin/main..HEAD)" ] && ok "role map is not committed" || bad "role map is not committed"
 grep -q '^ *[-+@]' "$D/o" && grep -q '^+- `' "$D/o" && ok "role map diff is printed" || bad "role map diff is printed"
 REAL="$(cd "$CK/proj/src/kit" && pwd -P)"
@@ -187,6 +218,36 @@ eq "dirty checkout stays on its branch" "$(git -C "$CK/proj/src/app" rev-parse -
 { grep -q '^needs you .*repo app branch' "$D/o" && [ $rc -eq 1 ]; } && ok "dirty checkout is 'needs you' (exit 1)" || bad "dirty checkout is 'needs you' (rc=$rc)"
 [ "$(cat "$CK/proj/src/app/dirty.txt")" = "change" ] && ok "dirty checkout's files are untouched" || bad "dirty checkout's files are untouched"
 git -C "$CK/proj/src/app" rm -qf dirty.txt
+
+# origin that does not match the manifest source: needs you, no branch switch
+git -C "$CK/proj/src/app" remote set-url origin https://github.com/other/app.git
+runps "$MANIFEST" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*repo app.*origin' "$D/o" && [ $rc -eq 1 ] && [ "$(git -C "$CK/proj/src/app" rev-parse --abbrev-ref HEAD)" = main ]; } && ok "origin that does not match the source is 'needs you', branch untouched" || bad "origin mismatch is 'needs you' (rc=$rc)"
+git -C "$CK/proj/src/app" remote set-url origin https://github.com/own/app.git
+runps "$MANIFEST" >"$D/o" 2>&1
+eq "matching origin: the branch is switched again" "$(git -C "$CK/proj/src/app" rev-parse --abbrev-ref HEAD)" "develop"
+
+# auto session with an unreadable role map: needs you, nothing cloned
+cat > "$D/m2.json" <<'EOM'
+{"project":"proj2","role_map":"roles/nope.md",
+ "repos":[{"name":"app","forge":"gh","source":"own/app","branch":"develop"},{"name":"notes","forge":"gh","source":"own/notes","branch":"main","notes":true}],
+ "sessions":[{"repo":"app","ws":"auto","role":"supervisor"}]}
+EOM
+runps "$D/m2.json" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*sessions: session supervisor' "$D/o" && [ ! -e "$CK/proj2/src-01" ] && [ $rc -eq 1 ]; } && ok "auto session with no readable role map: 'needs you', nothing cloned" || bad "auto session with no readable role map (rc=$rc)"
+
+# failed clone for an auto session: needs you, no partial src-NN
+cat > "$D/m3.json" <<'EOM'
+{"project":"proj3","role_map":"roles/map.md",
+ "repos":[{"name":"gone","forge":"gh","source":"own/gone","branch":"main"},{"name":"notes","forge":"gh","source":"own/notes","branch":"main","notes":true}],
+ "sessions":[{"repo":"gone","ws":"auto","role":"supervisor"}]}
+EOM
+runps "$D/m3.json" --check >/dev/null 2>&1
+mkdir -p "$CK/proj3/src"; git clone -q https://github.com/own/gone.git "$CK/proj3/src/gone"; git clone -q https://github.com/own/notes.git "$CK/proj3/src/notes"
+git config --global --unset "url.$R/app.git.insteadOf" 'own/gone'
+git config --global "url.$R/missing.git.insteadOf" https://github.com/own/gone.git
+runps "$D/m3.json" >"$D/o" 2>&1; rc=$?
+{ grep -q '^needs you .*sessions: session supervisor' "$D/o" && [ ! -e "$CK/proj3/src-01" ]; } && ok "failed clone: 'needs you' and no partial src-NN left" || bad "failed clone leaves no partial src-NN (rc=$rc)"
 
 # the other machine: only its own repos and sessions
 FAKE_MACHINE=Mac-mini runps "$MANIFEST" --check >"$D/o" 2>&1

@@ -38,7 +38,7 @@ def validate_manifest(d):
             errs.append("%s: 'on' must be a list of machine names" % where)
 
     p = d.get("project")
-    if not isinstance(p, str) or not NAME.match(p):
+    if not isinstance(p, str) or not NAME.fullmatch(p):
         errs.append("project: a name of letters, digits, '.', '_', '-' is required")
     if "root" in d:
         errs.append("root: this key is not supported any more; remove it (checkouts go to <checkouts>/<project>/<ws>/<repo>)")
@@ -57,7 +57,7 @@ def validate_manifest(d):
             errs.append("%s: must be an object" % w)
             continue
         n = r.get("name")
-        if not isinstance(n, str) or not NAME.match(n):
+        if not isinstance(n, str) or not NAME.fullmatch(n):
             errs.append("%s: 'name' must be a folder name (letters, digits, '.', '_', '-')" % w)
         elif n in names:
             errs.append("%s: duplicate name '%s'" % (w, n))
@@ -80,7 +80,7 @@ def validate_manifest(d):
     if rm and notes == 0:
         errs.append("role_map: needs one repo with notes: true")
     pl = d.get("plugins", [])
-    if not isinstance(pl, list) or not all(isinstance(x, str) and PLUGIN.match(x) for x in pl):
+    if not isinstance(pl, list) or not all(isinstance(x, str) and PLUGIN.fullmatch(x) for x in pl):
         errs.append("plugins: must be a list of <plugin>@<marketplace>")
     ss = d.get("sessions", [])
     if not isinstance(ss, list):
@@ -93,10 +93,12 @@ def validate_manifest(d):
             continue
         if s.get("repo") not in names:
             errs.append("%s: 'repo' must name a repo in 'repos'" % w)
-        if not isinstance(s.get("ws"), str) or not WS.match(s["ws"]):
+        if not isinstance(s.get("ws"), str) or not WS.fullmatch(s["ws"]):
             errs.append("%s: 'ws' must be src, auto or src-NN" % w)
-        if not isinstance(s.get("role"), str) or not ROLE.match(s["role"]):
+        if not isinstance(s.get("role"), str) or not ROLE.fullmatch(s["role"]):
             errs.append("%s: 'role' must be lowercase letters, digits and hyphens" % w)
+        if s.get("ws") == "auto" and not rm:
+            errs.append("%s: ws 'auto' needs 'role_map' and a repo with notes: true" % w)
         on_ok(s, w)
     return errs
 
@@ -137,20 +139,42 @@ def mapped_ws(text, machine, role, project_dir, repo, home):
             continue
         p = os.path.realpath(os.path.expanduser(m.group(1).replace("~", home, 1) if m.group(1).startswith("~") else m.group(1)))
         ws_dir = os.path.dirname(p)
-        if os.path.basename(p) == repo and os.path.dirname(ws_dir) == want_parent and re.match(r"^src-\d\d+$", os.path.basename(ws_dir)):
+        if os.path.basename(p) == repo and os.path.dirname(ws_dir) == want_parent and re.fullmatch(r"src-\d\d+", os.path.basename(ws_dir)):
             return os.path.basename(ws_dir)
     return None
 
 
-def rewrite_role_map(text, machine, roles, entries):
-    """Rewrite only this machine's lines. Keeps every line for another machine and all other text.
-    Drops plain lines and lines '@machine' whose role is in `roles`, then puts `entries` where the first
-    dropped line was (else after the last map line, else at the end). Running it twice changes nothing more."""
+def _expand(p, home):
+    return os.path.expanduser(p.replace("~", home, 1)) if p.startswith("~") else p
+
+
+def _under(path, folder):
+    for a in (os.path.normpath(path), os.path.realpath(path)):
+        for b in (os.path.normpath(folder), os.path.realpath(folder)):
+            if a == b or a.startswith(b.rstrip(os.sep) + os.sep):
+                return True
+    return False
+
+
+def rewrite_role_map(text, machine, entries, project_dir, home, exists=os.path.exists):
+    """Rewrite only this machine's lines of this project. `entries` is a list of (checkout path, role).
+    Dropped: a line '@machine' under project_dir whose role is one of the entries' roles or whose checkout no
+    longer exists, and a line '@machine' on an entry's own path. Everything else stays: plain lines (an '@machine'
+    line wins over them in pb-role.py), lines of other machines or other projects, and all other text.
+    The new lines go where the first dropped line was (else after the last map line, else at the end).
+    Running it twice changes nothing more."""
+    roles = set(r for _, r in entries)
+    paths = set(os.path.normpath(p) for p, _ in entries)
+    new_lines = [map_entry(p, r, machine, home) for p, r in entries]
     body = text[:-1].split("\n") if text.endswith("\n") else (text.split("\n") if text else [])
     out, pos, last_map = [], None, None
     for line in body:
         m = MAPLINE.match(line)
-        if m and m.group(2) in roles and (m.group(3) is None or m.group(3) == machine):
+        drop = False
+        if m and m.group(3) == machine:
+            p = _expand(m.group(1), home)
+            drop = os.path.normpath(p) in paths or (_under(p, project_dir) and (m.group(2) in roles or not exists(p)))
+        if drop:
             if pos is None:
                 pos = len(out)
             continue
@@ -159,15 +183,93 @@ def rewrite_role_map(text, machine, roles, entries):
             last_map = len(out) - 1
     if pos is None:
         pos = (last_map + 1) if last_map is not None else len(out)
-    out[pos:pos] = list(entries)
+    out[pos:pos] = new_lines
     return "\n".join(out) + "\n"
+
+
+def plain_kept(text, entries, home):
+    """Plain (no machine) map lines on a path that an entry now also covers; they are kept."""
+    paths = set(os.path.normpath(p) for p, _ in entries)
+    res = []
+    for line in text.split("\n"):
+        m = MAPLINE.match(line)
+        if m and m.group(3) is None and os.path.normpath(_expand(m.group(1), home)) in paths:
+            res.append(m.group(1))
+    return res
+
+
+def plugin_installed(listing, name):
+    return name in re.split(r"[\s,()]+", listing)
+
+
+def dirty_from_porcelain(out):
+    """True when `git status --porcelain --untracked-files=all` shows work, ignoring only .podbay/ and
+    .claude/settings.local.json (the two paths this script writes)."""
+    for line in out.split("\n"):
+        if not line.strip():
+            continue
+        path = line[3:].strip().strip('"')
+        if path == ".claude/settings.local.json" or path == ".podbay" or path.startswith(".podbay/"):
+            continue
+        return True
+    return False
+
+
+def _norm_url(u):
+    """(host or None, lowercase path without .git) for gh/glab shorthand, ssh, scp-like and https forms."""
+    u = u.strip()
+    m = re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://(?:[^@/]*@)?([^/:]+)(?::\d+)?/(.*)$", u)
+    if m:
+        host, path = m.group(1), m.group(2)
+    else:
+        m = re.match(r"^(?:[^@/:]+@)?([^/:]+):(?!//)(.*)$", u)
+        if m and "/" not in m.group(1):
+            host, path = m.group(1), m.group(2)
+        else:
+            host, path = None, u
+    path = path.strip("/")
+    if path.endswith(".git"):
+        path = path[:-4]
+    return (host.lower() if host else None), path.strip("/").lower()
+
+
+def origin_matches(forge, source, origin):
+    """Does the checkout's origin URL name the manifest's source? Shorthand (owner/repo) compares the path only."""
+    sh, sp = _norm_url(source)
+    oh, op = _norm_url(origin)
+    return sp == op and (sh is None or oh is None or sh == oh)
+
+
+def write_atomic(path, text):
+    tmp = "%s.tmp-%d" % (path, os.getpid())
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        if os.path.exists(path):
+            shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def read_text(path):
+    """(text, error): error is None, "missing", or the reason the file could not be read."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read(), None
+    except FileNotFoundError:
+        return None, "missing"
+    except Exception as e:
+        return None, str(e)
 
 
 # ---------------------------------------------------------------- running things
 
 def run(cmd, cwd=None, timeout=1800):
     try:
-        p = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+        p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            universal_newlines=True, timeout=timeout)
         return p.returncode, p.stdout.strip()
     except FileNotFoundError:
@@ -198,15 +300,8 @@ def git(co, *args):
 
 
 def is_dirty(co):
-    rc, out = git(co, "status", "--porcelain")
-    if rc != 0:
-        return True
-    for line in out.split("\n"):
-        path = line[3:].strip().strip('"')
-        if not line.strip() or path.startswith(".podbay") or path.startswith(".claude/settings.local.json"):
-            continue
-        return True
-    return False
+    rc, out = git(co, "status", "--porcelain", "--untracked-files=all")
+    return rc != 0 or dirty_from_porcelain(out)
 
 
 class Report:
@@ -297,19 +392,15 @@ def step_repos(rep, project, ck_project, repos):
                 rep.add("repos", item, "needs you", "clone failed: %s" % (out.split("\n")[-1] if out else "no checkout at " + co))
                 continue
             rep.fix("repos", item, "cloned")
+        rc, origin = git(co, "config", "--get", "remote.origin.url")
+        if rc != 0 or not origin_matches(r["forge"], r["source"], origin):
+            rep.add("repos", item + " origin", "needs you", "origin is '%s', the manifest says '%s'; not switching its branch" % (origin or "none", r["source"]))
+            continue
         ensure_branch(rep, "repos", item + " branch", co, r["branch"])
     return planned
 
 
-def read_text(path):
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return fh.read()
-    except Exception:
-        return None
-
-
-def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, home, planned_repos):
+def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, home, planned_repos, map_planned=False):
     """Return {role: checkout path} for the sessions that resolved."""
     resolved, used = {}, set()
     exists = lambda p: os.path.isdir(p)
@@ -331,7 +422,7 @@ def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, 
             else:
                 rep.add("sessions", item, "needs you", "no checkout at %s" % src)
             continue
-        if re.match(r"^src-\d\d+$", ws):
+        if re.fullmatch(r"src-\d\d+", ws):
             p = os.path.join(ck_project, ws, repo)
             if exists(p):
                 resolved[role] = p
@@ -340,6 +431,9 @@ def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, 
                 rep.add("sessions", item, "needs you", "no checkout at %s; run: podbay-dev ws-new %s" % (p, project))
             continue
         # ws == auto
+        if role_text is None and not (rep.check and map_planned):
+            rep.add("sessions", item, "needs you", "the role map cannot be read, so no workspace is chosen or cloned")
+            continue
         mapped = mapped_ws(role_text or "", rep.machine, role, ck_project, repo, home)
         if mapped and exists(os.path.join(ck_project, mapped, repo)):
             p = os.path.join(ck_project, mapped, repo)
@@ -358,13 +452,14 @@ def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, 
             resolved[role] = p
             rep.fix("sessions", item, "clone %s into %s" % (repo, p))
             continue
-        rc, url = git(src, "remote", "get-url", "origin")
+        rc, url = git(src, "config", "--get", "remote.origin.url")
         if rc != 0:
             rep.add("sessions", item, "needs you", "no origin remote in %s" % src)
             continue
         os.makedirs(os.path.dirname(p), exist_ok=True)
         rc, out = run(["git", "clone", url, p])
         if rc != 0:
+            shutil.rmtree(os.path.dirname(p), ignore_errors=True)  # the folder src-NN was free, so it is only ours
             rep.add("sessions", item, "needs you", "git clone failed: %s" % out.split("\n")[-1])
             continue
         resolved[role] = p
@@ -373,7 +468,7 @@ def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, 
     return resolved
 
 
-def step_role_map(rep, map_file, role_text, sessions, resolved, home, notes_planned=False):
+def step_role_map(rep, map_file, role_text, role_err, sessions, resolved, home, project_dir, notes_planned=False):
     if not sessions:
         rep.add("role map", "sessions", "ok", "no sessions for this machine")
         return
@@ -381,19 +476,26 @@ def step_role_map(rep, map_file, role_text, sessions, resolved, home, notes_plan
         rep.fix("role map", map_file, "rewrite after clone")
         return
     if role_text is None:
-        rep.add("role map", map_file, "needs you", "file not found; the notes repo is not checked out here or the path is wrong")
+        why = "file not found; the notes repo is not checked out here or the path is wrong" if role_err == "missing" else "cannot read it: %s" % role_err
+        rep.add("role map", map_file, "needs you", why)
         return
-    roles = set(s["role"] for s in sessions if s["role"] in resolved)
-    entries = [map_entry(resolved[s["role"]], s["role"], rep.machine, home) for s in sessions if s["role"] in resolved]
-    new = rewrite_role_map(role_text, rep.machine, roles, entries)
+    entries = [(resolved[s["role"]], s["role"]) for s in sessions if s["role"] in resolved]
+    new = rewrite_role_map(role_text, rep.machine, entries, project_dir, home)
+    kept = plain_kept(role_text, entries, home)
+    note = "lines for %s rewritten, not committed" % rep.machine
+    if kept:
+        note += "; kept plain line for %s (the @%s line wins here)" % (", ".join(kept), rep.machine)
     if new == role_text:
-        rep.add("role map", map_file, "ok", "lines for %s are up to date" % rep.machine)
+        rep.add("role map", map_file, "ok", "lines for %s are up to date" % rep.machine + ("; kept plain line for %s" % ", ".join(kept) if kept else ""))
         return
     diff = "".join(difflib.unified_diff(role_text.splitlines(True), new.splitlines(True), "role map (now)", "role map (new)"))
     if not rep.check:
-        with open(map_file, "w", encoding="utf-8") as fh:
-            fh.write(new)
-    rep.fix("role map", map_file, "lines for %s rewritten, not committed" % rep.machine)
+        try:
+            write_atomic(map_file, new)
+        except Exception as e:
+            rep.add("role map", map_file, "needs you", "cannot write it: %s" % e)
+            return
+    rep.fix("role map", map_file, note)
     print(diff, end="", flush=True)
 
 
@@ -420,7 +522,7 @@ def step_kit_env(rep, ck_project, repos):
                 continue
         rc, ex = git(co, "rev-parse", "--git-path", "info/exclude")
         exf = ex if os.path.isabs(ex) else os.path.join(co, ex)
-        extext = read_text(exf) or ""
+        extext = read_text(exf)[0] or ""
         has_excl = any(l.strip() in (".podbay", ".podbay/") for l in extext.split("\n"))
         need_env = data.get("env", {}).get("PB_KIT_REPO") != real
         if not need_env and has_excl:
@@ -430,13 +532,10 @@ def step_kit_env(rep, ck_project, repos):
             if need_env:
                 data.setdefault("env", {})["PB_KIT_REPO"] = real
                 os.makedirs(os.path.dirname(f), exist_ok=True)
-                with open(f, "w", encoding="utf-8") as fh:
-                    json.dump(data, fh, indent=2)
-                    fh.write("\n")
+                write_atomic(f, json.dumps(data, indent=2) + "\n")
             if not has_excl and rc == 0:
                 os.makedirs(os.path.dirname(exf), exist_ok=True)
-                with open(exf, "a", encoding="utf-8") as fh:
-                    fh.write(("" if extext.endswith("\n") or not extext else "\n") + ".podbay/\n")
+                write_atomic(exf, extext + ("" if extext.endswith("\n") or not extext else "\n") + ".podbay/\n")
         if need_env:
             note.append("PB_KIT_REPO=%s" % real)
         if not has_excl:
@@ -453,7 +552,7 @@ def step_plugins(rep, plugins):
             out.split("\n")[0] if out else "no output", "; ".join("claude plugin install " + p for p in plugins)))
         return
     for p in plugins:
-        if p in out:
+        if plugin_installed(out, p):
             rep.add("plugins", p, "ok", "installed")
         else:
             rep.add("plugins", p, "needs you", "run: claude plugin install %s" % p)
@@ -524,10 +623,11 @@ def main(argv=None):
     planned = step_repos(rep, project, ck_project, repos)
     notes = next((r for r in repos if r.get("notes")), None)
     map_file = os.path.join(ck_project, "src", notes["name"], man["role_map"]) if notes and man.get("role_map") else None
-    role_text = read_text(map_file) if map_file else None
-    resolved = step_sessions(rep, project, ck_project, by_name, sessions, role_text, home, planned)
+    role_text, role_err = read_text(map_file) if map_file else (None, "missing")
+    notes_planned = bool(notes) and notes["name"] in planned
+    resolved = step_sessions(rep, project, ck_project, by_name, sessions, role_text, home, planned, notes_planned)
     if map_file:
-        step_role_map(rep, map_file, role_text, sessions, resolved, home, notes["name"] in planned)
+        step_role_map(rep, map_file, role_text, role_err, sessions, resolved, home, ck_project, notes_planned)
     step_kit_env(rep, ck_project, repos)
     step_plugins(rep, man.get("plugins", []))
     if map_file:

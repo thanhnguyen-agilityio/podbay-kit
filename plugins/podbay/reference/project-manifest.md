@@ -5,7 +5,7 @@
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `project` | yes | Project name, as in `podbay-dev clone <forge> <source> <project>`. |
-| `role_map` | no | Path of the role map inside the notes repo (relative, no `..`). Needs one repo with `notes: true`. |
+| `role_map` | no | Path of the role map inside the notes repo (relative, no `..`). Needs one repo with `notes: true`. Required when a session uses `ws: auto`. |
 | `repos[]` | yes | `name` (checkout folder), `forge` (`gh`, `glab` or `url`), `source` (what `podbay-dev clone` takes), `branch`, optional `notes`, `kit` (true), `on`. |
 | `plugins[]` | no | `<plugin>@<marketplace>`; missing ones are printed, never installed. |
 | `sessions[]` | no | `repo`, `ws` (`src`, `auto` or `src-NN`), `role` (lowercase, digits, hyphens), optional `on`. |
@@ -19,9 +19,16 @@ Checkout path: `<checkouts>/<project>/<ws>/<repo>`. The checkouts folder is `--c
 1. Tools: `gh`, `glab` (only when a repo uses it), git `user.name` and `user.email`, `podbay-dev`. A missing sign-in prints the command.
 2. Repos: missing `src/<repo>` is cloned with `podbay-dev clone`. A clean checkout not on `branch` is switched. A dirty one is never touched ("needs you").
 3. Sessions: `src` is the repo checkout. `auto` reuses the `src-NN/<repo>` the role map already gives this role on this machine; else it clones the `src` checkout's origin into the lowest free `src-NN` (01, 02, ...). `src-NN` must exist.
-4. Role map: only this machine's lines change. Lines ending ` @<other machine>` stay. Plain lines and `@<this machine>` lines of the roles set up here are replaced by `` - `~/<path>` = <role> @<this machine> ``. Other text stays. Nothing is committed; the diff is printed.
+4. Role map: only this machine's lines change. Lines ending ` @<other machine>` stay. Plain lines and `@<this machine>` lines of the roles set up here are replaced by `` - `~/<path>` = <role> @<this machine> ``. Only lines for this project's checkouts (`<checkouts>/<project>/`) on this machine change: those of the roles set up here, and those whose checkout is gone. Plain lines, lines of other machines or projects, and other text stay; a plain line on a path that gets a new `@<this machine>` line is kept (the `@` line wins on this machine) and the note says so. Nothing is committed; the diff is printed.
 5. Kit env: for repos with `kit` or `notes`, `.claude/settings.local.json` gets env `PB_KIT_REPO` (real path, merged with existing JSON) and `.podbay/` goes into `.git/info/exclude`. Uncommitted-work checks ignore these two files.
 6. Plugins: compared with `claude plugin list`.
 7. `PB_ROLE_MAP`: if `~/.claude/settings.json` env does not point at the role map, the line to add is printed.
 
+An existing `src/<repo>` whose `origin` does not name the manifest `source` (owner/repo, ssh and https forms count as equal) is "needs you" and its branch is not switched. A role map that cannot be read makes `auto` sessions "needs you" (nothing is cloned). Files are written through a temp file and renamed. Git runs with `GIT_TERMINAL_PROMPT=0`.
+
 Each step prints `ok`, `fixed`, `needs you` or `would fix` (`--check`, which changes nothing). Exit 0 when nothing needs you, 1 otherwise, 2 for a bad manifest or an unknown machine. Running again is safe.
+
+## Known limits
+- A role map with CRLF line endings is not recognised.
+- Paths in the role map are compared with exact case, also on a case-insensitive disk.
+- `--checkouts-dir` is not passed on to `podbay-dev`; `podbay-dev clone` puts checkouts where `podbay-dev setup` says, and the script then looks in `--checkouts-dir`.
