@@ -84,6 +84,15 @@ for c in 'bad forge|{"project":"p","repos":[{"name":"r","forge":"svn","source":"
          'on_demand role with a trailing newline|{"project":"p","role_map":"roles/map.md","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","notes":true}],"roles":{"on_demand":["a\n"]}}' \
          'on_demand without a role_map|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"roles":{"on_demand":["a"]}}' \
          'roles not an object|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"roles":["a"]}' \
+         'describe with U+2028|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x","describe":"a\u2028b"}]}' \
+         'describe with U+0085|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x","describe":"a\u0085b"}]}' \
+         'describe with DEL|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x","describe":"a\u007fb"}]}' \
+         'describe with a tab|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x","describe":"a\tb"}]}' \
+         'describe with a leading dash|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x","describe":"-x"}]}' \
+         'source with a space|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r x","branch":"main"}]}' \
+         'branch with a space|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"ma in"}]}' \
+         'branch with a tab|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"a\tb"}]}' \
+         'duplicate role in sessions|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x"},{"repo":"r","ws":"src","role":"x","on":["M2"]}]}' \
          'on not a list|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","on":"M2"}]}'; do
   eq "invalid manifest: ${c%%|*}" "$(py 'print(len(m.validate_manifest(json.loads(sys.argv[2]))) > 0)' "${c#*|}")" "True"
 done
@@ -193,6 +202,10 @@ grep -q '^would fix .*sessions: session orchestrator.*after clone' "$D/o" && ok 
 grep -q '^would fix .*role map.*rewrite after clone' "$D/o" && ok "--check: role map is 'would fix' (rewrite after clone) when the notes repo will be cloned" || bad "--check: role map is 'would fix' when the notes repo will be cloned"
 ! grep -q 'file not found' "$D/o" && ok "--check: no 'file not found' for a role map that will exist after the clone" || bad "--check: no 'file not found' before the clone"
 [ $rc -eq 1 ] && [ -n "$(grep '^needs you' "$D/o")" ] && ok "exit code is 1 when a line is 'needs you'" || bad "exit code is 1 when a line is 'needs you' (rc=$rc)"
+
+BS="$D/back\\slash"
+runps "$MANIFEST" --check --machine M2 --checkouts-dir "$BS" >"$D/ob" 2>&1
+grep -qF '"PB_ROLE_MAP": "'"$D"'/back\\slash/proj/src/notes/roles/map.md"' "$D/ob" && ok "PB_ROLE_MAP hint is JSON-escaped (backslash in the path)" || bad "PB_ROLE_MAP hint is JSON-escaped ($(grep -m1 'PB_ROLE_MAP' "$D/ob"))"
 
 # machine and checkouts folder from podbay-dev setup (no flag, no env)
 grep -q 'proj on M2, checkouts in '"$CK" "$D/o" && ok "machine and checkouts folder read from podbay-dev setup" || bad "machine and checkouts folder read from podbay-dev setup"
@@ -330,6 +343,7 @@ cat > "$D/m4.json" <<'EOM'
  "sessions":[{"repo":"app","ws":"auto","role":"supervisor"}]}
 EOM
 mkdir -p "$CK/proj4/src"; git clone -q https://github.com/own/app.git "$CK/proj4/src/app"; git clone -q https://github.com/own/notes.git "$CK/proj4/src/notes"
+git config --global "url.$R/app.git.insteadOf" https://github.com/other/app.git
 git -C "$CK/proj4/src/app" remote set-url origin https://github.com/other/app.git
 runps "$D/m4.json" >"$D/o" 2>&1; rc=$?
 { grep -q '^needs you .*sessions: session supervisor' "$D/o" && [ ! -e "$CK/proj4/src-01" ]; } && ok "auto session: never clones from a src with a wrong origin" || bad "auto session clones from a src with a wrong origin (rc=$rc)"
@@ -350,6 +364,18 @@ runps "$D/m9.json" >"$D/o" 2>&1; rc=$?
 { grep -q '^needs you .*role files: ghost' "$D/o" && ! grep -q 'needs you.*role files: orchestrator' "$D/o" && [ $rc -eq 1 ]; } && ok "missing role file of an on-demand role: 'needs you' (exit 1)" || bad "missing role file (rc=$rc)"
 runps "$D/m9.json" --check >"$D/o" 2>&1
 grep -q 'role files' "$D/o" && ok "--check also checks the role files" || bad "--check checks the role files"
+
+# --check on a machine that is set up but drifted: stale map line, wrong branch, missing PB_KIT_REPO
+printf '%s\n' "- \`$CK/proj/src-09/app\` = oldrole @M2" >> "$CK/proj/src/notes/roles/map.md"
+git -C "$CK/proj/src/kit" switch -q -c drift; rm -f "$CK/proj/src/kit/.claude/settings.local.json"
+state() { (cd "$D" && find ck home -type f ! -path '*/.git/*' -exec shasum {} + | sort; for g in $(find ck -name .git -maxdepth 5 | sort); do echo "$g $(git -C "$(dirname "$D/$g")" rev-parse --abbrev-ref HEAD)"; done) | shasum | cut -d' ' -f1; }
+s1="$(state)"
+runps "$MANIFEST" --check >"$D/o" 2>&1; rc=$?
+s2="$(state)"
+[ "$s1" = "$s2" ] && ok "--check on a drifted machine changes no file and no branch" || bad "--check on a drifted machine changes no file and no branch"
+{ grep -q '^would fix .*role map' "$D/o" && grep -q "^would fix .*switch from 'drift'" "$D/o" && grep -q '^would fix .*kit env' "$D/o"; } && ok "--check reports the stale map line, the wrong branch and the missing PB_KIT_REPO as 'would fix'" || bad "--check reports the drift (rc=$rc)"
+runps "$MANIFEST" >"$D/o" 2>&1
+{ [ "$(git -C "$CK/proj/src/kit" rev-parse --abbrev-ref HEAD)" = main ] && [ -f "$CK/proj/src/kit/.claude/settings.local.json" ] && ! grep -q 'src-09' "$CK/proj/src/notes/roles/map.md"; } && ok "a real run then fixes all three" || bad "a real run then fixes all three"
 
 # machine name and checkouts folder are checked
 for mn in "My Mac" $'M2\nX' 'a`b'; do

@@ -371,5 +371,7 @@ has   "pb-orchestrator: the on-demand role file is pasted at the top of the firs
 has   "pb-orchestrator: an on-demand session reads back its role and top 3 rules" skills/pb-orchestrator/SKILL.md '^3a\. .*read-back of its role and top 3 rules'
 has   "pb-project-setup runs describe after start" skills/pb-project-setup/SKILL.md 'podbay-dev describe'
 
+has   "pb-project-setup runs the printed start lines exactly as printed" skills/pb-project-setup/SKILL.md 'exactly as printed.*never re-quote or rebuild'
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

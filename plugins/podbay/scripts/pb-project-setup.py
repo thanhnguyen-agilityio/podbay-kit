@@ -68,8 +68,8 @@ def validate_manifest(d):
             errs.append("%s: 'forge' must be one of gh, glab, url" % w)
         for k in ("source", "branch"):
             v = r.get(k)
-            if not isinstance(v, str) or not v.strip() or v.startswith("-"):
-                errs.append("%s: '%s' must be a non-empty string that does not start with '-'" % (w, k))
+            if not isinstance(v, str) or not v.strip() or v.startswith("-") or re.search(r"[\s\x00-\x1f\x7f\x85]", v):
+                errs.append("%s: '%s' must be a non-empty string with no whitespace or control character, not starting with '-'" % (w, k))
         for k in ("notes", "kit"):
             if k in r and not isinstance(r[k], bool):
                 errs.append("%s: '%s' must be true or false" % (w, k))
@@ -96,11 +96,16 @@ def validate_manifest(d):
     if not isinstance(ss, list):
         errs.append("sessions: must be a list")
         ss = []
+    seen_roles = set()
     for i, s in enumerate(ss):
         w = "sessions[%d]" % i
         if not isinstance(s, dict):
             errs.append("%s: must be an object" % w)
             continue
+        if isinstance(s.get("role"), str):
+            if s["role"] in seen_roles:
+                errs.append("%s: role '%s' is used by an earlier session; give each session its own role (use 'on' to share one over machines)" % (w, s["role"]))
+            seen_roles.add(s["role"])
         if s.get("repo") not in names:
             errs.append("%s: 'repo' must name a repo in 'repos'" % w)
         if not isinstance(s.get("ws"), str) or not WS.fullmatch(s["ws"]):
@@ -109,8 +114,9 @@ def validate_manifest(d):
             errs.append("%s: 'role' must be lowercase letters, digits and hyphens" % w)
         if "describe" in s:
             dsc = s["describe"]
-            if not isinstance(dsc, str) or not dsc.strip() or len(dsc) > 120 or any(c in dsc for c in "\n\r`"):
-                errs.append("%s: 'describe' must be one line of at most 120 characters, with no backtick" % w)
+            if (not isinstance(dsc, str) or not dsc.strip() or len(dsc) > 120 or dsc.startswith("-") or "`" in dsc
+                    or any(ord(c) < 32 or ord(c) == 127 or c in "\u0085\u2028\u2029" for c in dsc)):
+                errs.append("%s: 'describe' must be one line of at most 120 characters, with no backtick or control character, not starting with '-'" % w)
         if s.get("ws") == "auto" and not rm:
             errs.append("%s: ws 'auto' needs 'role_map' and a repo with notes: true" % w)
         on_ok(s, w)
@@ -662,8 +668,8 @@ def step_role_env(rep, map_file, home):
     if isinstance(cur, str) and os.path.realpath(os.path.expanduser(cur)) == os.path.realpath(map_file):
         rep.add("PB_ROLE_MAP", f, "ok", cur)
     else:
-        rep.add("PB_ROLE_MAP", f, "needs you", 'add this line to the "env" block of ~/.claude/settings.json: "PB_ROLE_MAP": "%s"%s' % (
-            shown, "" if cur is None else " (now: %s)" % cur))
+        rep.add("PB_ROLE_MAP", f, "needs you", 'add this line to the "env" block of ~/.claude/settings.json: %s: %s%s' % (
+            json.dumps("PB_ROLE_MAP"), json.dumps(shown), "" if cur is None else " (now: %s)" % cur))
 
 
 # ---------------------------------------------------------------- main
