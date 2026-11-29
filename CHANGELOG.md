@@ -2,6 +2,11 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.11.0 - 2026-11-29
+
+- New skill `pb-project-setup`: sets up one project on this Mac from `podbay-project.json` in the team's notes repo (tools check, clones, parallel workspaces, this machine's role-map lines, `PB_KIT_REPO`, plugin check, `PB_ROLE_MAP` hint). `--check` changes nothing; a second run changes nothing. It never logs in, never edits `~/.claude/settings.json`, never installs plugins and never touches a checkout with uncommitted work. Script `scripts/pb-project-setup.py`, schema `reference/project-manifest.md`, example `templates/podbay-project.example.json`.
+- Tests: test-pb-project-setup.sh 55 pass.
+
 ## podbay 0.10.4 - 2026-11-27
 
 - Uploads need the person's yes (owner's batch, 2026-11-27): a worker had uploaded drawn pictures to MRs on its own judgment. `pb-guard` now answers every upload to GitLab (`glab api` or `curl` to `/uploads`, and `glab ... --attach`) with "ask", so the person's permission prompt decides; it runs after every other check, so a block still wins, and nothing auto-allows it. The fixed line "Uploads of screenshots or files to GitLab need the person's yes in the session's own window, even for invented data." is in `pb-mr`, `pb-fix`, the batch worker, the `pb-orchestrator` brief and the contract.

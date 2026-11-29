@@ -241,7 +241,7 @@ has   "pb-shot.sh: caveat points to the tmux server" scripts/pb-shot.sh 'tmux se
 [ -d "$ROOT/evals/verify-ui-tiers" ] && ok "eval verify-ui-tiers exists" || bad "eval verify-ui-tiers exists"
 
 # Kit clean-up (0.7.0): one skill per flow step, no dangling names or paths.
-want="bootstrap pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-release pb-review pb-review-sweep pb-run pb-triage pb-verify"
+want="bootstrap pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-triage pb-verify"
 got="$(cd "$ROOT/skills" && ls -d */ | tr -d / | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
 [ "$got" = "$want" ] && ok "podbay skills are the standard set" || bad "podbay skills are the standard set (got: $got)"
 got="$(cd "$ROOT/../tools/skills" && ls -d */ | tr -d / | tr '\n' ' ' | sed 's/ $//')"
@@ -358,6 +358,13 @@ has   "review checklist: kit widgets take an id and run in push_id" reference/re
 has   "review checklist: grep the diff for literal Id::new in kit files" reference/review-checklist.md 'git diff .*src/ui/kit.*Id::new.*should fix'
 has   "contract: uploads are blocked where no prompt can show" reference/contract.md 'bypass.*block'
 has   "contract: the guard asks before an upload" reference/contract.md 'permission prompt.*upload|upload.*permission prompt'
+
+# pb-project-setup (0.11.0): must-nots live in skill text.
+has   "pb-project-setup never logs in for the user" skills/pb-project-setup/SKILL.md 'Never log in for the user'
+has   "pb-project-setup never edits ~/.claude/settings.json" skills/pb-project-setup/SKILL.md 'never edit `~/.claude/settings.json`'
+has   "pb-project-setup is started by the user only" skills/pb-project-setup/SKILL.md '^disable-model-invocation: true'
+has   "pb-project-setup asks before committing the role map" skills/pb-project-setup/SKILL.md 'Ask before committing it'
+lacks "pb-project-setup skill has no machine path" skills/pb-project-setup/SKILL.md '/Users/|/home/'
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

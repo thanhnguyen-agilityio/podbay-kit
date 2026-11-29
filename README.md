@@ -54,6 +54,7 @@ Standard flow: idea or finding -> `pb-triage` -> `pb-fix` (runs `pb-ci`, `pb-rev
 | Understand the Rust in an MR | `/podbay:pb-explain-mr` |
 | Drive other Pod Bay sessions | `/podbay:pb-orchestrator` |
 | Restart the standing sessions after a break and check each one knows its role | `/podbay:pb-kickoff` (`--dry-run`) |
+| Set up a project on this Mac from the team's manifest (new machine, after a reset) | `/podbay:pb-project-setup <manifest or gh:owner/notes-repo>` (`--check`; manifest schema in `reference/project-manifest.md`) |
 | Set up a repo for the kit | `/podbay:bootstrap` |
 
 ## Role hook
