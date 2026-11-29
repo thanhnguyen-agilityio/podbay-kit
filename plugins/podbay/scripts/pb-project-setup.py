@@ -40,8 +40,8 @@ def validate_manifest(d):
     p = d.get("project")
     if not isinstance(p, str) or not NAME.match(p):
         errs.append("project: a name of letters, digits, '.', '_', '-' is required")
-    if "root" in d and not isinstance(d["root"], str):
-        errs.append("root: must be a string")
+    if "root" in d:
+        errs.append("root: this key is not supported any more; remove it (checkouts go to <checkouts>/<project>/<ws>/<repo>)")
     rm = d.get("role_map")
     if rm is not None:
         if not isinstance(rm, str) or not rm or os.path.isabs(rm) or rm.startswith("~") or ".." in rm.split("/"):
@@ -322,9 +322,12 @@ def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, 
         src = os.path.join(ck_project, "src", repo)
         src_ready = exists(src) or repo in planned_repos
         if ws == "src":
-            if src_ready:
+            if exists(src):
                 resolved[role] = src
                 rep.add("sessions", item, "ok", src)
+            elif src_ready:
+                resolved[role] = src
+                rep.fix("sessions", item, "after clone: %s" % src)
             else:
                 rep.add("sessions", item, "needs you", "no checkout at %s" % src)
             continue
@@ -370,9 +373,12 @@ def step_sessions(rep, project, ck_project, repos_by_name, sessions, role_text, 
     return resolved
 
 
-def step_role_map(rep, map_file, role_text, sessions, resolved, home):
+def step_role_map(rep, map_file, role_text, sessions, resolved, home, notes_planned=False):
     if not sessions:
         rep.add("role map", "sessions", "ok", "no sessions for this machine")
+        return
+    if role_text is None and notes_planned and rep.check:
+        rep.fix("role map", map_file, "rewrite after clone")
         return
     if role_text is None:
         rep.add("role map", map_file, "needs you", "file not found; the notes repo is not checked out here or the path is wrong")
@@ -521,7 +527,7 @@ def main(argv=None):
     role_text = read_text(map_file) if map_file else None
     resolved = step_sessions(rep, project, ck_project, by_name, sessions, role_text, home, planned)
     if map_file:
-        step_role_map(rep, map_file, role_text, sessions, resolved, home)
+        step_role_map(rep, map_file, role_text, sessions, resolved, home, notes["name"] in planned)
     step_kit_env(rep, ck_project, repos)
     step_plugins(rep, man.get("plugins", []))
     if map_file:

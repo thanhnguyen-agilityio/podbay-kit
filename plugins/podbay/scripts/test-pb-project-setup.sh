@@ -57,6 +57,7 @@ for c in 'bad forge|{"project":"p","repos":[{"name":"r","forge":"svn","source":"
          'role_map without a notes repo|{"project":"p","role_map":"roles/map.md","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}]}' \
          'role_map escaping the repo|{"project":"p","role_map":"../map.md","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","notes":true}]}' \
          'branch like an option|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"--force"}]}' \
+         'root key is rejected|{"project":"p","root":"projects","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}]}' \
          'on not a list|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","on":"M2"}]}'; do
   eq "invalid manifest: ${c%%|*}" "$(py 'print(len(m.validate_manifest(json.loads(sys.argv[2]))) > 0)' "${c#*|}")" "True"
 done
@@ -83,7 +84,7 @@ cat > "$D/seed-notes/roles/map.md" <<'EOM'
 Keep this line.
 EOM
 cat > "$D/seed-notes/podbay-project.json" <<'EOM'
-{"project":"proj","root":"projects","role_map":"roles/map.md",
+{"project":"proj","role_map":"roles/map.md",
  "repos":[
   {"name":"app","forge":"gh","source":"own/app","branch":"develop"},
   {"name":"notes","forge":"gh","source":"own/notes","branch":"main","notes":true},
@@ -132,6 +133,12 @@ grep -q '^would fix .*repos: repo app' "$D/o" && ok "--check says 'would fix' fo
 ! grep -q 'podbay-dev clone' "$LOG" && ok "--check never runs podbay-dev clone" || bad "--check never runs podbay-dev clone"
 { [ $rc -eq 1 ] && grep -q '^needs you .*PB_ROLE_MAP' "$D/o"; } && ok "--check: missing PB_ROLE_MAP is 'needs you' and exit is 1" || bad "--check: missing PB_ROLE_MAP (rc=$rc)"
 grep -q '"PB_ROLE_MAP": "' "$D/o" && ok "--check prints the exact PB_ROLE_MAP line" || bad "--check prints the exact PB_ROLE_MAP line"
+
+grep -E '^ok .*sessions: session' "$D/o" | grep -q . && bad "--check: no session is 'ok' while its repo is not cloned" || ok "--check: no session is 'ok' while its repo is not cloned"
+grep -q '^would fix .*sessions: session orchestrator.*after clone' "$D/o" && ok "--check: a src session of an uncloned repo is 'would fix' (after clone)" || bad "--check: a src session of an uncloned repo is 'would fix' (after clone)"
+grep -q '^would fix .*role map.*rewrite after clone' "$D/o" && ok "--check: role map is 'would fix' (rewrite after clone) when the notes repo will be cloned" || bad "--check: role map is 'would fix' when the notes repo will be cloned"
+! grep -q 'file not found' "$D/o" && ok "--check: no 'file not found' for a role map that will exist after the clone" || bad "--check: no 'file not found' before the clone"
+[ $rc -eq 1 ] && [ -n "$(grep '^needs you' "$D/o")" ] && ok "exit code is 1 when a line is 'needs you'" || bad "exit code is 1 when a line is 'needs you' (rc=$rc)"
 
 # machine and checkouts folder from podbay-dev setup (no flag, no env)
 grep -q 'proj on M2, checkouts in '"$CK" "$D/o" && ok "machine and checkouts folder read from podbay-dev setup" || bad "machine and checkouts folder read from podbay-dev setup"

@@ -5,7 +5,6 @@
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `project` | yes | Project name, as in `podbay-dev clone <forge> <source> <project>`. |
-| `root` | no | Free text for people (where the project's notes live). The script ignores it. |
 | `role_map` | no | Path of the role map inside the notes repo (relative, no `..`). Needs one repo with `notes: true`. |
 | `repos[]` | yes | `name` (checkout folder), `forge` (`gh`, `glab` or `url`), `source` (what `podbay-dev clone` takes), `branch`, optional `notes`, `kit` (true), `on`. |
 | `plugins[]` | no | `<plugin>@<marketplace>`; missing ones are printed, never installed. |

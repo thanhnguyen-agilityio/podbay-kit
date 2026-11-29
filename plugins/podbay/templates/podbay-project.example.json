@@ -1,6 +1,5 @@
 {
   "project": "myproject",
-  "root": "projects",
   "role_map": "roles/map.md",
   "repos": [
     {"name": "app", "forge": "url", "source": "git@gitlab.example.com:group/app.git", "branch": "develop"},
