@@ -7,6 +7,7 @@
 | `project` | yes | Project name, as in `podbay-dev clone <forge> <source> <project>`. |
 | `role_map` | no | Path of the role map inside the notes repo (relative, no `..`). Needs one repo with `notes: true`. Required when a session uses `ws: auto`. |
 | `repos[]` | yes | `name` (checkout folder), `forge` (`gh`, `glab` or `url`), `source` (what `podbay-dev clone` takes), `branch`, optional `notes`, `kit` (true), `on`. |
+| `claude.modelSettings` | no | `{"<model id>": {"autoCompactWindow": <integer >= 100000 or "auto">}}`. Model id: letters, digits, `.`, `_`, `[`, `]`, `-`. Only `autoCompactWindow` for now. |
 | `plugins[]` | no | `<plugin>@<marketplace>`; missing ones are printed, never installed. |
 | `sessions[]` | no | `repo`, `ws` (`src`, `auto` or `src-NN`), `role` (lowercase, digits, hyphens), optional `on`, optional `describe` (one line, at most 120 characters, no backtick: what the session is about). |
 | `roles.on_demand[]` | no | Role names with no standing session. Needs `role_map`. |
@@ -24,7 +25,8 @@ Checkout path: `<checkouts>/<project>/<ws>/<repo>`. The checkouts folder is `--c
 5. Kit env: for repos with `kit` or `notes`, `.claude/settings.local.json` gets env `PB_KIT_REPO` (real path, merged with existing JSON) and `.podbay/` goes into `.git/info/exclude`. Uncommitted-work checks ignore these two files.
 6. Role files: `<roles dir>/<role>.md` (the folder of `role_map`, in the notes repo) must exist for every session role and every on-demand role; a missing one is "needs you".
 7. Plugins: compared with `claude plugin list`.
-8. `PB_ROLE_MAP`: if `~/.claude/settings.json` env does not point at the role map, the line to add is printed.
+8. Claude settings: each listed model and key is compared with `modelSettings` in `~/.claude/settings.json`. Equal is `ok`; missing or different is "needs you" with the exact JSON to merge. The script never edits that file.
+9. `PB_ROLE_MAP`: if `~/.claude/settings.json` env does not point at the role map, the line to add is printed.
 
 An existing `src/<repo>` whose `origin` does not name the manifest `source` (owner/repo, ssh and https forms count as equal) is "needs you" and its branch is not switched. A role map that cannot be read makes `auto` sessions "needs you" (nothing is cloned). A role line of this project and machine for a role that the manifest names is replaced even when its repo is not in this machine's slice. Repo `name` must equal the folder `podbay-dev clone` creates in `src/` (the last part of `source`, without `.git`); otherwise the repo step says "needs you" and names the real folder. Machine names follow the role map rule (letters, digits, `.`, `_`, `-`); a checkouts folder with a backtick or newline is refused. `source` and `branch` have no whitespace or control character; `describe` has no control character (U+0000-U+001F, U+007F, U+0085, U+2028, U+2029) and does not start with `-`; each `role` is used by one session only (use `on` to share it over machines). A checkout in detached HEAD, or whose `origin` does not match, is never switched, cloned from, or written to (kit env, role map). Files are written through a temp file and renamed. Git runs with `GIT_TERMINAL_PROMPT=0`.
 

@@ -7,7 +7,8 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 - New skill `pb-project-setup`: sets up one project on this Mac from `podbay-project.json` in the team's notes repo (tools check, clones, parallel workspaces, this machine's role-map lines, `PB_KIT_REPO`, plugin check, `PB_ROLE_MAP` hint). `--check` changes nothing; a second run changes nothing. It never logs in, never edits `~/.claude/settings.json`, never installs plugins and never touches a checkout with uncommitted work. Script `scripts/pb-project-setup.py`, schema `reference/project-manifest.md`, example `templates/podbay-project.example.json`.
 - Manifest extras: `describe` per session (the summary lists `podbay-dev start` then `podbay-dev describe` per session; the skill runs them after a yes) and `roles.on_demand` (role files are checked; no checkout or map line). Reviews rounds 1 and 2 fixed: role-map edits only touch this project and machine, origin checks gate every write, detached HEAD, CRLF, strict name patterns.
 - `pb-orchestrator` step 3a: an on-demand role gets ws-new, start, describe, then its full role file at the top of the first brief and a read-back of role and top 3 rules.
-- Tests: test-pb-project-setup.sh 128 pass, test-kit-text.sh 286 pass.
+- Manifest `claude.modelSettings`: the new step "claude settings" compares `autoCompactWindow` per model with `~/.claude/settings.json` and prints the JSON to merge; it never edits the file.
+- Tests: test-pb-project-setup.sh 141 pass, test-kit-text.sh 286 pass.
 
 ## podbay 0.10.4 - 2026-11-27
 

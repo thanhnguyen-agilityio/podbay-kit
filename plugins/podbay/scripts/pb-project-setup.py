@@ -21,6 +21,7 @@ import sys
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 ROLE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WS = re.compile(r"^(src|auto|src-\d\d+)$")
+MODEL = re.compile(r"[A-Za-z0-9._\[\]-]+")
 PLUGIN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9._-]*$")
 MAPLINE = re.compile(r"^- `([^`]+)`\s*=\s*([a-z0-9][a-z0-9-]*)(?:\s+@([A-Za-z0-9][A-Za-z0-9._-]*))?\s*$")
 FORGES = ("gh", "glab", "url")
@@ -92,6 +93,24 @@ def validate_manifest(d):
             errs.append("roles.on_demand: must be a list of role names (lowercase letters, digits, hyphens)")
         elif od and not rm:
             errs.append("roles.on_demand: needs 'role_map' (the role files sit next to it)")
+    cl = d.get("claude", {})
+    if not isinstance(cl, dict) or set(cl) - {"modelSettings"}:
+        errs.append("claude: must be an object with only the key 'modelSettings'")
+    elif "modelSettings" in cl:
+        ms = cl["modelSettings"]
+        if not isinstance(ms, dict):
+            errs.append("claude.modelSettings: must be an object of model id -> settings")
+        else:
+            for mid, st in ms.items():
+                w = "claude.modelSettings[%s]" % mid
+                if not MODEL.fullmatch(mid):
+                    errs.append("%s: model id must match [A-Za-z0-9._\\[\\]-]+" % w)
+                if not isinstance(st, dict) or set(st) - {"autoCompactWindow"} or not st:
+                    errs.append("%s: must be an object with only 'autoCompactWindow'" % w)
+                    continue
+                v = st["autoCompactWindow"]
+                if not (v == "auto" or (isinstance(v, int) and not isinstance(v, bool) and v >= 100000)):
+                    errs.append("%s: autoCompactWindow must be an integer of at least 100000 or \"auto\"" % w)
     ss = d.get("sessions", [])
     if not isinstance(ss, list):
         errs.append("sessions: must be a list")
@@ -219,6 +238,19 @@ def plain_kept(text, entries, home):
         m = MAPLINE.match(line)
         if m and m.group(3) is None and os.path.normpath(_expand(m.group(1), home)) in paths:
             res.append(m.group(1))
+    return res
+
+
+def claude_settings_diffs(cfg, current):
+    """[(model, key, wanted, have, ok)] for the manifest's claude.modelSettings against ~/.claude/settings.json's
+    modelSettings (`current` is that parsed file, or None when it is missing)."""
+    have = current.get("modelSettings", {}) if isinstance(current, dict) else {}
+    have = have if isinstance(have, dict) else {}
+    res = []
+    for mid, st in cfg.get("modelSettings", {}).items():
+        for k, v in st.items():
+            cur = have.get(mid, {}).get(k) if isinstance(have.get(mid), dict) else None
+            res.append((mid, k, v, cur, cur is not None and cur == v and type(cur) == type(v)))
     return res
 
 
@@ -656,6 +688,29 @@ def step_plugins(rep, plugins):
             rep.add("plugins", p, "needs you", "run: claude plugin install %s" % p)
 
 
+def step_claude_settings(rep, cfg, home):
+    f = os.path.join(home, ".claude", "settings.json")
+    text, err = read_text(f)
+    current = None
+    if text is not None:
+        try:
+            current = json.loads(text)
+        except Exception as e:
+            rep.add("claude settings", f, "needs you", "not valid JSON (%s); fix it by hand" % e)
+            return
+    elif err != "missing":
+        rep.add("claude settings", f, "needs you", "cannot read it: %s" % err)
+        return
+    for mid, k, want, have, ok in claude_settings_diffs(cfg, current):
+        item = "%s %s" % (mid, k)
+        if ok:
+            rep.add("claude settings", item, "ok", "%s" % json.dumps(want))
+        else:
+            snippet = json.dumps({"modelSettings": {mid: {k: want}}})
+            rep.add("claude settings", item, "needs you", "%s; merge this into ~/.claude/settings.json: %s" % (
+                "not set" if have is None else "now %s" % json.dumps(have), snippet))
+
+
 def step_role_env(rep, map_file, home):
     shown = tilde(map_file, home)
     f = os.path.join(home, ".claude", "settings.json")
@@ -742,6 +797,8 @@ def main(argv=None):
             step_role_files(rep, os.path.join(ck_project, "src", notes["name"]), man["role_map"], all_roles, notes_planned)
     step_kit_env(rep, ck_project, repos, planned, origin_ok)
     step_plugins(rep, man.get("plugins", []))
+    if man.get("claude", {}).get("modelSettings"):
+        step_claude_settings(rep, man["claude"], home)
     if map_file:
         step_role_env(rep, map_file, home)
 

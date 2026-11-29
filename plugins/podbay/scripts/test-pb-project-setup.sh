@@ -93,6 +93,13 @@ for c in 'bad forge|{"project":"p","repos":[{"name":"r","forge":"svn","source":"
          'branch with a space|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"ma in"}]}' \
          'branch with a tab|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"a\tb"}]}' \
          'duplicate role in sessions|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"sessions":[{"repo":"r","ws":"src","role":"x"},{"repo":"r","ws":"src","role":"x","on":["M2"]}]}' \
+         'claude not an object|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"claude":[]}' \
+         'claude with an unknown key|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"claude":{"theme":"x"}}' \
+         'modelSettings with a bad model id|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"claude":{"modelSettings":{"a b":{"autoCompactWindow":200000}}}}' \
+         'modelSettings with an unknown setting|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"claude":{"modelSettings":{"m":{"other":1}}}}' \
+         'autoCompactWindow under 100000|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"claude":{"modelSettings":{"m":{"autoCompactWindow":99999}}}}' \
+         'autoCompactWindow true|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"claude":{"modelSettings":{"m":{"autoCompactWindow":true}}}}' \
+         'autoCompactWindow a wrong string|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main"}],"claude":{"modelSettings":{"m":{"autoCompactWindow":"big"}}}}' \
          'on not a list|{"project":"p","repos":[{"name":"r","forge":"gh","source":"o/r","branch":"main","on":"M2"}]}'; do
   eq "invalid manifest: ${c%%|*}" "$(py 'print(len(m.validate_manifest(json.loads(sys.argv[2]))) > 0)' "${c#*|}")" "True"
 done
@@ -121,6 +128,11 @@ s["describe"]="x"*120; a=m.validate_manifest(b); s["describe"]="x"*121; print(a,
 eq "missing role files: names every role with no file" "$(py 'print(m.missing_role_files(["a","b","a"],"/d",lambda p: p=="/d/a.md"))')" "['b']"
 eq "start lines: start, then describe with a quoted text" "$(py 'print("|".join(m.start_commands("p",[({"repo":"r","ws":"auto","role":"x","describe":"two words"},"/ck/p/src-02/r"),({"repo":"r","ws":"src","role":"y"},"/ck/p/src/r")])))')" "podbay-dev start p r --ws src-02|podbay-dev describe <session id> 'two words'|podbay-dev start p r --ws src"
 
+eq "valid claude modelSettings: an int and auto" "$(py 'b=json.loads(sys.argv[2]); b["claude"]={"modelSettings":{"claude-opus-4-5[1m]":{"autoCompactWindow":100000},"m.x":{"autoCompactWindow":"auto"}}}; print(m.validate_manifest(b))' "$GOOD")" "[]"
+CS='{"modelSettings":{"m1":{"autoCompactWindow":200000},"m2":{"autoCompactWindow":"auto"}}}'
+eq "claude settings: equal, missing and different values, and no file" "$(py 'c=json.loads(sys.argv[2]); r=lambda cur: [(a,b,ok) for a,b,w,h,ok in m.claude_settings_diffs(c,cur)]
+print(r({"modelSettings":{"m1":{"autoCompactWindow":200000},"m2":{"autoCompactWindow":"auto"}}}), r({"modelSettings":{"m1":{"autoCompactWindow":200000}}}), r({"modelSettings":{"m1":{"autoCompactWindow":150000},"m2":{"autoCompactWindow":"auto"}}}), r(None))' "$CS")" "[('m1', 'autoCompactWindow', True), ('m2', 'autoCompactWindow', True)] [('m1', 'autoCompactWindow', True), ('m2', 'autoCompactWindow', False)] [('m1', 'autoCompactWindow', False), ('m2', 'autoCompactWindow', True)] [('m1', 'autoCompactWindow', False), ('m2', 'autoCompactWindow', False)]"
+
 # ---- the script with fake tools in a fake HOME
 H="$D/home"; CK="$D/ck"; BIN="$D/bin"; R="$D/remotes"; LOG="$D/calls.log"
 mkdir -p "$H" "$CK" "$BIN" "$R"; : > "$LOG"
@@ -147,7 +159,7 @@ Keep this line.
 EOM
 for r in orchestrator supervisor kit app-feature; do printf '# Role: %s\n' "$r" > "$D/seed-notes/roles/$r.md"; done
 cat > "$D/seed-notes/podbay-project.json" <<'EOM'
-{"project":"proj","role_map":"roles/map.md","roles":{"on_demand":["app-feature"]},
+{"project":"proj","role_map":"roles/map.md","roles":{"on_demand":["app-feature"]},"claude":{"modelSettings":{"test-model":{"autoCompactWindow":200000}}},
  "repos":[
   {"name":"app","forge":"gh","source":"own/app","branch":"develop"},
   {"name":"notes","forge":"gh","source":"own/notes","branch":"main","notes":true},
@@ -207,6 +219,8 @@ BS="$D/back\\slash"
 runps "$MANIFEST" --check --machine M2 --checkouts-dir "$BS" >"$D/ob" 2>&1
 grep -qF '"PB_ROLE_MAP": "'"$D"'/back\\slash/proj/src/notes/roles/map.md"' "$D/ob" && ok "PB_ROLE_MAP hint is JSON-escaped (backslash in the path)" || bad "PB_ROLE_MAP hint is JSON-escaped ($(grep -m1 'PB_ROLE_MAP' "$D/ob"))"
 
+grep -q '^needs you .*claude settings: test-model' "$D/o" && grep -qF '{"modelSettings": {"test-model": {"autoCompactWindow": 200000}}}' "$D/o" && ok "claude settings: no settings.json gives 'needs you' and the exact JSON to merge" || bad "claude settings: no settings.json"
+
 # machine and checkouts folder from podbay-dev setup (no flag, no env)
 grep -q 'proj on M2, checkouts in '"$CK" "$D/o" && ok "machine and checkouts folder read from podbay-dev setup" || bad "machine and checkouts folder read from podbay-dev setup"
 
@@ -245,8 +259,14 @@ after="$(snap)"
 [ -d "$CK/proj/src-02" ] && bad "second run reuses the mapped ws (no src-02)" || ok "second run reuses the mapped ws (no src-02)"
 
 # PB_ROLE_MAP set right: everything ok
-mkdir -p "$H/.claude"; printf '{"env":{"PB_ROLE_MAP":"%s"}}\n' "$MAPF" > "$H/.claude/settings.json"
+mkdir -p "$H/.claude"; printf '{"env":{"PB_ROLE_MAP":"%s"},"modelSettings":{"test-model":{"autoCompactWindow":150000}}}\n' "$MAPF" > "$H/.claude/settings.json"
+runps "$MANIFEST" >"$D/o" 2>&1
+{ grep -q '^needs you .*claude settings: test-model' "$D/o" && grep -q 'now 150000' "$D/o"; } && ok "claude settings: a different value is 'needs you' and shows the current one" || bad "claude settings: a different value"
+printf '{"env":{"PB_ROLE_MAP":"%s"},"modelSettings":{"test-model":{"autoCompactWindow":200000}}}\n' "$MAPF" > "$H/.claude/settings.json"
+cp "$H/.claude/settings.json" "$D/settings.before"
 runps "$MANIFEST" >"$D/o" 2>&1; rc=$?
+cmp -s "$H/.claude/settings.json" "$D/settings.before" && ok "~/.claude/settings.json is never edited" || bad "~/.claude/settings.json is never edited"
+grep -q '^ok .*claude settings: test-model' "$D/o" && ok "claude settings: an equal value is ok" || bad "claude settings: an equal value is ok"
 { [ $rc -eq 0 ] && ! grep -q '^needs you' "$D/o"; } && ok "everything set: exit 0, no 'needs you'" || bad "everything set: exit 0 (rc=$rc: $(grep -m2 '^needs you' "$D/o"))"
 
 # existing settings.local.json is merged

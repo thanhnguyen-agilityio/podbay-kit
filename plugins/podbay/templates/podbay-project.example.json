@@ -7,6 +7,7 @@
     {"name": "podbay-kit", "forge": "gh", "source": "example-owner/podbay-kit", "branch": "main", "kit": true, "on": ["Laptop-1"]}
   ],
   "roles": {"on_demand": ["app-feature"]},
+  "claude": {"modelSettings": {"example-model-id": {"autoCompactWindow": 200000}}},
   "plugins": ["podbay@podbay-kit", "tools@podbay-kit"],
   "sessions": [
     {"repo": "team-notes", "ws": "src", "role": "orchestrator", "on": ["Laptop-1", "Desktop-2"]},
