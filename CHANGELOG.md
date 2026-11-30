@@ -5,9 +5,9 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 ## podbay 0.12.3 - 2026-11-30
 
 - `pb-ci` runs the build, clippy and tests as the non-root user `pbci` (uid 1000). Before, `docker run` had no user, so tests ran as root, and the 3 `podbay-core` tests that start a stub claude failed only in pb-ci, because Pod Bay refuses on purpose to start Claude Code as root. Pod Bay is not changed.
-- New `entry.sh`: the container starts as root only to give `/target` and the two cargo cache volumes to `pbci` (`chown -R` once per volume, with a log line, then a `.pbci-owner` stamp), and then runs `inner.sh` through `setpriv` with `HOME=/home/pbci`. Volumes written by root by an older pb-ci keep working; no volume has to be deleted.
+- New `entry.sh`: the container starts as root only to give `/target` and the two cargo cache volumes to `pbci`. Every run checks each volume for a file pbci does not own (`find -xdev ! -uid`) and runs `chown -R -h` on that volume, with a log line and `volumes=info(migrated=N)` in the summary. There is no stamp file, so root never writes into a volume pbci controls. Then it runs `inner.sh` through `setpriv --no-new-privs` with `HOME=/home/pbci`. A missing `pbci` user, a missing `setpriv` or a failed chown stops the run as `setup=fail(...)` before any test. Volumes written by root by an older pb-ci keep working; no volume has to be deleted.
 - The `Dockerfile` adds the `pbci` user and gives it `CARGO_HOME` and the volume mount points, so the image tag changes and each machine builds the image once (about 1.2 GB).
-- `test-pb-ci.sh`: 10 new cases (60 in all); `test-kit-text.sh`: 1 new case.
+- `test-pb-ci.sh`: 15 new cases (65 in all); `test-kit-text.sh`: 1 new case. The cases use a fake `setpriv`; only the real pb-ci run proves that the real `setpriv` accepts the flags.
 
 ## podbay 0.12.2 - 2026-11-30
 
