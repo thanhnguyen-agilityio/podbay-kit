@@ -210,6 +210,15 @@ step  "pb-triage --file uploads triage's own evidence to a GitLab row" skills/pb
 hits="$(grep -rnE 'tell the user to start Docker|Start Docker Desktop|only the user starts Docker' "$ROOT/skills" "$ROOT/reference" "$ROOT/scripts" | grep -v '/scripts/test-kit-text.sh:')"
 [ -z "$hits" ] && ok "no text leaves starting Docker to the user" || bad "no text leaves starting Docker to the user ($(printf '%s' "$hits" | head -1 | cut -c1-120))"
 has   "pb-ci starts Docker through docker-up.sh" skills/pb-ci/pb-ci.sh 'docker-up\.sh'
+has   "pb-ci skill: the mesh test runs in podbay-cli, alone" skills/pb-ci/SKILL.md 'podbay-cli --test mesh.*(never|not|without|alone)'
+has   "pb-ci skill: the clippy gate covers the whole workspace" skills/pb-ci/SKILL.md 'cargo clippy --locked --workspace -- -D warnings'
+has   "pb-ci skill: the unit tests cover the whole workspace" skills/pb-ci/SKILL.md 'cargo test --locked --workspace --lib --bins'
+has   "pb-ci skill: the shipped program is linted with its own features" skills/pb-ci/SKILL.md 'cargo clippy --locked -- -D warnings'
+has   "pb-ci skill: a crashed test binary fails the gate" skills/pb-ci/SKILL.md 'crash'
+has   "pb-ci skill: main and hotfix branches with the old layout are said to be out" skills/pb-ci/SKILL.md 'old single-crate layout.*not supported'
+has   "pb-ci skill: the smoke test of the shipped binary" skills/pb-ci/SKILL.md 'podbay-bin --test smoke'
+lacks "pb-ci skill: no old single-crate paths" skills/pb-ci/SKILL.md 'src/ui/tests\.rs|cargo test --locked --bins|an_answer_to_an_old_search'
+lacks "pb-ci scripts: no old single-crate paths" skills/pb-ci/inner.sh 'src/ui/tests\.rs|an_answer_to_an_old_search|cargo clean -p podbay[^-]'
 has   "contract: sessions take their own screenshots with pb-shot.sh" reference/contract.md 'Screenshots: the session takes them itself.*pb-shot\.sh'
 has   "contract: Screen Recording caveat names the error and the hand-off" reference/contract.md 'could not create image from window.*exact .screencapture. command'
 has   "pb-run takes window screenshots with pb-shot.sh and checks private data" skills/pb-run/SKILL.md 'pb-shot\.sh.*private data'

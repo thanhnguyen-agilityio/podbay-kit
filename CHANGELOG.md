@@ -2,6 +2,15 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.12.2 - 2026-11-30
+
+- `pb-ci` follows Pod Bay's move to the `crates/` workspace. Before, `layout.sh` stopped every run on `develop` with exit 3 (it looked for `build.rs`, `src/main.rs`, `src/ui/tests.rs` and `tests/mesh.rs` at the root). `layout.sh` now checks the workspace (`members`, `default-members`, the `podbay-bin` and `podbay-cli` package names, the smoke and mesh test files, the two `build.rs`) and fails on a new `crates/*/tests/*.rs`, which no step would run.
+- Branches cut from the old single-crate layout (`main`, hotfix branches) get exit 3 with one line: pb-ci runs on the workspace only, so those run the gates by hand until the workspace reaches `main`.
+- `inner.sh` steps: `cargo build --locked` (the shipped program, the default member); `cargo clippy --locked --workspace -- -D warnings` and new `cargo clippy --locked -- -D warnings` (`clippy-app`: the workspace run turns on `test-support` and never lints code that exists only without it); `cargo clippy --all-targets --locked --workspace` (report only); `cargo test --locked --workspace --lib --bins --no-fail-fast`, which now also fails on a crashed test binary or a non-zero cargo exit with no failed test; new `smoke` step (`-p podbay-bin --test smoke`); the mesh test as `-p podbay-cli --test mesh`, alone, because `--workspace` turns on the `test-support` guards in the binary it starts. The summary line has a new `smoke=` field. A new checkout or commit removes every podbay crate and its test binaries from the shared target volume. The retry for `an_answer_to_an_old_search_*` is gone: that test no longer exists.
+- The `Dockerfile` is unchanged, so the image tag and the Docker volumes are the same and nothing is rebuilt. Not run end to end yet: the first run on the workspace builds the podbay crates in the existing cache.
+- New `scripts/test-pb-ci.sh` (50 cases: `layout.sh` on a fake workspace and on the old layout, `inner.sh` with a fake `cargo`) and 9 new text cases in `test-kit-text.sh` (295 in all).
+- Not changed, still gates only the shipped-feature clippy and the workspace clippy without `--all-targets`: Pod Bay's own `dev.py lint` also lints test code with `-D warnings`; making `--all-targets` a gate here needs a clean develop first.
+
 ## podbay 0.12.1 - 2026-11-30
 
 - `pb-project-setup` no longer writes `PB_KIT_REPO` into the kit checkout (`pb-guard.sh` never allows main there since 0.12.0); only the repo marked `notes` gets it. The kit still gets `.podbay/` in `.git/info/exclude`, and a broken `settings.local.json` in a kit-only checkout no longer stops that. An existing value in a kit checkout is left as it is and does nothing.

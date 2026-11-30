@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Tests pb-ci's layout check (skills/pb-ci/layout.sh) and its in-container steps (skills/pb-ci/inner.sh)
+# against a small fake Pod Bay workspace. No Docker, no real cargo: inner.sh runs with a fake `cargo`
+# that records its command lines, and fake `flock` and `tmux`.
+# Usage: test-pb-ci.sh [scratch-dir]   (default: a fresh mktemp dir, removed afterwards)
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+SK="$HERE/../skills/pb-ci"
+if [ -n "${1:-}" ]; then D="$1"; mkdir -p "$D"; else D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT; fi
+pass=0; fail=0
+ok()  { pass=$((pass+1)); printf 'ok    %s\n' "$1"; }
+bad() { fail=$((fail+1)); printf 'FAIL  %s\n' "$1"; }
+
+# ---- the fake checkout: the crates/ workspace layout --------------------------------------------------------
+mkfix() { # mkfix <dir>
+  local d="$1"; rm -rf "$d"; mkdir -p "$d/crates/bin/src" "$d/crates/bin/tests" "$d/crates/cli/tests" "$d/crates/core" "$d/crates/ui/src/ui"
+  cat > "$d/Cargo.toml" <<'EOF'
+[workspace]
+members = ["crates/*"]
+default-members = ["crates/bin"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+
+[workspace.dependencies]
+eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "accesskit", "x11", "wayland", "clipboard", "links"] }
+egui_kittest = { version = "0.37.0", features = ["wgpu", "snapshot"] }
+EOF
+  : > "$d/Cargo.lock"
+  printf '[package]\nname = "podbay-bin"\n[[bin]]\nname = "podbay"\npath = "src/main.rs"\n' > "$d/crates/bin/Cargo.toml"
+  printf '[package]\nname = "podbay-cli"\n' > "$d/crates/cli/Cargo.toml"
+  printf 'fn main() {}\n' > "$d/crates/bin/src/main.rs"
+  printf 'fn main() {}\n' > "$d/crates/bin/build.rs"
+  printf '#[test] fn s() {}\n' > "$d/crates/bin/tests/smoke.rs"
+  printf '#[test] fn m() {}\n' > "$d/crates/cli/tests/mesh.rs"
+  printf 'fn main() { let _ = std::env::var("PODBAY_ENV"); }\n' > "$d/crates/core/build.rs"
+  printf '// ui tests\n' > "$d/crates/ui/src/ui/tests.rs"
+}
+layout() { bash "$SK/layout.sh" "$1" >"$D/lo" 2>&1; echo $?; }
+# expect <label> <want exit> <fixture dir> [regex the output must match]
+expect() {
+  local label="$1" want="$2" dir="$3" re="${4:-}" got
+  got="$(layout "$dir")"
+  if [ "$got" = "$want" ] && { [ -z "$re" ] || grep -Eq -- "$re" "$D/lo"; }; then ok "$label"; else bad "$label (exit $got, want $want; $(head -c 200 "$D/lo" | tr '\n' ' '))"; fi
+}
+
+F="$D/fix"
+mkfix "$F";                                   expect "layout: the crates/ workspace passes" 0 "$F"
+mkfix "$F"; rm -rf "$F/crates" "$F/Cargo.toml"
+mkdir -p "$F/src/ui" "$F/tests"; printf '[package]\nname = "podbay"\nedition = "2024"\n' > "$F/Cargo.toml"
+printf 'fn main() {}\n' > "$F/src/main.rs"; : > "$F/build.rs"; : > "$F/tests/mesh.rs"; : > "$F/src/ui/tests.rs"
+expect "layout: the old single-crate layout exits 3 and says so" 3 "$F" 'single.crate|\[workspace\]'
+[ "$(wc -l < "$D/lo" | tr -d ' ')" -le 3 ] && ok "layout: the old layout gets a short message, not a list of missing files" || bad "layout: the old layout message is $(wc -l < "$D/lo") lines"
+mkfix "$F"; rm "$F/crates/cli/tests/mesh.rs";            expect "layout: mesh test moved away" 3 "$F" 'missing crates/cli/tests/mesh\.rs'
+mkfix "$F"; rm "$F/crates/bin/tests/smoke.rs";           expect "layout: smoke test gone" 3 "$F" 'missing crates/bin/tests/smoke\.rs'
+mkfix "$F"; rm "$F/crates/core/build.rs";                expect "layout: core build.rs gone" 3 "$F" 'missing crates/core/build\.rs'
+mkfix "$F"; : > "$F/rust-toolchain.toml";                expect "layout: a rust-toolchain file appears" 3 "$F" 'rust-toolchain'
+mkfix "$F"; printf 'rust-version = "1.90"\n' >> "$F/Cargo.toml"; expect "layout: rust-version appears" 3 "$F" 'rust-version'
+mkfix "$F"; sed -i.bak 's#default-members = \["crates/bin"\]#default-members = ["crates/bin", "crates/ui"]#' "$F/Cargo.toml"; expect "layout: default-members changed" 3 "$F" 'default-members'
+mkfix "$F"; sed -i.bak 's#members = \["crates/\*"\]#members = ["crates/bin", "crates/cli"]#' "$F/Cargo.toml"; expect "layout: members no longer crates/*" 3 "$F" 'members'
+mkfix "$F"; sed -i.bak 's/podbay-cli/podbay-commandline/' "$F/crates/cli/Cargo.toml"; expect "layout: podbay-cli renamed" 3 "$F" 'podbay-cli'
+mkfix "$F"; sed -i.bak 's/podbay-bin/podbay-app/' "$F/crates/bin/Cargo.toml";     expect "layout: podbay-bin renamed" 3 "$F" 'podbay-bin'
+mkfix "$F"; sed -i.bak 's/"glow", //' "$F/Cargo.toml";   expect "layout: eframe features changed" 3 "$F" 'eframe|glow'
+mkfix "$F"; sed -i.bak 's/edition = "2024"/edition = "2021"/' "$F/Cargo.toml"; expect "layout: edition changed" 3 "$F" 'edition'
+mkfix "$F"; mkdir -p "$F/src"; : > "$F/src/lib.rs"; expect "layout: a root src/ crate comes back" 3 "$F" 'src'
+
+mkfix "$F"; : > "$F/crates/core/tests/new_one.rs" 2>/dev/null || { mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/new_one.rs"; }
+expect "layout: a new integration test file nobody runs" 3 "$F" 'crates/core/tests/new_one\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests/fixtures"; : > "$F/crates/core/tests/fixtures/x.txt"; expect "layout: test fixtures are not test files" 0 "$F"
+mkfix "$F"; rm "$F/crates/bin/build.rs";       expect "layout: bin build.rs gone" 3 "$F" 'missing crates/bin/build\.rs'
+mkfix "$F"; rm "$F/Cargo.lock";                expect "layout: Cargo.lock gone" 3 "$F" 'missing Cargo\.lock'
+mkfix "$F"; sed -i.bak 's/name = "podbay"/name = "pod"/' "$F/crates/bin/Cargo.toml"; expect "layout: the binary is no longer called podbay" 3 "$F" 'name = "podbay"'
+
+# ---- inner.sh with a fake cargo -----------------------------------------------------------------------------
+BIN="$D/bin"; mkdir -p "$BIN"
+cat > "$BIN/cargo" <<'EOF'
+#!/bin/bash
+# Records every call. FAKE_FAIL=<substring of the command> makes a test call fail with a failure list.
+echo "cargo $*" >> "$FAKE_LOG"
+case "$1" in
+  test)
+    if [ -n "${FAKE_FAIL:-}" ] && [[ "$*" == *"$FAKE_FAIL"* ]]; then
+      printf 'running 2 tests\ntest %s ... FAILED\n\nfailures:\n    %s\n\ntest result: FAILED. 1 passed; 1 failed\n' "$FAKE_FAIL_TEST" "$FAKE_FAIL_TEST"
+      exit 101
+    fi
+    if [ -n "${FAKE_CRASH:-}" ] && [[ "$*" == *"$FAKE_CRASH"* ]]; then
+      printf 'test result: ok. 5 passed; 0 failed\nerror: test failed, to rerun pass `-p podbay-design --lib`\n\nCaused by:\n  process didn'"'"'t exit successfully: `/target/debug/deps/podbay_design-abc` (signal: 11, SIGSEGV: invalid memory reference)\n'
+      exit 101
+    fi
+    if [ -n "${FAKE_EXIT:-}" ] && [[ "$*" == *"$FAKE_EXIT"* ]]; then printf 'test result: ok. 5 passed; 0 failed\nerror: could not compile `podbay-ui` (lib test)\n'; exit 101; fi
+    echo "test result: ok. 3 passed; 0 failed" ;;
+esac
+exit 0
+EOF
+printf '#!/bin/bash\nexit 0\n' > "$BIN/flock"; printf '#!/bin/bash\nexit 0\n' > "$BIN/tmux"
+chmod +x "$BIN/cargo" "$BIN/flock" "$BIN/tmux"
+
+gitfix() { # gitfix <dir>: the fixture as a one-commit git repo (inner.sh checks that HEAD is PBCI_SHA)
+  mkfix "$1"; git -C "$1" init -q && git -C "$1" add -A && git -C "$1" -c user.name=t -c user.email=t@t.invalid commit -q -m fixture
+  git -C "$1" rev-parse HEAD
+}
+run_inner() { # run_inner [VAR=value ...]; fresh /src and /target stand-ins; output in $D/io, calls in $D/calls
+  rm -rf "$D/src" "$D/tgt"; SHA="$(gitfix "$D/src")"; mkdir -p "$D/tgt/debug/deps" "$D/tgt/debug/.fingerprint" "$D/tgt/debug/build" "$D/tgt/debug/incremental"
+  : > "$D/calls"
+  ( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" "$@" bash "$SK/inner.sh" ) >"$D/io" 2>&1
+  echo $?
+}
+calls_have() { grep -qxF -- "cargo $1" "$D/calls"; }
+want_call() { if calls_have "$2"; then ok "$1"; else bad "$1 (calls: $(tr '\n' '|' < "$D/calls"))"; fi; }
+want_line() { if grep -Eq -- "$2" "$D/io"; then ok "$1"; else bad "$1 ($(grep '^PBCI' "$D/io" | tr '\n' '|'))"; fi; }
+
+rc="$(run_inner)"
+[ "$rc" = 0 ] && ok "inner: a clean run exits 0" || bad "inner: a clean run exits 0 (rc=$rc; $(tail -3 "$D/io" | tr '\n' '|'))"
+want_call "inner: build is the shipped program (default member), no --workspace" "build --locked"
+want_call "inner: clippy gate runs over the whole workspace" "clippy --locked --workspace -- -D warnings"
+want_call "inner: clippy all-targets (report only) over the whole workspace" "clippy --all-targets --locked --workspace"
+want_call "inner: unit tests across the workspace, every binary even after a failure" "test --locked --workspace --lib --bins --no-fail-fast"
+want_call "inner: clippy of the shipped program with its own features (gate)" "clippy --locked -- -D warnings"
+want_call "inner: the shipped binary's smoke test" "test --locked -p podbay-bin --test smoke"
+want_call "inner: the mesh test alone, in podbay-cli" "test --locked -p podbay-cli --test mesh"
+! grep -E 'mesh' "$D/calls" | grep -q -- '--workspace' && ok "inner: the mesh test never runs with --workspace" || bad "inner: the mesh test never runs with --workspace"
+! grep -qE -- '^cargo test --locked --bins$|-p podbay( |$)|clean -p podbay ' "$D/calls" && ok "inner: no call of the old single-crate form" || bad "inner: old single-crate form still used"
+for s in build clippy clippy-app test smoke mesh; do want_line "inner: PBCI $s pass" "^PBCI $s pass"; done
+want_line "inner: clippy all-targets is info" "^PBCI clippy-all-targets info"
+
+rc="$(run_inner FAKE_FAIL='clippy' FAKE_FAIL_TEST=x)"
+[ "$rc" = 0 ] && ok "inner: a failing test name does not touch clippy" || bad "inner: clippy affected (rc=$rc)"
+rc="$(run_inner SKIP_MESH=1)"
+{ [ "$rc" = 0 ] && grep -q '^PBCI mesh skipped 0 reason=--skip-mesh' "$D/io" && ! grep -q 'mesh' "$D/calls"; } && ok "inner: --skip-mesh skips the mesh test" || bad "inner: --skip-mesh (rc=$rc)"
+
+rc="$(run_inner FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST=ui::tests::broken)"
+{ [ "$rc" != 0 ] && grep -q '^PBCI test fail' "$D/io"; } && ok "inner: a failing unit test fails the gate" || bad "inner: a failing unit test fails the gate (rc=$rc)"
+
+rc="$(run_inner FAKE_FAIL='--test mesh' FAKE_FAIL_TEST=the_service_waits_signed_out_and_a_sign_in_reaches_it)"
+{ [ "$rc" = 0 ] && grep -Eq '^PBCI mesh pass [0-9]+ known-linux-fail=1' "$D/io"; } && ok "inner: the known Linux mesh failure is reported, not fatal" || bad "inner: known Linux failure (rc=$rc; $(grep '^PBCI mesh' "$D/io"))"
+
+rc="$(run_inner FAKE_FAIL='--test mesh' FAKE_FAIL_TEST=some_other_mesh_test)"
+{ [ "$rc" != 0 ] && grep -q '^PBCI mesh fail' "$D/io"; } && ok "inner: another mesh failure fails the gate" || bad "inner: another mesh failure (rc=$rc)"
+
+rc="$(run_inner FAKE_CRASH='--workspace --lib')"
+{ [ "$rc" != 0 ] && grep -Eq '^PBCI test fail [0-9]+ .*crashed' "$D/io"; } && ok "inner: a test binary that crashes after others passed fails the gate" || bad "inner: a crashed test binary (rc=$rc; $(grep '^PBCI test' "$D/io"))"
+rc="$(run_inner FAKE_EXIT='--workspace --lib')"
+{ [ "$rc" != 0 ] && grep -q '^PBCI test fail' "$D/io"; } && ok "inner: a non-zero cargo exit with no failed test fails the gate" || bad "inner: non-zero cargo exit with no failed test (rc=$rc)"
+rc="$(run_inner FAKE_CRASH='--test smoke')"
+{ [ "$rc" != 0 ] && grep -q '^PBCI smoke fail' "$D/io"; } && ok "inner: a crashed smoke test fails the gate" || bad "inner: a crashed smoke test (rc=$rc)"
+
+rc="$(run_inner FAKE_FAIL='--test mesh' FAKE_FAIL_TEST=an_answer_to_an_old_search_x)"
+! grep -q 'rerunning it once' "$D/io" && ok "inner: the retired flaky-test retry is gone" || bad "inner: the flaky-test retry is still there"
+
+# cache: when the checkout or commit differs from the last build, every podbay crate and test binary is removed
+rm -rf "$D/src" "$D/tgt"; SHA="$(gitfix "$D/src")"; T="$D/tgt/debug"; mkdir -p "$T/deps" "$T/.fingerprint" "$T/build" "$T/incremental"
+for f in podbay podbay.d deps/podbay_core-abc deps/libpodbay_ui-abc.rlib deps/mesh-abc deps/smoke-abc .fingerprint/podbay-core-1 build/podbay-core-2 incremental/podbay_ui-3 incremental/mesh-4; do mkdir -p "$(dirname "$T/$f")"; : > "$T/$f"; done
+: > "$T/deps/serde-keep"; : > "$T/.fingerprint/serde-keep"; echo "/other oldsha" > "$D/tgt/.pbci-last"
+( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" SKIP_MESH=1 bash "$SK/inner.sh" ) >"$D/io" 2>&1
+gone=1; for f in podbay podbay.d deps/podbay_core-abc deps/libpodbay_ui-abc.rlib deps/mesh-abc deps/smoke-abc .fingerprint/podbay-core-1 build/podbay-core-2 incremental/podbay_ui-3 incremental/mesh-4; do [ -e "$T/$f" ] && { gone=0; echo "  still there: $f"; }; done
+[ $gone = 1 ] && ok "inner: a new checkout or commit removes every podbay crate, the binary and the test binaries" || bad "inner: stale podbay artifacts are kept"
+{ [ -e "$T/deps/serde-keep" ] && [ -e "$T/.fingerprint/serde-keep" ]; } && ok "inner: other crates' artifacts are kept" || bad "inner: other crates' artifacts were removed"
+[ "$(cat "$D/tgt/.pbci-last")" = "/co $SHA" ] && ok "inner: the last-build stamp is updated" || bad "inner: the last-build stamp is not updated"
+
+# the same checkout and commit again: nothing is removed
+: > "$T/deps/podbay_core-abc"; : > "$T/deps/mesh-abc"
+( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" SKIP_MESH=1 bash "$SK/inner.sh" ) >"$D/io" 2>&1
+{ [ -e "$T/deps/podbay_core-abc" ] && [ -e "$T/deps/mesh-abc" ]; } && ok "inner: the same checkout and commit keep the cache" || bad "inner: the cache was cleaned for the same checkout and commit"
+
+printf '%s pass, %s fail\n' "$pass" "$fail"
+[ "$fail" = 0 ]
