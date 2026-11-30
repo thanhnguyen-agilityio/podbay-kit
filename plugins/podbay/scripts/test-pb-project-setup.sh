@@ -237,8 +237,9 @@ grep -q '^- `~/elsewhere/mini` = orchestrator @Mac-mini$' "$MAPF" && ok "role ma
 grep -q '^- `~/elsewhere/proj-x` = supervisor @M2$' "$MAPF" && ok "role map keeps this machine's line of another project" || bad "role map keeps this machine's line of another project"
 [ -z "$(git -C "$CK/proj/src/notes" status --porcelain -- roles | grep -v '^ M')" ] && [ -z "$(git -C "$CK/proj/src/notes" log --oneline origin/main..HEAD)" ] && ok "role map is not committed" || bad "role map is not committed"
 grep -q '^ *[-+@]' "$D/o" && grep -q '^+- `' "$D/o" && ok "role map diff is printed" || bad "role map diff is printed"
-REAL="$(cd "$CK/proj/src/kit" && pwd -P)"
-python3 -c "import json,sys; assert json.load(open(sys.argv[1]))['env']['PB_KIT_REPO']==sys.argv[2]" "$CK/proj/src/kit/.claude/settings.local.json" "$REAL" 2>/dev/null && ok "PB_KIT_REPO is the checkout's real path" || bad "PB_KIT_REPO is the checkout's real path"
+REAL="$(cd "$CK/proj/src/notes" && pwd -P)"
+python3 -c "import json,sys; assert json.load(open(sys.argv[1]))['env']['PB_KIT_REPO']==sys.argv[2]" "$CK/proj/src/notes/.claude/settings.local.json" "$REAL" 2>/dev/null && ok "PB_KIT_REPO is the notes checkout's real path" || bad "PB_KIT_REPO is the notes checkout's real path"
+{ [ ! -e "$CK/proj/src/kit/.claude/settings.local.json" ] || ! grep -q PB_KIT_REPO "$CK/proj/src/kit/.claude/settings.local.json"; } && ok "the kit checkout gets no PB_KIT_REPO" || bad "the kit checkout gets no PB_KIT_REPO"
 grep -qx '.podbay/' "$CK/proj/src/kit/.git/info/exclude" && ok ".podbay/ is in .git/info/exclude" || bad ".podbay/ is in .git/info/exclude"
 ! grep -q 'claude plugin install' "$D/o" && ok "an installed plugin is not reported missing" || bad "an installed plugin is not reported missing"
 ! grep -q '^claude plugin install' "$LOG" && ok "plugins are never installed by the script" || bad "plugins are never installed by the script"
@@ -270,9 +271,9 @@ grep -q '^ok .*claude settings: test-model' "$D/o" && ok "claude settings: an eq
 { [ $rc -eq 0 ] && ! grep -q '^needs you' "$D/o"; } && ok "everything set: exit 0, no 'needs you'" || bad "everything set: exit 0 (rc=$rc: $(grep -m2 '^needs you' "$D/o"))"
 
 # existing settings.local.json is merged
-printf '{"permissions":{"allow":["Bash(ls)"]},"env":{"X":"1"}}\n' > "$CK/proj/src/kit/.claude/settings.local.json"
+printf '{"permissions":{"allow":["Bash(ls)"]},"env":{"X":"1"}}\n' > "$CK/proj/src/notes/.claude/settings.local.json"
 runps "$MANIFEST" >"$D/o" 2>&1
-python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['env']['X']=='1' and d['env']['PB_KIT_REPO'] and d['permissions']['allow']==['Bash(ls)']" "$CK/proj/src/kit/.claude/settings.local.json" && ok "existing settings.local.json is merged, not replaced" || bad "existing settings.local.json is merged, not replaced"
+python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['env']['X']=='1' and d['env']['PB_KIT_REPO'] and d['permissions']['allow']==['Bash(ls)']" "$CK/proj/src/notes/.claude/settings.local.json" && ok "existing settings.local.json is merged, not replaced" || bad "existing settings.local.json is merged, not replaced"
 
 # dirty checkout is never touched
 git -C "$CK/proj/src/app" switch -q main; echo change > "$CK/proj/src/app/dirty.txt"; git -C "$CK/proj/src/app" add dirty.txt
@@ -334,12 +335,18 @@ runps "$MANIFEST" >"$D/o" 2>&1; rc=$?
 { grep -q '^needs you .*kit env: repo kit' "$D/o" && [ ! -e "$CK/proj/src/kit/.claude/settings.local.json" ] && ! grep -q podbay "$CK/proj/src/kit/.git/info/exclude"; } && ok "kit repo with a wrong origin: nothing written" || bad "kit repo with a wrong origin: nothing written (rc=$rc)"
 git -C "$CK/proj/src/kit" remote set-url origin https://github.com/own/kit.git
 runps "$MANIFEST" >"$D/o" 2>&1
-[ -f "$CK/proj/src/kit/.claude/settings.local.json" ] && ok "kit repo with the right origin is written again" || bad "kit repo with the right origin is written again"
+grep -qx '.podbay/' "$CK/proj/src/kit/.git/info/exclude" && ok "kit repo with the right origin gets .podbay/ excluded" || bad "kit repo with the right origin gets .podbay/ excluded"
+# a kit-only checkout does not need its settings file, so a broken one does not stop the exclude
+KX="$CK/proj/src/kit/.git/info/exclude"; grep -v 'podbay' "$KX" > "$D/kx" || true; cp "$D/kx" "$KX"
+mkdir -p "$CK/proj/src/kit/.claude"; printf '{' > "$CK/proj/src/kit/.claude/settings.local.json"
+runps "$MANIFEST" >"$D/o" 2>&1
+{ grep -qx '.podbay/' "$KX" && ! grep -q 'needs you .*kit env: repo kit' "$D/o"; } && ok "kit-only checkout: invalid settings.local.json does not stop the .podbay/ exclude" || bad "kit-only checkout: invalid settings.local.json does not stop the exclude"
+rm -f "$CK/proj/src/kit/.claude/settings.local.json"
 
 # a non-ASCII value in settings.local.json is kept as it is
-printf '{"name":"\xc3\xa9"}\n' > "$CK/proj/src/kit/.claude/settings.local.json"
+printf '{"name":"\xc3\xa9"}\n' > "$CK/proj/src/notes/.claude/settings.local.json"
 runps "$MANIFEST" >"$D/o" 2>&1
-grep -q 'é' "$CK/proj/src/kit/.claude/settings.local.json" && ok "settings.local.json keeps non-ASCII text (no \\u escapes)" || bad "settings.local.json keeps non-ASCII text"
+grep -q 'é' "$CK/proj/src/notes/.claude/settings.local.json" && ok "settings.local.json keeps non-ASCII text (no \\u escapes)" || bad "settings.local.json keeps non-ASCII text"
 
 # src/<repo> is a file: needs you, no clone
 cat > "$D/m7.json" <<'EOM'
@@ -387,7 +394,7 @@ grep -q 'role files' "$D/o" && ok "--check also checks the role files" || bad "-
 
 # --check on a machine that is set up but drifted: stale map line, wrong branch, missing PB_KIT_REPO
 printf '%s\n' "- \`$CK/proj/src-09/app\` = oldrole @M2" >> "$CK/proj/src/notes/roles/map.md"
-git -C "$CK/proj/src/kit" switch -q -c drift; rm -f "$CK/proj/src/kit/.claude/settings.local.json"
+git -C "$CK/proj/src/kit" switch -q -c drift; rm -f "$CK/proj/src/notes/.claude/settings.local.json"
 state() { (cd "$D" && find ck home -type f ! -path '*/.git/*' -exec shasum {} + | sort; for g in $(find ck -name .git -maxdepth 5 | sort); do echo "$g $(git -C "$(dirname "$D/$g")" rev-parse --abbrev-ref HEAD)"; done) | shasum | cut -d' ' -f1; }
 s1="$(state)"
 runps "$MANIFEST" --check >"$D/o" 2>&1; rc=$?
@@ -395,7 +402,7 @@ s2="$(state)"
 [ "$s1" = "$s2" ] && ok "--check on a drifted machine changes no file and no branch" || bad "--check on a drifted machine changes no file and no branch"
 { grep -q '^would fix .*role map' "$D/o" && grep -q "^would fix .*switch from 'drift'" "$D/o" && grep -q '^would fix .*kit env' "$D/o"; } && ok "--check reports the stale map line, the wrong branch and the missing PB_KIT_REPO as 'would fix'" || bad "--check reports the drift (rc=$rc)"
 runps "$MANIFEST" >"$D/o" 2>&1
-{ [ "$(git -C "$CK/proj/src/kit" rev-parse --abbrev-ref HEAD)" = main ] && [ -f "$CK/proj/src/kit/.claude/settings.local.json" ] && ! grep -q 'src-09' "$CK/proj/src/notes/roles/map.md"; } && ok "a real run then fixes all three" || bad "a real run then fixes all three"
+{ [ "$(git -C "$CK/proj/src/kit" rev-parse --abbrev-ref HEAD)" = main ] && [ -f "$CK/proj/src/notes/.claude/settings.local.json" ] && ! grep -q 'src-09' "$CK/proj/src/notes/roles/map.md"; } && ok "a real run then fixes all three" || bad "a real run then fixes all three"
 
 # machine name and checkouts folder are checked
 for mn in "My Mac" $'M2\nX' 'a`b'; do

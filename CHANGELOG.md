@@ -2,6 +2,11 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.12.1 - 2026-11-30
+
+- `pb-project-setup` no longer writes `PB_KIT_REPO` into the kit checkout (`pb-guard.sh` never allows main there since 0.12.0); only the repo marked `notes` gets it. The kit still gets `.podbay/` in `.git/info/exclude`, and a broken `settings.local.json` in a kit-only checkout no longer stops that. An existing value in a kit checkout is left as it is and does nothing.
+- Not built: a `pre-push` hook in the allowed checkouts, to cover what the guard cannot read from command text (`sh -c`, aliases, `xargs`, `push.default`, a nested repo).
+
 ## podbay 0.12.0 - 2026-11-30
 
 - `pb-guard.sh`: a push to `main` is now allowed in every checkout whose origin URLs (fetch and push, all of them) equal those of the repo at `PB_KIT_REPO`. A trailing `/` and a `.git` suffix (any case) are ignored. Before, the other parallel workspaces of the same repo were blocked. The block message says how to set `PB_KIT_REPO`.
