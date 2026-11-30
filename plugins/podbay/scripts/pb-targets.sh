@@ -5,6 +5,9 @@
 # Only a person merges into these (T30, 2026-11-30). A skill may merge into any other branch, such as an epic's
 # feat/<name>, after a clean isolated review and passing checks (contract, Gate 2).
 PB_PERSON_MERGES="main master develop"
+# A skill merges only into these: epic and feature integration branches, and only pinned with --sha <head> from
+# pb-merge-check.sh. The other conditions (a clean review within review.max_rounds, passing checks) are in the docs.
+PB_MERGE_OK="feat/* feature/*"
 
 # No session pushes to these directly; changes reach them only by MR.
 PB_NO_PUSH="main master develop"

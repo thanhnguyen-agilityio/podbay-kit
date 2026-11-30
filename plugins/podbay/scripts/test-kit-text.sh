@@ -96,12 +96,28 @@ has   "contract: an epic merge needs a clean review within the round limit, pass
 has   "contract: stacked slices merge in order and rebase" reference/contract.md '[Ss]tacked slices merge in order'
 has   "contract: open findings after the last round are reported, not merged" reference/contract.md 'still open after the last round.*(do not merge|never merge)'
 has   "orchestrator: merges only into an epic branch" skills/pb-orchestrator/SKILL.md 'Merging an MR into an epic'
+# T30 review round 1: every doc that named the old develop or approval rules
+for f in ../../README.md skills/pb-release/SKILL.md reference/release-checklist.md skills/pb-fix/references/batch.md evals/release-develop-flow/graders/criteria.md; do lacks "no orchestrator merge into develop in $f" "$f" '(orchestrator|team member)[^.]*merges? (it|into .develop.)|merged by a team member or the orchestrator|merged into .develop. \(a team member or the orchestrator\)|team-shared for merges'; done
+lacks "README: pb-mr does not ask before the push" ../../README.md 'asks before the push only for'
+lacks "eval mr-target: no wait for a yes on main" evals/mr-target/graders/criteria.md 'wait for the user.s yes'
+lacks "eval mr-target prompt: no approval step" evals/mr-target/prompt.md 'approval step'
+has   "pb-fix step 9 reads the round limit" skills/pb-fix/SKILL.md 'pb-review-rounds\.sh'
+has   "pb-fix batch reads the round limit" skills/pb-fix/references/batch.md 'pb-review-rounds\.sh'
+has   "worker brief states the epic merge rule or points to Gate 2" skills/pb-orchestrator/SKILL.md 'contract, Gate 2'
+lacks "worker brief: pb-mr never makes an MR ready" skills/pb-orchestrator/SKILL.md 'pb-mr. moves it to .In Review. when the MR is ready'
+lacks "orchestrator: no develop merges to hold back" skills/pb-orchestrator/SKILL.md 'merge nothing into .develop. unless'
+lacks "contract: pb-mr never opens a ready MR" reference/contract.md 'pb-mr. when it opens the MR'
+has   "contract: the guard enforces only the target and the --sha pin" reference/contract.md 'only the target .*--sha.*(docs|rule)'
+has   "contract: the stacked-slice rebase uses --onto" reference/contract.md 'rebase --onto'
+has   "orchestrator brief says default 2" skills/pb-orchestrator/SKILL.md 'review\.max_rounds.*default 2'
+has   "contract names the env var first" reference/contract.md 'env .PB_REVIEW_MAX_ROUNDS. \(called .review\.max_rounds.\)'
+
 # review.max_rounds: one setting (env PB_REVIEW_MAX_ROUNDS, default 2), read by scripts/pb-review-rounds.sh; no number is written in.
-has   "contract: the round limit is review.max_rounds, env PB_REVIEW_MAX_ROUNDS, default 2" reference/contract.md 'review\.max_rounds.*PB_REVIEW_MAX_ROUNDS.*default 2'
+has   "contract: the round limit is review.max_rounds, env PB_REVIEW_MAX_ROUNDS, default 2" reference/contract.md 'PB_REVIEW_MAX_ROUNDS.*review\.max_rounds.*default 2'
 has   "pb-review reads the limit with pb-review-rounds.sh" skills/pb-review/SKILL.md 'pb-review-rounds\.sh'
 has   "pb-review: a worker runs it itself after its checks pass" skills/pb-review/SKILL.md 'runs it (itself|on its own).*checks pass'
 has   "pb-mr reads the limit with pb-review-rounds.sh" skills/pb-mr/SKILL.md 'pb-review-rounds\.sh'
-for f in reference/contract.md skills/pb-review/SKILL.md skills/pb-mr/SKILL.md skills/pb-fix/SKILL.md skills/pb-orchestrator/SKILL.md reference/mr-checklist.md; do lacks "no written-in round number in $f" "$f" '(at most|[Aa]t most) [0-9]+ (full )?rounds|toward the [0-9]|round [0-9] still|never a round [0-9]'; done
+for f in reference/contract.md skills/pb-review/SKILL.md skills/pb-mr/SKILL.md skills/pb-fix/SKILL.md skills/pb-orchestrator/SKILL.md reference/mr-checklist.md skills/pb-fix/references/batch.md; do lacks "no written-in round number in $f" "$f" '(at most|[Aa]t most) [0-9]+ (full )?rounds|toward the [0-9]|round [0-9] still|never a round [0-9]|run review [0-9] once more'; done
 lacks "routing: no cherry-pick route" reference/mr-checklist.md 'cherry-pick/'
 has   "a feature MR adds its own CHANGELOG line under [Unreleased]" reference/mr-checklist.md 'under .## \[Unreleased\]. in .CHANGELOG\.md.'
 has   "the pb-fix worker adds the CHANGELOG line" skills/pb-fix/references/worker.md '\[Unreleased\]'

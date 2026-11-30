@@ -23,7 +23,7 @@ if [ "$1 $2" = "label list" ]; then
 fi
 [ "$1 $2" = "mr view" ] || exit 1
 case "${3#!}" in
-  4) t=main ;; 5) t=release/2026.11.13 ;; 6) t=feat/switch-account ;; 8) t=master ;; 10) t=develop ;;
+  4) t=main ;; 5) t=release/2026.11.13 ;; 6) t=feat/switch-account ;; 8) t=master ;; 10) t=develop ;; 11) t=fix/other-worker ;; 12) t=feature/x ;;
   9) echo '{"iid":9}'; exit 0 ;; *) echo "not found" >&2; exit 1 ;;
 esac
 printf '{"iid":%s,"target_branch":"%s"}\n' "${3#!}" "$t"
@@ -160,15 +160,25 @@ export PB_KIT_REPO="$SAVE_KIT"
 check block "-C other repo main" "git -C /tmp push origin HEAD:main"
 check block "glab mr merge" "glab mr merge 4 -R group/project"
 check block "glab mr approve" "glab mr approve 4"
-check allow "merge into a feature integration branch (feat/*)" "glab mr merge 6 -R group/project"
+check allow "merge into an epic branch (feat/*), pinned with --sha" "glab mr merge 6 -R group/project --sha abc1234"
+check allow "merge into a feature integration branch (feature/*), --sha=" "glab mr merge 12 -R group/project --sha=abc1234"
+check block "merge into an epic branch without --sha" "glab mr merge 6 -R group/project"
+MSG_RE="pb-merge-check"
+check block "the no --sha message points to pb-merge-check" "glab mr merge 6 -R group/project"
+MSG_RE=""
+check block "merge into another worker's fix/ branch" "glab mr merge 11 -R group/project --sha abc1234"
+check block "merge into an old release/* branch" "glab mr merge 5 -R group/project --sha abc1234"
+MSG_RE="feat/"
+check block "the non-epic message names the allowed targets" "glab mr merge 11 -R group/project --sha abc1234"
+MSG_RE=""
 check block "merge into master" "glab mr merge 8"
-check allow "merge into an epic branch" "glab mr merge 6 -R group/project --squash"
-check allow "merge !6 into an epic branch" "glab mr merge !6 --yes"
+check allow "merge into an epic branch" "glab mr merge 6 -R group/project --squash --sha abc1234"
+check allow "merge !6 into an epic branch" "glab mr merge !6 --yes --sha abc1234"
 check block "merge, target lookup fails" "glab mr merge 7"
 check block "merge, no target in answer" "glab mr merge 9"
 check block "merge without an MR number" "glab mr merge -R group/project"
 check block "approve stays blocked on epic MR" "glab mr approve 6"
-check block "allowed merge chained with a main merge" "glab mr merge 6 && glab mr merge 4"
+check block "allowed merge chained with a main merge" "glab mr merge 6 --sha abc1234 && glab mr merge 4 --sha abc1234"
 check block "glab api PUT merge" "glab api -X PUT projects/123/merge_requests/4/merge"
 check block "glab api POST approve" "glab api -X POST projects/123/merge_requests/4/approve"
 check allow "glab api GET" "glab api projects/123/merge_requests/4"
@@ -226,7 +236,7 @@ check allow "push option on a feature branch" "git -C $D/onbranch push -o ci.ski
 mkdir -p "$D/nolist" && cp "$HERE"/pb-guard.sh "$HERE"/publish-check.sh "$HERE"/private-ref-check.sh "$D/nolist/"
 G0="$GUARD"; GUARD="$D/nolist/pb-guard.sh"
 check block "no pb-targets.sh: a feature push is blocked" "git push origin fix/x"
-check block "no pb-targets.sh: a merge into an epic branch is blocked" "glab mr merge 6"
+check block "no pb-targets.sh: a merge into an epic branch is blocked" "glab mr merge 6 --sha abc1234"
 GUARD="$G0"
 
 # private references

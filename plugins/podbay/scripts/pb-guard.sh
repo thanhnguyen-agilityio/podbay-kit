@@ -7,7 +7,7 @@
 #   1. cargo fmt / rustfmt anywhere in the command (the code is not rustfmt-formatted).
 #   2. git push with --force, -f, --force-with-lease, +refspec, --all or --mirror.
 #   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop). A push to main or master is allowed only when env PB_KIT_REPO is set to an existing repo path and the push targets a checkout inside it or one whose origin URL equals its origin URL (git -C <path>, or cd into it first). A repo named podbay, podbay-kit or podbay-claude-kit is never allowed. Unset: never allowed.
-#   4. glab mr merge, glab mr approve, glab api calls to /merge or /approve endpoints. Merge is allowed only into a target that is not in PB_PERSON_MERGES (pb-targets.sh: main, master, develop), read from glab mr view; unsure -> block (Gate 2).
+#   4. glab mr merge, glab mr approve, glab api calls to /merge or /approve endpoints. Merge is allowed only into a target in PB_MERGE_OK (pb-targets.sh: feat/*, feature/*), never into PB_PERSON_MERGES (main, master, develop), and only with --sha <head>, read from glab mr view; unsure -> block (Gate 2).
 #   5. Publishing to GitLab without a secret scan (also the file in -m "$(cat <file>)"): glab issue|mr create|note|update and glab api with a non-GET method or
 #      field flags. Runs scripts/publish-check.sh on each --description-file / -F key=@file / --input file, and on the whole
 #      command text (inline -m / --description). Match, missing file, unresolvable path or scanner error -> block.
@@ -34,7 +34,7 @@ if [ -n "${PB_KIT_REPO:-}" ] && [ -d "$PB_KIT_REPO" ]; then KIT_REPO="$(cd "$PB_
 PC="$HERE/publish-check.sh"
 # Protected branch lists. If the file is missing, every push and merge is blocked (errs toward blocking).
 # shellcheck source=pb-targets.sh
-. "$HERE/pb-targets.sh" 2>/dev/null || { PB_PERSON_MERGES="*"; PB_NO_PUSH="*"; pb_in_list() { return 0; }; }
+. "$HERE/pb-targets.sh" 2>/dev/null || { PB_PERSON_MERGES="*"; PB_NO_PUSH="*"; PB_MERGE_OK=""; pb_in_list() { return 0; }; }
 PR="$HERE/private-ref-check.sh"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/pb-guard.XXXXXX")" || exit 0
@@ -265,8 +265,8 @@ while IFS= read -r seg; do
   if printf '%s' "$seg" | grep -Eq '(^|[[:space:]])glab[[:space:]]([^;&|]*[[:space:]])?mr[[:space:]]+approve([[:space:]]|$)'; then
     block "glab mr approve is never allowed (Gate 2: a person approves every MR). Leave the MR open and report its URL."
   fi
-  # Merge is allowed only into a branch that is not in PB_PERSON_MERGES (main, master, develop), such as an
-  # epic's feat/<name>. The target comes from `glab mr view <n> --output json`; unsure -> block.
+  # Merge is allowed only into a branch in PB_MERGE_OK (feat/*, feature/*), never one in PB_PERSON_MERGES (main, master,
+  # develop), and only pinned with --sha <head> from pb-merge-check.sh. The target comes from `glab mr view <n> --output json`; unsure -> block.
   if printf '%s' "$seg" | grep -Eq '(^|[[:space:]])glab[[:space:]]([^;&|]*[[:space:]])?mr[[:space:]]+merge([[:space:]]|$)'; then
     margs="${seg#*mr merge}"; margs="${margs//\"/}"; margs="${margs//\'/}"
     mrid="$(set -f; printf '%s\n' $margs | grep -E '^!?[0-9]+$' | head -1)"; mrid="${mrid#!}"
@@ -282,6 +282,12 @@ except Exception: print("")' 2>/dev/null)"
     esac
     if pb_in_list "$mtarget" "$PB_PERSON_MERGES"; then
       block "glab mr merge into $mtarget is never allowed (Gate 2: a person merges into $PB_PERSON_MERGES). Leave the MR open and report its URL."
+    fi
+    if ! pb_in_list "$mtarget" "${PB_MERGE_OK:-}"; then
+      block "glab mr merge into $mtarget is never allowed: a skill merges only into an epic or feature integration branch ($PB_MERGE_OK), after a clean isolated review and passing checks (contract, Gate 2). Leave the MR open and report its URL."
+    fi
+    if ! [[ "$seg" =~ (^|[[:space:]])--sha([[:space:]]+|=)[0-9a-fA-F]{7,40}([[:space:]]|$) ]]; then
+      block "glab mr merge into $mtarget needs --sha <head>: run pb-merge-check.sh <iid> -R <repo> first and use the merge command it prints (contract, Gate 2)."
     fi
   fi
   if printf '%s' "$seg" | grep -Eq '(^|[[:space:]])glab[[:space:]]([^;&|]*[[:space:]])?api[[:space:]]' &&
