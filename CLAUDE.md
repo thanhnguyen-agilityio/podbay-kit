@@ -8,7 +8,7 @@ Claude Code plugin marketplace (`podbay-kit`) with one plugin, `podbay`: skills,
 - `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 286 pass, 0 fail (287 with `PB_PRIVATE_NAMES` set to a local list of private names).
 - `bash plugins/podbay/scripts/test-pb-helpers.sh` : pb-ci's Docker start (`skills/pb-ci/docker-up.sh`), the window screenshot helper (`scripts/pb-shot.sh`) and the tier 3 real-window check (`skills/pb-verify/ui-window-check.sh`); 37 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-merge-check.sh` : merge check and risk tiers; 35 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-pb-project-setup.sh` : `pb-project-setup.py` with fake `podbay-dev`, `gh`, `glab`, `claude` in a temp HOME; 141 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-pb-project-setup.sh` : `pb-project-setup.py` with fake `podbay-dev`, `gh`, `glab`, `claude` in a temp HOME; 143 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-role.sh` : the SessionStart role hook; 35 pass, 0 fail.
 - `claude plugin eval plugins/podbay --no-publish --ablation none --judge-model sonnet` : 13 behaviour evals in `plugins/podbay/evals/` (paid, about $6; use `-j 1` when memory or disk is low). Run before each release that changes a skill; every case should score 1.00. Use the Sonnet judge: the default Haiku judge failed correct answers.
 - `claude plugin marketplace add <path to this repo>` then `claude plugin install podbay@podbay-kit` and `claude plugin install tools@podbay-kit` (required: pb-triage and pb-fix call `tools:grilling`) : try it locally. Edits apply on the next session or `/reload-plugins`.
@@ -38,6 +38,6 @@ Claude Code plugin marketplace (`podbay-kit`) with one plugin, `podbay`: skills,
 ## Things Claude gets wrong
 - Putting client or private notes in this repo (journal, comms log, people, decisions, backlog, review artifacts, tokens). This repo is meant to be shareable.
 - Editing a copied skill here and forgetting the source in `my-i-togepi/automation/`, or the reverse. Decide which copy is the master.
-- Letting `pb-guard.sh` allow pushes to `main`. Only `PB_KIT_REPO` set to an existing repo may.
+- Letting `pb-guard.sh` allow pushes to `main`. Only a checkout whose origin URL equals that of the repo at `PB_KIT_REPO` may, and never `podbay` or the kit.
 - Using `${CLAUDE_PLUGIN_ROOT}` in a Bash command. It exists only in hook/MCP fields and in skill text.
 - Copying text from third-party sources (for example the aihero.dev grill-me page) without a license.

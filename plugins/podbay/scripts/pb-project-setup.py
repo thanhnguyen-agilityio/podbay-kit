@@ -641,7 +641,7 @@ def step_kit_env(rep, ck_project, repos, planned=(), origin_ok=None):
         real = os.path.realpath(co)
         f = os.path.join(co, ".claude", "settings.local.json")
         data, note = {}, []
-        if os.path.exists(f):
+        if r.get("notes") and os.path.exists(f):
             try:
                 with open(f, encoding="utf-8") as fh:
                     data = json.load(fh)
@@ -654,9 +654,10 @@ def step_kit_env(rep, ck_project, repos, planned=(), origin_ok=None):
         exf = ex if os.path.isabs(ex) else os.path.join(co, ex)
         extext = read_text(exf)[0] or ""
         has_excl = any(l.strip() in (".podbay", ".podbay/") for l in extext.split("\n"))
-        need_env = data.get("env", {}).get("PB_KIT_REPO") != real
+        # PB_KIT_REPO only for the notes repo: pb-guard never allows main in the kit, so the kit checkout gets none.
+        need_env = bool(r.get("notes")) and data.get("env", {}).get("PB_KIT_REPO") != real
         if not need_env and has_excl:
-            rep.add("kit env", item, "ok", "PB_KIT_REPO set, .podbay/ excluded")
+            rep.add("kit env", item, "ok", "PB_KIT_REPO set, .podbay/ excluded" if r.get("notes") else ".podbay/ excluded")
             continue
         if not rep.check:
             if need_env:
