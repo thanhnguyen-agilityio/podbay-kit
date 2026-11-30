@@ -217,6 +217,7 @@ has   "pb-ci skill: the shipped program is linted with its own features" skills/
 has   "pb-ci skill: a crashed test binary fails the gate" skills/pb-ci/SKILL.md 'crash'
 has   "pb-ci skill: main and hotfix branches with the old layout are said to be out" skills/pb-ci/SKILL.md 'old single-crate layout.*not supported'
 has   "pb-ci skill: the smoke test of the shipped binary" skills/pb-ci/SKILL.md 'podbay-bin --test smoke'
+has   "pb-ci skill: tests run as a non-root user and Pod Bay never accepts root" skills/pb-ci/SKILL.md 'non-root user pbci.*never.*root'
 lacks "pb-ci skill: no old single-crate paths" skills/pb-ci/SKILL.md 'src/ui/tests\.rs|cargo test --locked --bins|an_answer_to_an_old_search'
 lacks "pb-ci scripts: no old single-crate paths" skills/pb-ci/inner.sh 'src/ui/tests\.rs|an_answer_to_an_old_search|cargo clean -p podbay[^-]'
 has   "contract: sessions take their own screenshots with pb-shot.sh" reference/contract.md 'Screenshots: the session takes them itself.*pb-shot\.sh'

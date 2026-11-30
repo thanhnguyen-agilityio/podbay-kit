@@ -163,5 +163,38 @@ gone=1; for f in podbay podbay.d deps/podbay_core-abc deps/libpodbay_ui-abc.rlib
 ( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" SKIP_MESH=1 bash "$SK/inner.sh" ) >"$D/io" 2>&1
 { [ -e "$T/deps/podbay_core-abc" ] && [ -e "$T/deps/mesh-abc" ]; } && ok "inner: the same checkout and commit keep the cache" || bad "inner: the cache was cleaned for the same checkout and commit"
 
+# ---- entry.sh: root only to hand the cache volumes to pbci, then inner.sh as pbci -------------------------------
+# Pod Bay refuses to start Claude Code as root, so the tests must never run as root.
+E="$D/entry"; rm -rf "$E"; mkdir -p "$E/bin" "$E/v1" "$E/v2" "$E/ci"
+cat > "$E/bin/id" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in -u) echo 1000;; -g) echo 1000;; *) echo "uid=0";; esac
+EOF
+cat > "$E/bin/chown" <<'EOF'
+#!/usr/bin/env bash
+echo "chown $*" >> "$FAKE_LOG"; [ -z "${FAKE_CHOWN_FAIL:-}" ]
+EOF
+cat > "$E/bin/setpriv" <<'EOF'
+#!/usr/bin/env bash
+echo "setpriv $*" >> "$FAKE_LOG"
+while [ "${1#--}" != "$1" ]; do shift; done; exec "$@"
+EOF
+chmod +x "$E/bin/"*
+printf 'echo "INNER HOME=$HOME USER=$USER"\n' > "$E/ci/inner.sh"; cp "$SK/entry.sh" "$E/ci/entry.sh" 2>/dev/null
+erun() { : > "$E/log"; env PATH="$E/bin:$PATH" FAKE_LOG="$E/log" PBCI_VOLUMES="$E/v1 $E/v2" "$@" bash "$E/ci/entry.sh" >"$E/out" 2>&1; echo $? > "$E/rc"; }
+erun
+{ grep -qxF "chown -R 1000:1000 $E/v1" "$E/log" && grep -qxF "chown -R 1000:1000 $E/v2" "$E/log"; } && ok "entry: volumes written by root (no owner stamp) are given to pbci once" || bad "entry: no chown of old volumes ($(tr '\n' ' ' < "$E/log"))"
+grep -q 'written by root' "$E/out" && ok "entry: the one-time volume migration says so in the log" || bad "entry: the migration is silent"
+{ [ -e "$E/v1/.pbci-owner" ] && [ -e "$E/v2/.pbci-owner" ]; } && ok "entry: each migrated volume gets an owner stamp" || bad "entry: no owner stamp"
+grep -q '^setpriv --reuid=1000 --regid=1000' "$E/log" && ok "entry: inner.sh runs through setpriv as uid 1000" || bad "entry: inner.sh is not run as pbci"
+grep -q 'INNER HOME=/home/pbci USER=pbci' "$E/out" && ok "entry: HOME and USER point at pbci" || bad "entry: HOME/USER not set ($(tr '\n' ' ' < "$E/out"))"
+erun
+! grep -q '^chown' "$E/log" && ok "entry: a stamped volume is not chowned again" || bad "entry: chown on every run"
+rm -f "$E/v1/.pbci-owner"; erun FAKE_CHOWN_FAIL=1
+{ grep -q '^PBCI build fail 0 chown:' "$E/out" && [ "$(cat "$E/rc")" = 1 ] && ! grep -q '^setpriv' "$E/log" && [ ! -e "$E/v1/.pbci-owner" ]; } && ok "entry: a failed chown stops with a PBCI build fail line, no stamp, and never runs inner.sh as root" || bad "entry: a failed chown is not stopped ($(tr '\n' ' ' < "$E/out"))"
+{ [ -f "$SK/entry.sh" ] && ! grep -E '^[^#]*inner\.sh' "$SK/entry.sh" | grep -v setpriv | grep -q .; } && ok "entry: no line runs inner.sh without setpriv" || bad "entry: missing, or a line runs inner.sh without setpriv"
+grep -q 'bash /ci/entry.sh' "$SK/pb-ci.sh" && ! grep -q 'bash /ci/inner.sh' "$SK/pb-ci.sh" && ok "pb-ci.sh: the container starts entry.sh, not inner.sh" || bad "pb-ci.sh: the container still starts inner.sh directly"
+{ grep -q 'useradd.*--uid 1000.*pbci' "$SK/Dockerfile" && grep -q 'chown pbci:pbci /target /usr/local/cargo /usr/local/cargo/registry /usr/local/cargo/git' "$SK/Dockerfile"; } && ok "Dockerfile: user pbci (uid 1000) owns CARGO_HOME and the volume mount points, so new volumes start owned by pbci" || bad "Dockerfile: no pbci user or volume ownership"
+
 printf '%s pass, %s fail\n' "$pass" "$fail"
 [ "$fail" = 0 ]
