@@ -2,10 +2,15 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.12.1 - 2026-11-30
+
+- `pb-project-setup` no longer writes `PB_KIT_REPO` into the kit checkout (`pb-guard.sh` never allows main there since 0.12.0); only the repo marked `notes` gets it. The kit still gets `.podbay/` in `.git/info/exclude`, and a broken `settings.local.json` in a kit-only checkout no longer stops that. An existing value in a kit checkout is left as it is and does nothing.
+- Not built: a `pre-push` hook in the allowed checkouts, to cover what the guard cannot read from command text (`sh -c`, aliases, `xargs`, `push.default`, a nested repo).
+
 ## podbay 0.12.0 - 2026-11-30
 
 - `pb-guard.sh`: a push to `main` is now allowed in every checkout whose origin URLs (fetch and push, all of them) equal those of the repo at `PB_KIT_REPO`. A trailing `/` and a `.git` suffix (any case) are ignored. Before, the other parallel workspaces of the same repo were blocked. The block message says how to set `PB_KIT_REPO`.
-- Behaviour change: a repo named `podbay`, `podbay-kit` or `podbay-claude-kit` is now denied even when `PB_KIT_REPO` points at it. The kit was allowed before; it is not now. `pb-project-setup` therefore no longer writes `PB_KIT_REPO` into the kit checkout; only the `notes` repo gets it (the kit still gets `.podbay/` excluded). An existing value in a kit checkout is left as it is and does nothing.
+- Behaviour change: a repo named `podbay`, `podbay-kit` or `podbay-claude-kit` is now denied even when `PB_KIT_REPO` points at it. The kit was allowed before; it is not now. `pb-project-setup` still writes `PB_KIT_REPO` into the kit checkout; that value no longer allows main there.
 - A main push must go to `origin`. These are blocked for it: a URL or another remote as the destination, `--repo`, `-c`, `--config-env`, `--git-dir`, `--work-tree`, a push option (`-o`, `-uo`, `--push-o...`), two `-C`, `GIT_*=`, `HOME=` or `XDG_CONFIG_HOME=` in the command, `git config`, `git remote` or a write to a git config file in the same command (quotes and backslashes are ignored), and `remote.pushDefault` or a branch `pushRemote` on a bare push.
 - Not covered (the guard reads command text, not git's real destination): `-C` or `cd` written in a way the guard misreads, `sh -c`, `$( )`, `xargs`, aliases, `push.default` or `remote.origin.push` config, and a nested repo inside the `PB_KIT_REPO` folder (allowed by path). A `pre-push` hook in the allowed checkouts would close these; not done here.
 - 45 new guard tests (259 in all).
