@@ -23,7 +23,7 @@ if [ "$1 $2" = "label list" ]; then
 fi
 [ "$1 $2" = "mr view" ] || exit 1
 case "${3#!}" in
-  4) t=main ;; 5) t=release/2026.11.13 ;; 6) t=feat/switch-account ;; 8) t=master ;; 10) t=develop ;; 11) t=fix/other-worker ;; 12) t=feature/x ;;
+  4) t=main ;; 5) t=release/2026.11.13 ;; 6) t=feat/switch-account ;; 8) t=master ;; 10) t=develop ;; 11) t=fix/other-worker ;; 12) t=feature/x ;; 13) t=feat/issue-41-slice-1 ;; 14) t=feature/issue-7-x ;;
   9) echo '{"iid":9}'; exit 0 ;; *) echo "not found" >&2; exit 1 ;;
 esac
 printf '{"iid":%s,"target_branch":"%s"}\n' "${3#!}" "$t"
@@ -167,7 +167,9 @@ MSG_RE="pb-merge-check"
 check block "the no --sha message points to pb-merge-check" "glab mr merge 6 -R group/project"
 MSG_RE=""
 check block "merge into another worker's fix/ branch" "glab mr merge 11 -R group/project --sha abc1234"
-check block "merge into an old release/* branch" "glab mr merge 5 -R group/project --sha abc1234"
+check block "merge into a branch that is no epic (5)" "glab mr merge 5 -R group/project --sha abc1234"
+check block "merge into a feature ticket branch feat/issue-*" "glab mr merge 13 -R group/project --sha abc1234"
+check block "merge into a ticket branch feature/issue-*" "glab mr merge 14 -R group/project --sha abc1234"
 MSG_RE="feat/"
 check block "the non-epic message names the allowed targets" "glab mr merge 11 -R group/project --sha abc1234"
 MSG_RE=""

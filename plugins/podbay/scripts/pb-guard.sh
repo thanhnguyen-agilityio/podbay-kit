@@ -34,7 +34,7 @@ if [ -n "${PB_KIT_REPO:-}" ] && [ -d "$PB_KIT_REPO" ]; then KIT_REPO="$(cd "$PB_
 PC="$HERE/publish-check.sh"
 # Protected branch lists. If the file is missing, every push and merge is blocked (errs toward blocking).
 # shellcheck source=pb-targets.sh
-. "$HERE/pb-targets.sh" 2>/dev/null || { PB_PERSON_MERGES="*"; PB_NO_PUSH="*"; PB_MERGE_OK=""; pb_in_list() { return 0; }; }
+. "$HERE/pb-targets.sh" 2>/dev/null || { PB_PERSON_MERGES="*"; PB_NO_PUSH="*"; PB_MERGE_OK=""; pb_in_list() { return 0; }; pb_merge_ok() { return 1; }; }
 PR="$HERE/private-ref-check.sh"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/pb-guard.XXXXXX")" || exit 0
@@ -283,8 +283,8 @@ except Exception: print("")' 2>/dev/null)"
     if pb_in_list "$mtarget" "$PB_PERSON_MERGES"; then
       block "glab mr merge into $mtarget is never allowed (Gate 2: a person merges into $PB_PERSON_MERGES). Leave the MR open and report its URL."
     fi
-    if ! pb_in_list "$mtarget" "${PB_MERGE_OK:-}"; then
-      block "glab mr merge into $mtarget is never allowed: a skill merges only into an epic or feature integration branch ($PB_MERGE_OK), after a clean isolated review and passing checks (contract, Gate 2). Leave the MR open and report its URL."
+    if ! pb_merge_ok "$mtarget"; then
+      block "glab mr merge into $mtarget is never allowed: a skill merges only into an epic or feature integration branch ($PB_MERGE_OK, not a ticket branch $PB_MERGE_DENY), after a clean isolated review and passing checks (contract, Gate 2). Leave the MR open and report its URL."
     fi
     if ! [[ "$seg" =~ (^|[[:space:]])--sha([[:space:]]+|=)[0-9a-fA-F]{7,40}([[:space:]]|$) ]]; then
       block "glab mr merge into $mtarget needs --sha <head>: run pb-merge-check.sh <iid> -R <repo> first and use the merge command it prints (contract, Gate 2)."

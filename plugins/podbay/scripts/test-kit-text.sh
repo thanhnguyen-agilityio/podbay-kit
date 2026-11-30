@@ -107,6 +107,9 @@ has   "worker brief states the epic merge rule or points to Gate 2" skills/pb-or
 lacks "worker brief: pb-mr never makes an MR ready" skills/pb-orchestrator/SKILL.md 'pb-mr. moves it to .In Review. when the MR is ready'
 lacks "orchestrator: no develop merges to hold back" skills/pb-orchestrator/SKILL.md 'merge nothing into .develop. unless'
 lacks "contract: pb-mr never opens a ready MR" reference/contract.md 'pb-mr. when it opens the MR'
+lacks "pb-mr: In Review is the orchestrator's step" skills/pb-mr/SKILL.md '--label .In Review.'
+lacks "plugin.json description: not only main" .claude-plugin/plugin.json 'no merge into main[^/ ]'
+lacks "no release/* label left in the guard tests" scripts/test-pb-guard.sh 'old release/\*'
 has   "contract: the guard enforces only the target and the --sha pin" reference/contract.md 'only the target .*--sha.*(docs|rule)'
 has   "contract: the stacked-slice rebase uses --onto" reference/contract.md 'rebase --onto'
 has   "orchestrator brief says default 2" skills/pb-orchestrator/SKILL.md 'review\.max_rounds.*default 2'
@@ -309,7 +312,7 @@ has   "pb-orchestrator finds an epic's child tickets by command" skills/pb-orche
 has   "status: starting removes any older status label" reference/contract.md "--unlabel 'In Review,On Dev' --label 'In Process'"
 has   "pb-fix batch worker sets In Process" skills/pb-fix/references/worker.md "In Process"
 has   "pb-release skips the close step with --urgent" skills/pb-release/SKILL.md 'With .--urgent., skip the ticket close'
-has   "pb-mr sets In Review only when the MR is ready" skills/pb-mr/SKILL.md "ready for review.*glab issue update <n> -R <repo> --unlabel 'In Process' --label 'In Review'"
+has   "pb-mr keeps In Process while the MR is a Draft" skills/pb-mr/SKILL.md 'Draft, each issue in a .Closes. line keeps .In Process.'
 has   "pb-mr keeps In Process while Draft" skills/pb-mr/SKILL.md 'Draft.*In Process|In Process.*Draft'
 has   "pb-release closes On Dev leftovers after the merge into main" skills/pb-release/SKILL.md 'On Dev.*glab issue close|glab issue close.*On Dev'
 has   "status: assignee is added with +, not replaced" reference/contract.md "--assignee '\\+<ticket-assignee>'"
