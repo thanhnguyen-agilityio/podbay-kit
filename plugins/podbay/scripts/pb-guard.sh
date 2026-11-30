@@ -6,8 +6,8 @@
 # Blocks:
 #   1. cargo fmt / rustfmt anywhere in the command (the code is not rustfmt-formatted).
 #   2. git push with --force, -f, --force-with-lease, +refspec, --all or --mirror.
-#   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop, release/*). A push to main or master is allowed only when env PB_KIT_REPO is set to an existing repo path and the push targets a checkout inside it or one whose origin URL equals its origin URL (git -C <path>, or cd into it first). A repo named podbay, podbay-kit or podbay-claude-kit is never allowed. Unset: never allowed.
-#   4. glab mr merge, glab mr approve, glab api calls to /merge or /approve endpoints. Merge is allowed only into a target that is not in PB_PERSON_MERGES (pb-targets.sh: main, master, release/*), read from glab mr view; unsure -> block (Gate 2).
+#   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop). A push to main or master is allowed only when env PB_KIT_REPO is set to an existing repo path and the push targets a checkout inside it or one whose origin URL equals its origin URL (git -C <path>, or cd into it first). A repo named podbay, podbay-kit or podbay-claude-kit is never allowed. Unset: never allowed.
+#   4. glab mr merge, glab mr approve, glab api calls to /merge or /approve endpoints. Merge is allowed only into a target that is not in PB_PERSON_MERGES (pb-targets.sh: main, master, develop), read from glab mr view; unsure -> block (Gate 2).
 #   5. Publishing to GitLab without a secret scan (also the file in -m "$(cat <file>)"): glab issue|mr create|note|update and glab api with a non-GET method or
 #      field flags. Runs scripts/publish-check.sh on each --description-file / -F key=@file / --input file, and on the whole
 #      command text (inline -m / --description). Match, missing file, unresolvable path or scanner error -> block.
@@ -265,20 +265,20 @@ while IFS= read -r seg; do
   if printf '%s' "$seg" | grep -Eq '(^|[[:space:]])glab[[:space:]]([^;&|]*[[:space:]])?mr[[:space:]]+approve([[:space:]]|$)'; then
     block "glab mr approve is never allowed (Gate 2: a person approves every MR). Leave the MR open and report its URL."
   fi
-  # Merge is allowed only into a branch that is not in PB_PERSON_MERGES (for example develop or an
-  # epic's feat/<name>). The target comes from `glab mr view <n> --output json`; unsure -> block.
+  # Merge is allowed only into a branch that is not in PB_PERSON_MERGES (main, master, develop), such as an
+  # epic's feat/<name>. The target comes from `glab mr view <n> --output json`; unsure -> block.
   if printf '%s' "$seg" | grep -Eq '(^|[[:space:]])glab[[:space:]]([^;&|]*[[:space:]])?mr[[:space:]]+merge([[:space:]]|$)'; then
     margs="${seg#*mr merge}"; margs="${margs//\"/}"; margs="${margs//\'/}"
     mrid="$(set -f; printf '%s\n' $margs | grep -E '^!?[0-9]+$' | head -1)"; mrid="${mrid#!}"
     mrepo=""
     if [[ "$seg" =~ (^|[[:space:]])(-R|--repo)[[:space:]=]+([^[:space:]]+) ]]; then mrepo="${BASH_REMATCH[3]}"; fi
-    [ -n "$mrid" ] || block "glab mr merge needs an explicit MR number, so the guard can check its target branch (Gate 2: a person merges into main)."
+    [ -n "$mrid" ] || block "glab mr merge needs an explicit MR number, so the guard can check its target branch (Gate 2: a person merges into main and develop)."
     mtarget="$(cd "$CUR" 2>/dev/null && glab mr view "$mrid" ${mrepo:+-R "$mrepo"} --output json 2>/dev/null |
       python3 -c 'import json,sys
 try: print(json.load(sys.stdin).get("target_branch") or "")
 except Exception: print("")' 2>/dev/null)"
     case "$mtarget" in
-      "") block "glab mr merge: could not read the target branch of MR !$mrid, so it is blocked (Gate 2: a person merges into main)." ;;
+      "") block "glab mr merge: could not read the target branch of MR !$mrid, so it is blocked (Gate 2: a person merges into main and develop)." ;;
     esac
     if pb_in_list "$mtarget" "$PB_PERSON_MERGES"; then
       block "glab mr merge into $mtarget is never allowed (Gate 2: a person merges into $PB_PERSON_MERGES). Leave the MR open and report its URL."

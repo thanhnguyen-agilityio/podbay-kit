@@ -160,7 +160,7 @@ export PB_KIT_REPO="$SAVE_KIT"
 check block "-C other repo main" "git -C /tmp push origin HEAD:main"
 check block "glab mr merge" "glab mr merge 4 -R group/project"
 check block "glab mr approve" "glab mr approve 4"
-check block "merge into release/*" "glab mr merge 5 -R group/project"
+check allow "merge into a feature integration branch (feat/*)" "glab mr merge 6 -R group/project"
 check block "merge into master" "glab mr merge 8"
 check allow "merge into an epic branch" "glab mr merge 6 -R group/project --squash"
 check allow "merge !6 into an epic branch" "glab mr merge !6 --yes"
@@ -192,28 +192,22 @@ check block "push origin HEAD while on main" "cd $D/onmain && git push origin HE
 check allow "bare push on a branch" "git -C $D/onbranch push"
 check allow "push -u origin HEAD on a branch" "git -C $D/onbranch push -u origin HEAD"
 
-# develop model (0.10.0): develop is team-shared for merges, but nobody pushes to it directly; old release/* branches are read-only.
+# develop and main are the person's for merges (T30, 2026-11-30); nobody pushes to them directly. No release/* branches any more.
 git init -q -b develop "$D/ondevelop"
-check allow "merge into develop (team-shared)" "glab mr merge 10"
+check block "merge into develop (the person merges)" "glab mr merge 10"
+MSG_RE="a person merges"
+check block "the develop merge block says a person merges" "glab mr merge 10"
+MSG_RE=""
 check block "push origin develop" "git push origin develop"
 check block "push HEAD:develop" "git push origin HEAD:develop"
 check block "push HEAD:refs/heads/develop" "git push origin HEAD:refs/heads/develop"
 check block "bare push while on develop" "git -C $D/ondevelop push"
 check block "kit repo does not unlock develop" "git -C $KITREPO push origin HEAD:develop"
-check block "push to an old release branch" "git push origin HEAD:release/2026.11.20"
 check allow "push a branch named develop-notes" "git push origin develop-notes"
 T="$HERE/pb-targets.sh"
-if [ -f "$T" ] && ( . "$T"; pb_in_list develop "$PB_NO_PUSH" && ! pb_in_list develop "$PB_PERSON_MERGES" && pb_in_list main "$PB_PERSON_MERGES" && pb_in_list release/2026.11.20 "$PB_PERSON_MERGES" ); then
-  pass=$((pass + 1)); echo "ok    pb-targets.sh: develop is push-blocked, not person-merge; main and release/* are person-merge"
-else fail=$((fail + 1)); echo "FAIL  pb-targets.sh: develop is push-blocked, not person-merge; main and release/* are person-merge"; fi
-if [ -f "$T" ] && grep -q 'add develop' "$T"; then pass=$((pass + 1)); echo "ok    pb-targets.sh names the one line to make develop person-merge"
-else fail=$((fail + 1)); echo "FAIL  pb-targets.sh names the one line to make develop person-merge"; fi
-# Flip: a copy of the scripts with develop added to the person-merge list blocks the merge.
-mkdir -p "$D/flip" && cp "$HERE"/pb-guard.sh "$HERE"/publish-check.sh "$HERE"/private-ref-check.sh "$D/flip/" && { [ -f "$T" ] && cp "$T" "$D/flip/"; true; }
-[ -f "$D/flip/pb-targets.sh" ] && printf '%s\n' 'PB_PERSON_MERGES="$PB_PERSON_MERGES develop"' >> "$D/flip/pb-targets.sh"
-G0="$GUARD"; GUARD="$D/flip/pb-guard.sh"
-check block "flipped: merge into develop is person-only" "glab mr merge 10"
-GUARD="$G0"
+if [ -f "$T" ] && ( . "$T"; pb_in_list develop "$PB_NO_PUSH" && pb_in_list develop "$PB_PERSON_MERGES" && pb_in_list main "$PB_PERSON_MERGES" && ! pb_in_list feat/45-x "$PB_PERSON_MERGES" && ! grep -q 'release' "$T" ); then
+  pass=$((pass + 1)); echo "ok    pb-targets.sh: develop and main are push-blocked and person-merge, epic branches are not, no release/*"
+else fail=$((fail + 1)); echo "FAIL  pb-targets.sh: develop and main are push-blocked and person-merge, epic branches are not, no release/*"; fi
 check block "wildcard refspec pushes every branch" "git push origin 'refs/heads/*:refs/heads/*'"
 check block "wildcard source refspec" "git push origin 'refs/heads/*'"
 check block "matching refspec (:)" "git push origin :"

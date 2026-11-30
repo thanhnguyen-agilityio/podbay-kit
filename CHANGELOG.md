@@ -2,6 +2,14 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.13.0 - 2026-11-30
+
+- Branch and MR rules (T30, the person's decision of 2026-11-30). `pb-mr` opens the MR as a Draft into any target (an epic's `feat/<name>`, `develop` or `main`) without asking; a session or a worker runs it itself. It never merges, approves or marks an MR ready: the `--ready` option and the approval wait for `main` are gone.
+- Merges: `PB_PERSON_MERGES` is now `main master develop`, so `pb-guard` and `pb-merge-check.sh` block an agent's merge into `develop` too. The orchestrator or the worker may merge a child MR into its epic branch when its isolated review is clean within `review.max_rounds` rounds, its checks pass and its target is that epic branch; stacked slices merge in order and are rebased after each merge; findings still open after the last round go to the person, never merged (contract, Gate 2).
+- No `release/*` branches any more: removed from `pb-targets.sh` (`PB_NO_PUSH` is `main master develop`), the guard, the merge check and the docs.
+- `pb-review`: a worker runs it itself once its checks pass, for any target. The round limit is the setting `review.max_rounds`, set as env `PB_REVIEW_MAX_ROUNDS` in `~/.claude/settings.json` or a checkout's `.claude/settings.local.json`, default 2 (was a fixed 3). New `scripts/pb-review-rounds.sh` prints it; a bad value (not a whole number from 1 to 20) gives a warning and 2. The contract, `pb-review`, `pb-mr`, `pb-fix` and the orchestrator point to the setting instead of a number.
+- Tests: `test-pb-guard.sh` 257 (merge into `develop` now blocked, a feature-branch merge allowed, the release cases gone), `test-merge-check.sh` 34, `test-pb-helpers.sh` 46 (9 new cases for the setting), `test-kit-text.sh` 322 (29 new text rules; 3 old rules for the team-shared `develop` and `--ready` removed).
+
 ## podbay 0.12.2 - 2026-11-30
 
 - `pb-ci` follows Pod Bay's move to the `crates/` workspace. Before, `layout.sh` stopped every run on `develop` with exit 3 (it looked for `build.rs`, `src/main.rs`, `src/ui/tests.rs` and `tests/mesh.rs` at the root). `layout.sh` now checks the workspace (`members`, `default-members`, the `podbay-bin` and `podbay-cli` package names, the smoke and mesh test files, the two `build.rs`) and fails on a new `crates/*/tests/*.rs`, which no step would run.

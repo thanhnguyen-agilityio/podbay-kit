@@ -2,13 +2,12 @@
 # pb-targets.sh: the one list of protected branches. Sourced by pb-guard.sh and pb-merge-check.sh; contract.md, Gate 2.
 # Patterns are shell case patterns, separated by spaces.
 
-# Only a person merges into these. Old release/* branches are read-only: they take no new MRs.
-PB_PERSON_MERGES="main master release/*"
-# develop is team-shared: a team member, or the orchestrator under the standing rule, merges into it.
-# To make develop person-only for merges, add develop to the line above (one-line change, kit patch release).
+# Only a person merges into these (T30, 2026-11-30). A skill may merge into any other branch, such as an epic's
+# feat/<name>, after a clean isolated review and passing checks (contract, Gate 2).
+PB_PERSON_MERGES="main master develop"
 
 # No session pushes to these directly; changes reach them only by MR.
-PB_NO_PUSH="main master develop release/*"
+PB_NO_PUSH="main master develop"
 
 # pb_in_list <branch> "<patterns>": true when the branch matches one of the patterns.
 pb_in_list() {

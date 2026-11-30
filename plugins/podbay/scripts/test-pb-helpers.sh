@@ -201,5 +201,16 @@ chmod +x "$B/docker"; rm -f "$B/open"; printf '#!/bin/bash\nexit 0\n' > "$B/open
 t0=$SECONDS; out="$(PATH="$B:/usr/bin:/bin" PBCI_UNAME=Darwin PBCI_DOCKER_WAIT=1 PBCI_DOCKER_POLL=1 /bin/bash "$UP" 2>&1)"; rc=$?; t=$((SECONDS - t0))
 [ $rc -eq 4 ] && [ "$t" -le 30 ] && ok "a hanging docker CLI cannot stretch the wait (exit 4 in ${t}s)" || bad "a hanging docker CLI cannot stretch the wait (rc=$rc, ${t}s, out: $out)"
 
+# ---- pb-review-rounds.sh: the review round limit, review.max_rounds (env PB_REVIEW_MAX_ROUNDS), default 2 ----
+RR="$HERE/pb-review-rounds.sh"
+rr() { out="$(env -u PB_REVIEW_MAX_ROUNDS "$@" bash "$RR" 2>"$D/rr.err")"; rc=$?; }
+rr;                              [ "$out" = 2 ] && [ $rc = 0 ] && [ ! -s "$D/rr.err" ] && ok "rounds: no setting gives the default 2, silently" || bad "rounds: default ($out, rc $rc)"
+rr PB_REVIEW_MAX_ROUNDS=4;       [ "$out" = 4 ] && [ $rc = 0 ] && ok "rounds: PB_REVIEW_MAX_ROUNDS=4 gives 4" || bad "rounds: override ($out)"
+rr PB_REVIEW_MAX_ROUNDS=1;       [ "$out" = 1 ] && ok "rounds: 1 is allowed" || bad "rounds: 1 ($out)"
+for v in 0 -1 abc 2.5 " " 99999; do
+  rr PB_REVIEW_MAX_ROUNDS="$v"
+  [ "$out" = 2 ] && [ $rc = 0 ] && grep -q 'PB_REVIEW_MAX_ROUNDS' "$D/rr.err" && grep -q 'using 2' "$D/rr.err" && ok "rounds: bad value '$v' falls back to 2 with a warning" || bad "rounds: bad value '$v' ($out, rc $rc, $(cat "$D/rr.err"))"
+done
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

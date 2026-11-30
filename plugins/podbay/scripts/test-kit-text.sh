@@ -80,12 +80,28 @@ hits="$(cd "$ROOT" && grep -rnoE '(\.podbay/)?((release|hotfix)/<(version|x\.y\.
 # develop branch model (0.10.0): all work goes to develop; a release is a Draft MR from develop into main.
 step  "pb-mr: the default target is develop" skills/pb-mr/SKILL.md 2 'Else the target is .develop.'
 lacks "pb-mr: no release branch target" skills/pb-mr/SKILL.md 'release/<yyyy\.mm\.dd>'
-has   "pb-mr: asks first only for a person-merge target in pb-targets.sh" skills/pb-mr/SKILL.md 'PB_PERSON_MERGES. in .*pb-targets\.sh'
 step  "pb-mr flags a user-visible MR into develop with no CHANGELOG line" skills/pb-mr/SKILL.md 7 'no CHANGELOG line'
 has   "routing: a fix or feature branches from develop" reference/mr-checklist.md '^\| Feature or fix \| .origin/develop. \|'
 has   "routing: an urgent fix branches from main and goes into main" reference/mr-checklist.md '^\| Urgent fix .*\| .origin/main. \| .hotfix/<short-name>. \| .main. \|'
 has   "routing: main is merged back into develop after an urgent fix" reference/mr-checklist.md 'backmerge/main-<yyyy\.mm\.dd>'
-has   "routing: old release branches are read-only" reference/mr-checklist.md 'release/\*. branches are read-only'
+# T30 (2026-11-30): no release/* branches; pb-mr opens a Draft into any target without asking; merges into develop and main are the person's.
+for f in reference/mr-checklist.md reference/contract.md skills/pb-mr/SKILL.md skills/pb-orchestrator/SKILL.md skills/pb-fix/SKILL.md scripts/pb-targets.sh scripts/pb-guard.sh scripts/pb-merge-check.sh ../../README.md ../../CLAUDE.md; do lacks "no release/* branch in $f" "$f" 'release/\*'; done
+lacks "pb-mr: no --ready option" skills/pb-mr/SKILL.md '\-\-ready'
+lacks "pb-mr: no approval wait for a target" skills/pb-mr/SKILL.md 'WAIT for a yes'
+has   "pb-mr: a Draft into any target, without asking" skills/pb-mr/SKILL.md 'any target.*(epic|develop|main).*without asking'
+has   "pb-mr: never marks an MR ready" skills/pb-mr/SKILL.md 'never mark.*[Rr]eady|mark ready'
+lacks "pb-fix: no --ready" skills/pb-fix/SKILL.md '\-\-ready'
+has   "contract: merges into develop and main are the person's" reference/contract.md 'PB_PERSON_MERGES. list .today .main. and .develop.'
+has   "contract: an epic merge needs a clean review within the round limit, passing checks and the epic target" reference/contract.md 'clean.*review\.max_rounds|review\.max_rounds.*clean'
+has   "contract: stacked slices merge in order and rebase" reference/contract.md '[Ss]tacked slices merge in order'
+has   "contract: open findings after the last round are reported, not merged" reference/contract.md 'still open after the last round.*(do not merge|never merge)'
+has   "orchestrator: merges only into an epic branch" skills/pb-orchestrator/SKILL.md 'Merging an MR into an epic'
+# review.max_rounds: one setting (env PB_REVIEW_MAX_ROUNDS, default 2), read by scripts/pb-review-rounds.sh; no number is written in.
+has   "contract: the round limit is review.max_rounds, env PB_REVIEW_MAX_ROUNDS, default 2" reference/contract.md 'review\.max_rounds.*PB_REVIEW_MAX_ROUNDS.*default 2'
+has   "pb-review reads the limit with pb-review-rounds.sh" skills/pb-review/SKILL.md 'pb-review-rounds\.sh'
+has   "pb-review: a worker runs it itself after its checks pass" skills/pb-review/SKILL.md 'runs it (itself|on its own).*checks pass'
+has   "pb-mr reads the limit with pb-review-rounds.sh" skills/pb-mr/SKILL.md 'pb-review-rounds\.sh'
+for f in reference/contract.md skills/pb-review/SKILL.md skills/pb-mr/SKILL.md skills/pb-fix/SKILL.md skills/pb-orchestrator/SKILL.md reference/mr-checklist.md; do lacks "no written-in round number in $f" "$f" '(at most|[Aa]t most) [0-9]+ (full )?rounds|toward the [0-9]|round [0-9] still|never a round [0-9]'; done
 lacks "routing: no cherry-pick route" reference/mr-checklist.md 'cherry-pick/'
 has   "a feature MR adds its own CHANGELOG line under [Unreleased]" reference/mr-checklist.md 'under .## \[Unreleased\]. in .CHANGELOG\.md.'
 has   "the pb-fix worker adds the CHANGELOG line" skills/pb-fix/references/worker.md '\[Unreleased\]'
@@ -95,7 +111,6 @@ for f in skills/pb-fix/references/worker.md skills/pb-fix/references/batch.md sk
 done
 has   "pb-review: the default base is develop" skills/pb-review/SKILL.md 'else .develop.'
 has   "contract: protected branches come from pb-targets.sh" reference/contract.md 'pb-targets\.sh'
-has   "contract: develop is team-shared for merges" reference/contract.md 'develop. is team-shared'
 has   "orchestrator merges only outside the person-merge list" skills/pb-orchestrator/SKILL.md 'pb-targets\.sh'
 lacks "pb-release: no --branch option" skills/pb-release/SKILL.md '\-\-branch'
 lacks "pb-release: no release branch" skills/pb-release/SKILL.md 'release branch'
@@ -199,7 +214,7 @@ step  "pb-triage flags a bug with no visual evidence at gate 1" skills/pb-triage
 has   "pb-triage --verified refuses to file a bug with no visual evidence" skills/pb-triage/references/verified.md 'not filed: no visual evidence'
 has   "pb-triage --file refuses to file a bug with no visual evidence" skills/pb-triage/references/file.md 'A bug with none is not created.*not filed: no visual evidence'
 step  "pb-mr flags a bug MR with no visual evidence" skills/pb-mr/SKILL.md 7 'no visual evidence'
-step  "pb-mr blocks --ready on a bug MR with no visual evidence, and keeps the Draft" skills/pb-mr/SKILL.md 7 'no visual evidence.*do not allow .--ready.: the MR stays Draft'
+step  "pb-mr flags a bug MR with no visual evidence" skills/pb-mr/SKILL.md 7 'flag "no visual evidence"'
 step  "pb-triage --verified checks visual evidence before the approval question" skills/pb-triage/references/verified.md 5 'no visual evidence'
 has   "batch review 3 needs visual evidence on a bug fix" skills/pb-fix/references/review-3.md 'no visual evidence'
 has   "MR checklist asks a bug MR for a screenshot, video or GIF" reference/mr-checklist.md 'bug fix.*screenshot, video or GIF'

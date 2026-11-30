@@ -2,7 +2,7 @@
 # Check an MR before the orchestrator merges it: the reviewed commit, the pb-ci commit and the MR head are the same.
 # Usage: pb-merge-check.sh <mr iid> -R <group/project> [--checkout <path>]
 # Passes when:
-#   - the MR is open and its target is not in PB_PERSON_MERGES in pb-targets.sh (main, master, release/*: a person merges those),
+#   - the MR is open and its target is not in PB_PERSON_MERGES in pb-targets.sh (main, master, develop: a person merges those),
 #   - an isolated review covers the head: a .podbay/review/*.md file whose "Reviewer:" line ends "head <sha prefix>",
 #     or an MR note headed "Isolated review, round <k>, commit <sha7>",
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
