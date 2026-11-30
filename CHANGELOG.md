@@ -2,6 +2,14 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.12.0 - 2026-11-30
+
+- `pb-guard.sh`: a push to `main` is now allowed in every checkout whose origin URLs (fetch and push, all of them) equal those of the repo at `PB_KIT_REPO`. A trailing `/` and a `.git` suffix (any case) are ignored. Before, the other parallel workspaces of the same repo were blocked. The block message says how to set `PB_KIT_REPO`.
+- Behaviour change: a repo named `podbay`, `podbay-kit` or `podbay-claude-kit` is now denied even when `PB_KIT_REPO` points at it. The kit was allowed before; it is not now. `pb-project-setup` still writes `PB_KIT_REPO` into the kit checkout; that value no longer allows main there.
+- A main push must go to `origin`. These are blocked for it: a URL or another remote as the destination, `--repo`, `-c`, `--config-env`, `--git-dir`, `--work-tree`, a push option (`-o`, `-uo`, `--push-o...`), two `-C`, `GIT_*=`, `HOME=` or `XDG_CONFIG_HOME=` in the command, `git config`, `git remote` or a write to a git config file in the same command (quotes and backslashes are ignored), and `remote.pushDefault` or a branch `pushRemote` on a bare push.
+- Not covered (the guard reads command text, not git's real destination): `-C` or `cd` written in a way the guard misreads, `sh -c`, `$( )`, `xargs`, aliases, `push.default` or `remote.origin.push` config, and a nested repo inside the `PB_KIT_REPO` folder (allowed by path). A `pre-push` hook in the allowed checkouts would close these; not done here.
+- 45 new guard tests (259 in all).
+
 ## podbay 0.11.0 - 2026-11-29
 
 - New skill `pb-project-setup`: sets up one project on this Mac from `podbay-project.json` in the team's notes repo (tools check, clones, parallel workspaces, this machine's role-map lines, `PB_KIT_REPO`, plugin check, `PB_ROLE_MAP` hint). `--check` changes nothing; a second run changes nothing. It never logs in, never edits `~/.claude/settings.json`, never installs plugins and never touches a checkout with uncommitted work. Script `scripts/pb-project-setup.py`, schema `reference/project-manifest.md`, example `templates/podbay-project.example.json`.

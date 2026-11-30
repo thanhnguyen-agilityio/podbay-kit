@@ -6,7 +6,7 @@
 # Blocks:
 #   1. cargo fmt / rustfmt anywhere in the command (the code is not rustfmt-formatted).
 #   2. git push with --force, -f, --force-with-lease, +refspec, --all or --mirror.
-#   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop, release/*). A push to main or master is allowed only when env PB_KIT_REPO is set to a repo path and the push targets that repo (git -C <path> inside it, or cd into it first). Unset: never allowed.
+#   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop, release/*). A push to main or master is allowed only when env PB_KIT_REPO is set to an existing repo path and the push targets a checkout inside it or one whose origin URL equals its origin URL (git -C <path>, or cd into it first). A repo named podbay, podbay-kit or podbay-claude-kit is never allowed. Unset: never allowed.
 #   4. glab mr merge, glab mr approve, glab api calls to /merge or /approve endpoints. Merge is allowed only into a target that is not in PB_PERSON_MERGES (pb-targets.sh: main, master, release/*), read from glab mr view; unsure -> block (Gate 2).
 #   5. Publishing to GitLab without a secret scan (also the file in -m "$(cat <file>)"): glab issue|mr create|note|update and glab api with a non-GET method or
 #      field flags. Runs scripts/publish-check.sh on each --description-file / -F key=@file / --input file, and on the whole
@@ -105,7 +105,63 @@ CMDPOS='^(([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]*)|en
 CARGO_RE="${CMDPOS}([^[:space:]]*/)?cargo([[:space:]]+[-+][^[:space:]]*)*[[:space:]]+(build|test|clippy|run|check|nextest|b|t|r|c)([[:space:]]|\$)"
 PBCI_RE="${CMDPOS}((bash|sh|zsh)[[:space:]]+)?[^[:space:]]*pb-ci\.sh([[:space:]]|\$)"
 
-in_kit() { [ -n "$KIT_REPO" ] || return 1; case "$1" in "$KIT_REPO"|"$KIT_REPO"/*) return 0 ;; esac; return 1; }
+# origin_url <dir> [--push]: origin URL (fetch, or push with --push) of the checkout, without trailing / or .git (any
+# case); empty when there is none.
+origin_url() {
+  # --all: every URL of the remote, one per line (git pushes to all of them); the lines are joined with a newline.
+  local all l out=""; all="$(git -C "$1" remote get-url --all ${2:-} origin 2>/dev/null)" || return 0
+  while IFS= read -r l; do
+    while [ "${l%/}" != "$l" ]; do l="${l%/}"; done
+    case "$l" in *.[gG][iI][tT]) l="${l%????}" ;; esac
+    while [ "${l%/}" != "$l" ]; do l="${l%/}"; done
+    out="$out$l"$'\n'
+  done <<< "$all"
+  printf '%s' "$out"
+}
+# any_denied <urls>: is any line of the URL list denied?
+any_denied() { local l; while IFS= read -r l; do [ -n "$l" ] && url_denied "$l" && return 0; done <<< "$1"; return 1; }
+# url_denied <url>: podbay and the kit are never pushable to main, whatever PB_KIT_REPO says (hard-coded, by repo name).
+# An empty repo name is denied too.
+url_denied() {
+  local b; b="$(printf '%s' "${1##*[/:]}" | tr '[:upper:]' '[:lower:]')"
+  case "$b" in ""|podbay|podbay-kit|podbay-claude-kit) return 0 ;; esac
+  return 1
+}
+# in_kit <dir>: may <dir> push to main? Yes when it is inside the PB_KIT_REPO checkout, or its origin URLs (fetch and
+# push) equal that checkout's. No when any of those URLs names podbay or the kit.
+in_kit() {
+  [ -n "$KIT_REPO" ] || return 1
+  local kf kp uf up x
+  kf="$(origin_url "$KIT_REPO")"; kp="$(origin_url "$KIT_REPO" --push)"
+  uf="$(origin_url "$1")"; up="$(origin_url "$1" --push)"
+  for x in "$kf" "$kp" "$uf" "$up"; do
+    if any_denied "$x"; then return 1; fi
+  done
+  case "$1" in "$KIT_REPO"|"$KIT_REPO"/*) return 0 ;; esac
+  [ -n "$kf" ] && [ -n "$kp" ] && [ "$uf" = "$kf" ] && [ "$up" = "$kp" ]
+}
+# push_dest_ok <dir> <segment> <remote word or empty>: is the push really going where in_kit looked? Blocks (returns 1)
+# anything that can change the destination: another remote or a URL, --repo, -c, --git-dir, --work-tree, GIT_*= env,
+# two -C, git config or git remote in the same command, remote.pushDefault and branch pushRemote on a bare push.
+push_dest_ok() {
+  local t="$1" s="$2" r="$3" b q rest
+  # Quotes and backslashes are dropped before the pattern checks: "git" 'config' and export "GIT_DIR"= must not slip by.
+  q="${CMD//\"/}"; q="${q//\'/}"; q="${q//\\/}"
+  rest="${s#* push}"
+  [[ "$s" =~ (^|[[:space:]])(-c|--git-dir|--work-tree|--repo|--config-env)([[:space:]=]|$) ]] && return 1
+  # Push options (-o, also inside a bundle like -uo, and --push-o...) take the next word, which is easily taken for the remote.
+  [[ "$rest" =~ (^|[[:space:]])(-[A-Za-z]*o[A-Za-z]*|--p[a-z-]*)([[:space:]=]|$) ]] && return 1
+  [[ "$s" =~ -C.*[[:space:]]-C ]] && return 1
+  [[ "$q" =~ (^|[^[:alnum:]_])(GIT_[A-Z_]+|HOME|XDG_CONFIG_HOME)= ]] && return 1
+  printf '%s' "$q" | grep -Eq '\.git/config|gitconfig|\.config/git' && return 1
+  printf '%s' "$q" | grep -Eq '(^|[^[:alnum:]_-])git[[:space:]]+([^;&|]*[[:space:]])?(config|remote)([[:space:]]|$)' && return 1
+  if [ -n "$r" ]; then [ "$r" = origin ]; return; fi
+  b="$(git -C "$t" symbolic-ref --short -q HEAD 2>/dev/null)"
+  [ -z "$(git -C "$t" config --get remote.pushDefault 2>/dev/null)" ] || return 1
+  [ -z "$(git -C "$t" config --get "branch.$b.pushRemote" 2>/dev/null)" ] || return 1
+  r="$(git -C "$t" config --get "branch.$b.remote" 2>/dev/null)"
+  [ -z "$r" ] || [ "$r" = origin ]
+}
 
 # 1. rustfmt
 if printf '%s' "$CMD" | grep -Eq '(^|[^[:alnum:]_-])(cargo[[:space:]]+(\+[^[:space:]]+[[:space:]]+)?fmt|rustfmt)([^[:alnum:]_-]|$)'; then
@@ -177,10 +233,10 @@ while IFS= read -r seg; do
     # Destination of each refspec after the remote (the part after ":", without refs/heads/). A wildcard
     # or an empty destination (":", the matching refspec) can reach any branch: block it. A bare push,
     # or a HEAD or @ refspec, pushes the current branch.
-    dests=""; n=0; cur=0
+    dests=""; n=0; cur=0; remote_w=""
     for w in $args; do
       n=$((n + 1))
-      [ "$n" = 1 ] && continue
+      if [ "$n" = 1 ]; then remote_w="$w"; continue; fi
       case "$w" in HEAD|@) cur=1 ;; esac
       d="${w##*:}"; d="${d#refs/heads/}"; d="${d#heads/}"
       case "$d" in
@@ -197,8 +253,8 @@ while IFS= read -r seg; do
       pb_in_list "$d" "$PB_NO_PUSH" || continue
       case "$d" in
         main|master)
-          if [ -n "$target" ] && in_kit "$target"; then continue; fi
-          block "git push to $d is never allowed (Gate 2: a person merges). Push a branch (git push -u origin fix/issue-<n>-<slug>) and open an MR. Main is pushable only in the repo named by env PB_KIT_REPO, if set." ;;
+          if [ -n "$target" ] && in_kit "$target" && push_dest_ok "$target" "$seg" "$remote_w"; then continue; fi
+          block "git push to $d is never allowed (Gate 2: a person merges). Push a branch (git push -u origin fix/issue-<n>-<slug>) and open an MR. Main is pushable only in a checkout whose origin URL equals the origin URL of the repo at env PB_KIT_REPO. To allow it, set PB_KIT_REPO to the path of one checkout of that repo (env in ~/.claude/settings.json or the checkout's .claude/settings.local.json). The push must go to origin, with nothing that changes the destination. podbay and the kit are never allowed." ;;
         *) block "git push to $d is never allowed: it changes only by MR (contract, Gate 2). Push your own branch (git push -u origin fix/issue-<n>-<slug>) and open a Draft MR into $d." ;;
       esac
     done
