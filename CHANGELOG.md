@@ -2,6 +2,14 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.12.3 - 2026-11-30
+
+- `pb-ci` runs the build, clippy and tests as the non-root user `pbci` (uid 1000). Before, `docker run` had no user, so tests ran as root, and the 3 `podbay-core` tests that start a stub claude failed only in pb-ci, because Pod Bay refuses on purpose to start Claude Code as root. On plain develop this change makes 2 of them pass; the third also needs Pod Bay's T25 code fix (`fix/develop-core-tests`). Pod Bay is not changed.
+- New `entry.sh`: the container starts as root only to give `/target` and the two cargo cache volumes to `pbci`. Every run checks each volume for a file pbci does not own (`find -xdev ! -uid`) and runs `chown -R -h` on that volume, with a log line and `volumes=info(migrated=N)` in the summary. There is no stamp file, so root never writes into a volume pbci controls. Then it runs `inner.sh` through `setpriv --no-new-privs` with `HOME=/home/pbci`. Before the exec it tries `setpriv` with the same flags and checks that uid 1000 can read the checkout. It also checks that uid 1000 can read the checkout's git. Every setup failure (`no-user:pbci`, `pbci-is-root`, `no-setpriv`, `setpriv`, `src-unreadable-by-uid-1000`, `git-unreadable-by-uid-1000`, `no-volume:<path>`, `chown:<path>`) stops the run with exit 1 as `setup=fail(<reason>)` before any test. The volume check looks at both uid and gid; `PBCI_VOLUMES` and `PBCI_SRC` are read only under `PBCI_ENTRY_TEST=1`. Volumes written by root by an older pb-ci keep working; no volume has to be deleted.
+- The `Dockerfile` adds the `pbci` user and gives it `CARGO_HOME` and the volume mount points, so the image tag changes and each machine builds the image once (about 1.2 GB).
+- `inner.sh` refuses to run as root outside test mode (`setup=fail(inner-as-root)`).
+- `test-pb-ci.sh`: 26 new cases (76 in all); `test-kit-text.sh`: 1 new case. The cases use a fake `setpriv`; only the real pb-ci run proves that the real `setpriv` accepts the flags.
+
 ## podbay 0.12.2 - 2026-11-30
 
 - `pb-ci` follows Pod Bay's move to the `crates/` workspace. Before, `layout.sh` stopped every run on `develop` with exit 3 (it looked for `build.rs`, `src/main.rs`, `src/ui/tests.rs` and `tests/mesh.rs` at the root). `layout.sh` now checks the workspace (`members`, `default-members`, the `podbay-bin` and `podbay-cli` package names, the smoke and mesh test files, the two `build.rs`) and fails on a new `crates/*/tests/*.rs`, which no step would run.

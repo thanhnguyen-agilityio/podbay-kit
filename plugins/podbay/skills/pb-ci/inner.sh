@@ -2,6 +2,8 @@
 # Runs inside the pb-ci container, in /src (read-only checkout of the crates/ workspace). Prints one "PBCI" line per step.
 # PBCI_SRC and PBCI_TARGET_DIR (defaults /src and /target) exist so test-pb-ci.sh can run this without Docker.
 set -u
+# entry.sh runs this as pbci. Outside test mode (no PBCI_SRC), refuse root: Pod Bay's tests must not run as root.
+if [ -z "${PBCI_SRC:-}" ] && [ "$(id -u)" = 0 ]; then echo "PBCI setup fail 0 inner-as-root"; exit 1; fi
 SRC="${PBCI_SRC:-/src}"; TGT="${PBCI_TARGET_DIR:-/target}"
 fails=0
 step() { # step <name> <command...>; logs PBCI <name> <pass|fail> <seconds>
