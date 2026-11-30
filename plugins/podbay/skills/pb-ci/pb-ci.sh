@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local CI for Pod Bay in Docker (GitLab has no runner). Linux only: macOS-only code is not covered.
 # Usage: pb-ci.sh <podbay checkout> [--skip-mesh]
-# Exit: 0 all gates pass, 1 a gate failed, 2 dirty checkout, 3 layout changed, 4 no Docker or the image build failed or timed out.
+# Exit: 0 all gates pass, 1 a gate failed or the setup before the gates failed (setup=fail(<reason>), entry.sh), 2 dirty checkout, 3 layout changed, 4 no Docker or the image build failed or timed out.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 [ $# -ge 1 ] || { echo "usage: pb-ci.sh <podbay checkout> [--skip-mesh]"; exit 64; }

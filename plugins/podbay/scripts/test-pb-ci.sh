@@ -167,7 +167,7 @@ gone=1; for f in podbay podbay.d deps/podbay_core-abc deps/libpodbay_ui-abc.rlib
 # Pod Bay refuses to start Claude Code as root, so the tests must never run as root.
 # The fake `id` says pbci has uid FAKE_UID and gid FAKE_GID (default 1000, which owns nothing here); the real find checks owners.
 E="$D/entry"; rm -rf "$E"; mkdir -p "$E/bin" "$E/nosetpriv" "$E/v1" "$E/v2" "$E/ci" "$E/src"
-: > "$E/v1/file"; : > "$E/v2/file"; : > "$E/src/Cargo.toml"
+: > "$E/v1/file"; : > "$E/v2/file"; : > "$E/src/Cargo.toml"; git -C "$E/src" init -q; git -C "$E/src" -c user.name=t -c user.email=t@t commit -q --allow-empty -m t
 cat > "$E/bin/id" <<'EOF'
 #!/usr/bin/env bash
 [ -n "${FAKE_ID_FAIL:-}" ] && exit 1
@@ -213,6 +213,19 @@ mkdir -p "$E/nosrc"; ESRC="$E/nosrc" erun;        stopped 'src-unreadable-by-uid
 EVOLS="$E/v1 $E/missing" erun FAKE_UID="$me" FAKE_GID="$mygid"; stopped "no-volume:$E/missing" && ok "entry: a missing volume folder stops with no-volume:<path>" || bad "entry: a missing volume is hidden ($(tr '\n' ' ' < "$E/out"))"
 ETEST= erun FAKE_UID="$me" FAKE_GID="$mygid"
 { stopped '.*' && ! grep -q "$E/v1" "$E/out" && ! grep -q "$E/v1" "$E/log"; } && ok "entry: PBCI_VOLUMES and PBCI_SRC are ignored without PBCI_ENTRY_TEST=1" || bad "entry: PBCI_VOLUMES is read outside the test flag ($(tr '\n' ' ' < "$E/out"))"
+erun FAKE_UID=0;                                   stopped 'pbci-is-root' && ! grep -q '^setpriv' "$E/log" && ok "entry: a pbci with uid 0 stops with pbci-is-root before setpriv" || bad "entry: uid 0 is not refused ($(tr '\n' ' ' < "$E/out"))"
+erun FAKE_UID=1000 FAKE_GID=0;                     stopped 'pbci-is-root' && ok "entry: a pbci with gid 0 stops with pbci-is-root" || bad "entry: gid 0 is not refused ($(tr '\n' ' ' < "$E/out"))"
+mkdir -p "$E/nogit"; : > "$E/nogit/Cargo.toml"; ESRC="$E/nogit" erun; stopped 'git-unreadable-by-uid-1000' && ok "entry: a checkout whose git uid 1000 cannot read stops with git-unreadable-by-uid-1000" || bad "entry: an unreadable git is not named ($(tr '\n' ' ' < "$E/out"))"
+grep -q 'find "$v" -xdev ' "$SK/entry.sh" && ok "entry: the owner walk stays on one file system (-xdev)" || bad "entry: the owner walk lacks -xdev"
+cat > "$E/bin/id0" <<'EOF'
+#!/usr/bin/env bash
+echo 0
+EOF
+mkdir -p "$E/root"; cp "$E/bin/id0" "$E/root/id"; chmod +x "$E/root/id"
+( env -u PBCI_SRC PATH="$E/root:$PATH" bash "$SK/inner.sh" ) >"$E/out" 2>&1; rc=$?
+{ grep -q '^PBCI setup fail 0 inner-as-root' "$E/out" && [ $rc = 1 ]; } && ok "inner: inner.sh refuses to run as root outside test mode" || bad "inner: inner.sh runs as root ($(head -c 200 "$E/out" | tr '\n' ' '))"
+grep -q '^# Exit:.*setup' "$SK/pb-ci.sh" && ok "pb-ci.sh: the exit-code header names a setup failure" || bad "pb-ci.sh: the exit-code header does not name setup failures"
+grep -q 'volumes=info(migrated=N)' "$SK/SKILL.md" && grep -q 'setup=fail' "$SK/SKILL.md" && grep -q '`pb-ci <sha> volumes=info' "$SK/SKILL.md" && ok "SKILL: the summary format in step 5 has volumes= and setup=" || bad "SKILL: step 5 summary format lacks volumes=/setup="
 { [ -f "$SK/entry.sh" ] && ! grep -E '^[^#]*inner\.sh' "$SK/entry.sh" | grep -v setpriv | grep -q . && grep -q '^exec setpriv .*inner\.sh' "$SK/entry.sh"; } && ok "entry: inner.sh runs only from the final exec setpriv line" || bad "entry: missing, or a line runs inner.sh without setpriv"
 [ -x "$SK/entry.sh" ] && ok "entry: entry.sh is executable" || bad "entry: entry.sh is not executable"
 grep -q 'bash /ci/entry.sh' "$SK/pb-ci.sh" && ! grep -q 'bash /ci/inner.sh' "$SK/pb-ci.sh" && ok "pb-ci.sh: the container starts entry.sh, not inner.sh" || bad "pb-ci.sh: the container still starts inner.sh directly"

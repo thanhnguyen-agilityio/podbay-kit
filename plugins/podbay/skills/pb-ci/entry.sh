@@ -10,12 +10,14 @@ u=pbci; vols="/target /usr/local/cargo/registry /usr/local/cargo/git"; src=/src
 if [ "${PBCI_ENTRY_TEST:-}" = 1 ]; then vols="$PBCI_VOLUMES"; src="$PBCI_SRC"; fi
 fail() { echo "PBCI setup fail 0 $1"; exit 1; }
 { uid="$(id -u "$u" 2>/dev/null)" && gid="$(id -g "$u" 2>/dev/null)"; } || fail "no-user:$u"
+[ "$uid" != 0 ] && [ "$gid" != 0 ] || fail pbci-is-root
 # setpriv comes from util-linux, which Debian marks Essential, so the base image has it (not named in the Dockerfile:
 # any Dockerfile edit changes the image tag and rebuilds the image on every machine).
 command -v setpriv >/dev/null || fail no-setpriv
 # Trial runs with the same flags as the final exec, so a failure there is named here and not hidden as build=fail.
 setpriv --reuid="$uid" --regid="$gid" --init-groups --no-new-privs true || fail setpriv
 setpriv --reuid="$uid" --regid="$gid" --init-groups --no-new-privs test -r "$src/Cargo.toml" || fail "src-unreadable-by-uid-$uid"
+setpriv --reuid="$uid" --regid="$gid" --init-groups --no-new-privs git -C "$src" rev-parse HEAD >/dev/null 2>&1 || fail "git-unreadable-by-uid-$uid"
 n=0; t0=$SECONDS
 for v in $vols; do
   [ -d "$v" ] || fail "no-volume:$v"
