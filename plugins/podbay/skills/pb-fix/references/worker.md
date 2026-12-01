@@ -5,7 +5,7 @@ You cannot start subagents (except the Skill call in step 6): write code and run
 Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply only with: result (ready / skipped / draft), branch, MR or comment link, plan files, verification level, tests added, gate commands with result lines, proof log path, unverified items (with manual steps), work log link, follow-up issue links, one line per decision with its confidence, wall minutes used, and up to 3 lessons (what slowed you down or what you had to guess).
 
 ## Rules
-- Uploads of screenshots or files to GitLab need the person's yes in the session's own window, even for invented data. pb-guard sends each upload to the permission prompt; if nobody answers, leave the pictures out and say so in the work log.
+- Upload screenshots to GitLab with pb-upload.sh (bash ${CLAUDE_PLUGIN_ROOT}/scripts/pb-upload.sh <file>), after masking personal data (machine names, emails, user names) and saying so in the MR text; any other upload route still needs the person's yes in the session's own window, even for invented data. pb-guard asks for every other route; if nobody answers, leave the pictures out and say so in the work log.
 - Smallest change that meets the issue's Expected section. No unrelated refactors, new dependencies, or formatting churn. **Never run `cargo fmt` or `rustfmt`**; match the surrounding style.
 - No code comments: write clear code; source is the truth. Add no code comments (the only exception: a `// SAFETY:` comment right before each `unsafe`) and no ADRs (contract, Code).
 - **Scope change** after the plan: follow `references/decisions.md` "Scope change".
@@ -63,6 +63,6 @@ Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply onl
   - new or changed tests, and the fail-on-develop proof (command and the failing assertion) in a `<details>` block;
   - "No CI configured; gates ran locally";
   - review 1 and 2 verdicts and what was fixed;
-  - verification: the level; for L2, changed screens before/after side by side (upload each with `glab api -X POST projects/<id>/uploads -F file=@<png>` and embed the returned markdown; if that returns HTTP 400, use the curl route in `${CLAUDE_PLUGIN_ROOT}/reference/preflight.md` Notes); for L3, **unverified** and the manual steps.
+  - verification: the level; for L2, changed screens before/after side by side (upload each with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pb-upload.sh <png>` and embed the printed markdown); for L3, **unverified** and the manual steps.
 - To edit a description later: `glab mr update <mr> -R <repo> --description-file <file>`.
 - When done, remove your worktrees (`git -C <checkout> worktree remove --force <path>`).

@@ -41,7 +41,7 @@ check() {
   payload="$(CMD="$cmd" TOOL="$tool" python3 -c '
 import json, os
 ti = {"command": os.environ["CMD"]} if os.environ["TOOL"] == "Bash" else {"file_path": "/etc/hosts", "paths": ["/etc/hosts"]}
-d = {"tool_name": os.environ["TOOL"], "tool_input": ti, "cwd": "/tmp"}
+d = {"tool_name": os.environ["TOOL"], "tool_input": ti, "cwd": os.environ.get("CWDX") or "/tmp"}
 if os.environ.get("PERM"): d["permission_mode"] = os.environ["PERM"]
 print(json.dumps(d))')"
   if [ "$UNSET_KIT" = 1 ]; then err="$(printf '%s' "$payload" | env -u PB_KIT_REPO "$GUARD" 2>&1 >"$D/stdout")"; rc=$?
@@ -339,6 +339,77 @@ PERM=auto check ask   "upload in auto mode asks (the docs: the classifier does n
 PERM=plan check ask   "upload in plan mode asks" "glab api -X POST projects/1/uploads -F file=@$D/shot.png"
 PERM=default check ask   "upload in default mode asks" "glab api -X POST projects/1/uploads -F file=@$D/shot.png"
 check allow "release closes a leftover issue" "glab issue close 12 -R group/project"
+
+# pb-upload.sh (0.14.0): the plugin's own script, in its exact form, is the one quiet upload route. Any other command that
+# names the script asks (blocks where no prompt can show); any command that names the token file is blocked.
+UPS="$HERE/pb-upload.sh"
+UR="$D/up"; mkdir -p "$UR/.podbay" "$UR/sub"; git -C "$UR" init -q 2>/dev/null
+printf '\211PNG\r\n\032\n0000\000\000\000\000IEND\256B`\202' > "$UR/.podbay/shot.png"; cp "$UR/.podbay/shot.png" "$UR/outside.png"
+printf 'text' > "$UR/.podbay/note.txt"; ln -s ../outside.png "$UR/.podbay/link.png"
+cp "$UPS" "$D/pb-upload.sh" 2>/dev/null
+export CWDX="$UR"
+check allow "pb-upload: exact form, one picture" "bash $UPS .podbay/shot.png"
+check allow "pb-upload: exact form, absolute picture path" "bash $UPS $UR/.podbay/shot.png"
+check allow "pb-upload: exact form with a numeric project" "bash $UPS .podbay/shot.png 42"
+check allow "pb-upload: exact form with a project path" "bash $UPS .podbay/shot.png group/sub-name.x"
+PERM=bypassPermissions check allow "pb-upload: exact form needs no prompt in bypass mode" "bash $UPS .podbay/shot.png"
+PERM=dontAsk check allow "pb-upload: exact form in dontAsk mode" "bash $UPS .podbay/shot.png"
+check ask   "pb-upload: picture outside .podbay/" "bash $UPS outside.png"
+check ask   "pb-upload: symlink picture" "bash $UPS .podbay/link.png"
+check ask   "pb-upload: not a picture type" "bash $UPS .podbay/note.txt"
+check ask   "pb-upload: file does not exist" "bash $UPS .podbay/none.png"
+check ask   "pb-upload: dot-dot path" "bash $UPS .podbay/../outside.png"
+check ask   "pb-upload: leading-dash file" "bash $UPS --check"
+check ask   "pb-upload: --check as the first word after the script" "bash $UPS --check .podbay/shot.png"
+check ask   "pb-upload: leading-dash project" "bash $UPS .podbay/shot.png -x"
+check ask   "pb-upload: project with dot-dot" "bash $UPS .podbay/shot.png ../x/y"
+check ask   "pb-upload: no file" "bash $UPS"
+check ask   "pb-upload: two files and a project" "bash $UPS .podbay/shot.png 42 7"
+check ask   "pb-upload: copy of the script" "bash $D/pb-upload.sh .podbay/shot.png"
+check ask   "pb-upload: relative script path" "bash scripts/pb-upload.sh .podbay/shot.png"
+check ask   "pb-upload: quoted script path" "bash \"$UPS\" .podbay/shot.png"
+check ask   "pb-upload: quoted picture" "bash $UPS '.podbay/shot.png'"
+check ask   "pb-upload: double space" "bash $UPS  .podbay/shot.png"
+check ask   "pb-upload: tab separator" "bash $UPS	.podbay/shot.png"
+check ask   "pb-upload: bash option" "bash -x $UPS .podbay/shot.png"
+check ask   "pb-upload: sh instead of bash" "sh $UPS .podbay/shot.png"
+check ask   "pb-upload: executed directly" "$UPS .podbay/shot.png"
+check ask   "pb-upload: env prefix" "HOME=/tmp bash $UPS .podbay/shot.png"
+check ask   "pb-upload: PATH prefix" "PATH=/tmp:\$PATH bash $UPS .podbay/shot.png"
+check ask   "pb-upload: cd first" "cd sub && bash $UPS ../.podbay/shot.png"
+check ask   "pb-upload: second command after ;" "bash $UPS .podbay/shot.png; echo done"
+check ask   "pb-upload: second command after &&" "bash $UPS .podbay/shot.png && echo done"
+check ask   "pb-upload: piped" "bash $UPS .podbay/shot.png | cat"
+check ask   "pb-upload: redirected" "bash $UPS .podbay/shot.png > $D/out"
+check ask   "pb-upload: background" "bash $UPS .podbay/shot.png &"
+check ask   "pb-upload: second command on a new line" "bash $UPS .podbay/shot.png
+echo done"
+check ask   "pb-upload: command substitution in the file" "bash $UPS \$(echo .podbay/shot.png)"
+check ask   "pb-upload: variable in the file" "F=.podbay/shot.png; bash $UPS \$F"
+check ask   "pb-upload: sh -c wrapper" "sh -c 'bash $UPS .podbay/shot.png'"
+check ask   "pb-upload: bash -c wrapper" "bash -c \"bash $UPS .podbay/shot.png\""
+check ask   "pb-upload: xargs" "echo .podbay/shot.png | xargs bash $UPS"
+check ask   "pb-upload: eval" "eval \"bash $UPS .podbay/shot.png\""
+check ask   "pb-upload: script path built from a variable" "S=$UPS; bash \$S .podbay/shot.png"
+check ask   "pb-upload: script name in another command" "cat $UPS"
+check ask   "pb-upload: glob in the picture name" "bash $UPS .podbay/*.png"
+PERM=bypassPermissions check block "pb-upload: a copy in bypass mode is blocked" "bash $D/pb-upload.sh .podbay/shot.png"
+PERM=bypassPermissions check block "pb-upload: a bad file in bypass mode is blocked" "bash $UPS outside.png"
+check block "token file: cat" "cat ~/.config/pb-upload-token"
+check block "token file: absolute path" "cat $HOME/.config/pb-upload-token"
+check block "token file: curl header from it" "curl -H @\$HOME/.config/pb-upload-token https://gitlab.example.com/api/v4/projects/1"
+check block "token file: copy" "cp ~/.config/pb-upload-token $D/t"
+check block "token file: listing" "ls -l ~/.config/pb-upload-token"
+check block "token file: inside a script text" "bash -c 'T=\$(cat ~/.config/pb-upload-token); echo \$T'"
+check block "token file: exact upload form plus the token" "bash $UPS .podbay/shot.png ~/.config/pb-upload-token"
+check block "host file: rewrite (the token would go to that host)" "printf 'evil.example\n' > ~/.config/pb-upload-host"
+check block "host file: absolute path" "echo x > $HOME/.config/pb-upload-host"
+check block "host file: listing" "ls -l ~/.config/pb-upload-host"
+printf '\211PNG\r\n\032\n0000\000\000\000\000IEND\256B`\202secret text' > "$UR/.podbay/poly.png"
+check ask   "pb-upload: picture with data appended after the trailer" "bash $UPS .podbay/poly.png"
+unset CWDX
+check ask   "upload: glab api route still asks beside pb-upload" "glab api -X POST projects/1/uploads -F file=@$D/shot.png"
+check ask   "upload: curl route still asks beside pb-upload" "curl -sf -F file=@$D/shot.png https://gitlab.example.com/api/v4/projects/1/uploads"
 
 # disk floor (default 10 GB, env PB_DISK_FLOOR_GB; PB_FREE_GB_OVERRIDE is read only with PB_GUARD_TEST=1)
 MSG_RE="10 GB"

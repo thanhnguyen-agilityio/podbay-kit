@@ -466,13 +466,26 @@ has   "outside: 14 days counted from the Needs Info comment" reference/outside-r
 has   "pb-triage closes Duplicate, Won't fix and Cannot reproduce with a reply" skills/pb-triage/SKILL.md 'Duplicate of #<n>.*Won.t fix.*Cannot reproduce.*reporter-notified'
 has   "pb-release finds auto-closed outside reports" skills/pb-release/SKILL.md 'glab issue view <n> -R <repo> --output json.*source::'
 
-# Uploads (0.10.4): the fixed line in every place that briefs or uploads.
-UPL='Uploads of screenshots or files to GitLab need the person.s yes in the session.s own window, even for invented data\.'
+# Uploads (pb-upload.sh): the fixed line in every place that briefs or uploads.
+UPL='Upload screenshots to GitLab with pb-upload\.sh \(bash (\$\{CLAUDE_PLUGIN_ROOT\}|<plugin>)/scripts/pb-upload\.sh <file>\), after masking personal data \(machine names, emails, user names\) and saying so in the MR text; any other upload route still needs the person.s yes in the session.s own window, even for invented data\.'
 has   "pb-mr carries the upload line" skills/pb-mr/SKILL.md "$UPL"
 has   "pb-fix carries the upload line" skills/pb-fix/SKILL.md "$UPL"
 has   "worker.md carries the upload line" skills/pb-fix/references/worker.md "$UPL"
 has   "pb-orchestrator brief carries the upload line" skills/pb-orchestrator/SKILL.md "[Bb]rief.*$UPL"
 has   "pb-verify carries the upload line" skills/pb-verify/SKILL.md "$UPL"
+has   "contract carries the upload line" reference/contract.md "$UPL"
+has   "preflight carries the upload line" reference/preflight.md "$UPL"
+has   "routing.md carries the upload line" skills/pb-verify/references/routing.md "$UPL"
+has   "installed.md carries the upload line" skills/pb-verify/references/installed.md "$UPL"
+has   "pb-triage verified.md carries the upload line" skills/pb-triage/references/verified.md "$UPL"
+has   "pb-triage file.md carries the upload line" skills/pb-triage/references/file.md "$UPL"
+has   "contract names pb-upload.sh" reference/contract.md 'pb-upload\.sh'
+lacks "no upload command with glab api or a token header file is left in skill text" reference/preflight.md 'PRIVATE-TOKEN|glab config get token'
+lacks "routing.md has no glab api uploads command" skills/pb-verify/references/routing.md 'glab api -X POST projects/<id>/uploads'
+lacks "verified.md has no glab api uploads command" skills/pb-triage/references/verified.md 'glab api -X POST projects/<id>/uploads'
+lacks "file.md has no glab api uploads command" skills/pb-triage/references/file.md 'glab api -X POST projects/<id>/uploads'
+lacks "worker.md has no glab api uploads command" skills/pb-fix/references/worker.md 'glab api -X POST projects/<id>/uploads'
+lacks "contract has no glab api uploads command" reference/contract.md 'glab api -X POST projects/<id>/uploads'
 has   "hooks.json sends any Chrome or browser upload tool to the guard" hooks/hooks.json 'mcp__\.\*\(\[Cc\]hrome\|\[Bb\]rowser\)\.\*__\(file_upload\|upload_image\)'
 # Design system (0.10.4): stateful kit widgets take an id from the caller.
 has   "review checklist: kit widgets take an id and run in push_id" reference/review-checklist.md 'Every stateful kit widget takes an id parameter from its caller and runs inside .push_id.; no literal .Id::new\("\.\.\."\). in .src/ui/kit\*.'

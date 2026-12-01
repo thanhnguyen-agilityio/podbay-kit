@@ -42,13 +42,13 @@ Only after the first approval (step 6a). Text body comes from a file; the podbay
 
 ### GitLab
 
-1. Media (Uploads of screenshots or files to GitLab need the person's yes in the session's own window, even for invented data. pb-guard asks at each upload): for each file, once: `glab api -X POST projects/<id>/uploads -F file=@<out>/<file>`. Take the `markdown` field from the answer.
-   - glab 1.128 is known to return HTTP 400 here. On any failure, do not retry and do not switch to curl or tokens: use Chrome for media (below).
+1. Media: Upload screenshots to GitLab with pb-upload.sh (bash <plugin>/scripts/pb-upload.sh <file>), after masking personal data (machine names, emails, user names) and saying so in the MR text; any other upload route still needs the person's yes in the session's own window, even for invented data. Use the expanded `${CLAUDE_PLUGIN_ROOT}` path for `<plugin>`; run it once per file and take the printed markdown.
+   - On any failure (or a video, or a file over 5 MB), do not retry and do not switch to curl or tokens: use Chrome for media (below), which needs the person's yes first.
 2. Put the returned markdown links into a copy of the approved draft: `<scratchpad>/mr-comment-final.md`. Rerun both scans on it.
 3. Show the final file and this command, wait for yes, then run it:
    `glab api -X POST projects/<id>/merge_requests/<M>/notes -F body=@<scratchpad>/mr-comment-final.md`
    (Same as `glab mr note`, but the body comes from a scanned file instead of `-m`.)
-4. Chrome media route: open the MR page, click the comment box, attach each file with `file_upload` so GitLab inserts the links, paste the approved text around them, switch to Preview, screenshot it, show it, wait for yes, then click Comment.
+4. Chrome media route (fallback; needs the person's yes in the session's own window, even for invented data): open the MR page, click the comment box, attach each file with `file_upload` so GitLab inserts the links, paste the approved text around them, switch to Preview, screenshot it, show it, wait for yes, then click Comment.
 
 ### GitHub
 
