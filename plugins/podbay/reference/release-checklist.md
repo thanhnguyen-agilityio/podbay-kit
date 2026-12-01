@@ -23,7 +23,8 @@ Repo values are here. Team values (people, hosts, channels, links) live only in 
 | Tagger (creates the tag and the GitLab Release) | `.podbay/release.md` | `tagger: @<gitlab user>` |
 | Deploy holder (server, signing key, build Mac) | `.podbay/release.md` | `deployer: @<gitlab user>` |
 | Slack channel | `.podbay/release.md` | `channel: #<name>` |
-| Release verify page | `.podbay/release.md` | `verify: <link>` |
+| Release verify page (this release's `Release Verify <x.y.z>` page URL; made by the artifacts session) | `.podbay/release.md` | `verify: <link>` |
+| Feature Map (updated each release by the artifacts session) | `.podbay/release.md` | `feature-map: <link>` |
 | Download page | `.podbay/release.md` | `downloads: <url>` |
 
 If `.podbay/release.md` is missing a value a step needs, ask once and offer to write it there.
@@ -34,7 +35,7 @@ If `.podbay/release.md` is missing a value a step needs, ask once and offer to w
 | --- | --- | --- | --- |
 | 1 | Start | Start notice drafted; MRs merged into `develop` since `<prev>` (GitLab and git agree); nothing on `main` that `develop` lacks | Slack draft only |
 | 2 | Develop-head health | build, test, clippy `-D warnings` (no `--all-targets`) pass on the `develop` head; `pb-ci` pass with `PBCI-HEAD sha=` equal to the head; verified head recorded | none |
-| 3 | Verify | UI tiers 1 to 3 run without computer use on the `develop` head (tier 2 diff against `<prev>`, tier 3 real window with the appearance restored and the account blanked); tier 4 checklist done by a person; Go / No-go verdict; release verify page updated | page update |
+| 3 | Release verify (required) | Feature Map updated; one row per delivered MR on the release build (change, how checked, pass/fail, evidence); regression set run (UI tiers 1 to 3 without computer use, tier 3 with the appearance restored and the account blanked, then the session, queue, account, Machines, Update to, Disk clean-up, workspace and Remote Control rows on macOS in both themes, Linux through pb-ci); tier 4 checklist done by a person; Go / No-go verdict; page text drafted; page URL in `verify:` | Feature Map and page through the artifacts session |
 | 4 | CHANGELOG | `## [Unreleased]` turned into the version section per format below; every line traced to an MR | release-prep MR into `develop` |
 | 4b | User guide | Every user-visible change from the merged MRs is in the guide; labels match the app; site rebuilt | same MR as step 4 |
 | 4c | Website | Release notes entry marked Latest with known issues and a screenshot per user-visible change; landing "What's new", Download button version, installer names and changed feature texts; touched guide pages; no stale version left unexplained; phone and desktop checked; generated parts untouched | same MR as step 4 |
@@ -44,8 +45,29 @@ If `.podbay/release.md` is missing a value a step needs, ask once and offer to w
 | 8 | Deploy hand-off | Notes text and Slack draft shown; the tag exists on the merge commit | Slack draft only |
 | 9 | Announce | Live landing and release notes pages match the version; drafts shown | Slack drafts only |
 
+## Release verify checklist
+
+Every release, before the page is made (step 3). Results go to `.podbay/release/<x.y.z>/verify.md`.
+
+- [ ] Feature Map updated for this release (new and changed features), through the artifacts session.
+- [ ] Each delivered MR checked on the release build: the change, how it was checked, pass/fail, evidence.
+- [ ] Regression set, on macOS in light and dark theme:
+  - [ ] UI tiers 1 to 3 (tier 3 needs the Apple-events permission; without it, the theme check moves to the person's checklist).
+  - [ ] Start, stop and resume a session.
+  - [ ] The queue.
+  - [ ] Switch account; add account.
+  - [ ] Machines; Update to (a Local build cannot test Update to: check it on the installed build after the deploy, step 9).
+  - [ ] Disk clean-up.
+  - [ ] Workspace new and delete.
+  - [ ] Remote Control.
+- [ ] Linux: pb-ci passes on the same head (step 2).
+- [ ] Page text in `verify-page.md`, sections in this order: verdict (Go / No-go) on top, delivered features, verify and regression results, known issues, links (release MR, Feature Map, CHANGELOG).
+- [ ] Page `Release Verify <x.y.z>` on My desk (personal audience), made by the artifacts session; its URL in `verify:` in `.podbay/release.md`.
+
 ## Rules
 
+- A hotfix merged into `main` after the release MR merged and before the tag exists keeps the same version: the tag goes on the new `main` head, after the hotfix is verified, added to the CHANGELOG section and back-merged into `develop` (pb-release step 7). After the tag, it is a new patch version (urgent fix).
+- No `release/*` branch. The release is the Draft MR from `develop` into `main`; a person tags, deploys and merges it (the tagger, the deploy holder, Gate 2).
 - A blocker found during the release is fixed by an MR into `develop`. Then rerun step 2 and tier 1 on the new head, step 3 when the fix touches the screens, and steps 4 to 5 again, including the website step 4c, when it changes user-visible text. After the tag, a blocker means a new patch version (`x.y.z+1`) through `develop`, or an urgent fix into `main` (mr-checklist.md). A skill never creates, moves, deletes or force-pushes a tag.
 - Build the `develop` head after every fix merged during the release: a fix can pass on its own branch and still break the combined branch.
 - Merges into `develop` during the release: other work may wait until the release MR merges, if the playbook asks for it. Step 6 catches anything merged after verify; step 7 catches anything merged after the release MR opened. While the release MR is open, skills merge nothing into `develop` without the host's yes.
