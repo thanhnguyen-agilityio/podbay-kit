@@ -13,6 +13,7 @@ Used by the worker in review 1, and a good guide for reviews 2 and 3. Read it, t
 6. **Readability:** naming, size, dead code, matches the surrounding style (long lines are normal here).
 7. **Security basics:** input reaching a shell or path, secrets in logs or commits, anything touching `src/net/`, `secure.rs`, `state.rs`, `ops.rs`, `service.rs`.
 8. **Scope:** unrelated changes, new dependencies, `Cargo.toml` or `Cargo.lock` edits, and no reformatting churn: no whitespace-only hunks, no re-wrapped lines, no import reordering in code the issue does not touch.
+9. **Comments:** No code comments: write clear code; source is the truth. A new comment in the diff (line, block or doc comment) is Important; the only exception is a `// SAFETY:` comment right before `unsafe`.
 
 Tag each finding **Important** (breaks behavior, loses data, leaks a secret, or breaks a rule in the contract or preflight) or **Nit** (style, naming). Report at most 5 nits; give the rest as a count.
 

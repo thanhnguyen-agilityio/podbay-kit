@@ -12,7 +12,7 @@ Read by `pb-mr`. Uses the rules in `contract.md` ("Merge requests", "Writing and
 | Urgent fix for the live release only | `origin/main` | `hotfix/<short-name>` | `main` |
 | Back-merge after an urgent fix | `origin/main` | `backmerge/main-<yyyy.mm.dd>` (today) | `develop` |
 
-All work goes into `develop`; `develop` reaches `main` only through the release MR (`pb-release`). The protected branches are listed once, in `scripts/pb-targets.sh`: nobody pushes to `main` or `develop` directly; a person merges into `main`; `develop` is team-shared, so a team member, or the orchestrator under the standing rule, merges into it after the isolated review and a `pb-ci` pass (contract, Gate 2). Old `release/*` branches are read-only: no new branches from them and no new MRs into them.
+All work goes into `develop`; `develop` reaches `main` only through the release MR (`pb-release`). The protected branches are listed once, in `scripts/pb-targets.sh`: nobody pushes to `main` or `develop` directly; a person merges into `main` and `develop`; the orchestrator or the worker merges a child MR into its epic branch after a clean isolated review and passing checks (contract, Gate 2). There are no release branches any more.
 
 An urgent fix is only for a problem in the live release that cannot wait for the next one, and only when the user asks for this route. Its MR into `main` gets the gates, `pb-ci` and the isolated review; a person merges it. The urgent-fix MR also bumps the patch version and adds its `## [x.y.z]` CHANGELOG section (release-checklist.md, step 5 rules), because `deploy.sh` refuses a version the server already has; after a person merges it, `pb-release <x.y.z> --urgent <iid>` drafts the tag and deploy hand-off. Right after that merge, branch `backmerge/main-<yyyy.mm.dd>` from `origin/main`, merge `origin/develop` into it (`git merge --no-ff origin/develop`; never rebase it), run the gates and `pb-ci` on that merged result, run `pb-review` on the back-merge MR head (its diff against `develop` is short; the orchestrator's merge check needs a review of that head), and open an MR into `develop` through `pb-mr`, without `--squash-before-merge` (a merge commit, so the fix is the same commit on both branches; its description says "Merge commit: do not tick Squash"). On a conflict, resolve it in that branch keeping the fix's intent, or stop and ask. A version conflict: keep `develop`'s version in `Cargo.toml`, `Cargo.lock` and `assets/credits.json`, and keep the urgent fix's `## [x.y.z]` section in `CHANGELOG.md` below `## [Unreleased]`, in version order (below a newer version section that is already there). Child MRs of an epic get the isolated review (`pb-review`) and are merged into `feat/<epic-name>`; a skill may do that merge after the review and a `pb-ci` pass, when the user asks (contract, Gate 2). When the epic is done, one MR takes `feat/<epic-name>` into `develop`, with its own `pb-ci` run and isolated review.
 
@@ -31,7 +31,7 @@ Epic detection: `glab api projects/<id>/issues/<n>` shows `.epic` (title and iid
 9. **Process.** The branch contains the latest target branch and has no conflicts. Commits are plain sentences (`contract.md`). Read the full diff yourself before asking for review. Ask the user who reviews; never guess.
 10. **Isolated review** (contract, Isolated review). Before the MR leaves Draft, `pb-review` has run in a fresh agent on the current head. Each finding is fixed or answered in one line. The description's `## Pre-review` section gives the summary. Each review round's full report goes in its own MR comment, headed with the commit it reviewed (see "Review comment" below). A later round adds a new comment; never rewrite earlier rounds in the description. Your own review in item 9 does not count. If the change is over about 200 lines, Pre-review also says that the plan was reviewed first (contract, Isolated review, "Plan review").
 
-11. **ADR.** Does this MR need an ADR? Check the triggers in the repo's `docs/adr/README.md` (if the file exists). If yes, the ADR is in this MR. Comments follow the repo's `CLAUDE.md` comment rule, and every `unsafe` has a `// SAFETY:` comment.
+11. **No code comments.** No code comments: write clear code; source is the truth. The diff adds no comments (doc comments included); the only exception is a `// SAFETY:` comment right before each `unsafe`, saying why it is sound. No ADR is written: the code and the MR description are the record.
 
 ## Description template
 
@@ -73,7 +73,7 @@ Isolated AI review (fresh agent, ticket + diff only), <N> rounds, last on <short
 - [ ] Tests added or updated; clippy, cargo test and cargo build pass locally
 - [ ] Docs and CHANGELOG updated, or not needed
 - [ ] No secrets or debug code
-- [ ] ADR added if a `docs/adr/README.md` trigger applies, or not needed
+- [ ] No new code comments (only `// SAFETY:` before `unsafe`)
 - [ ] Isolated review done on the current head (see Pre-review)
 ```
 

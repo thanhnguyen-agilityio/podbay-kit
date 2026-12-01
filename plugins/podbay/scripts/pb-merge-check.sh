@@ -2,7 +2,8 @@
 # Check an MR before the orchestrator merges it: the reviewed commit, the pb-ci commit and the MR head are the same.
 # Usage: pb-merge-check.sh <mr iid> -R <group/project> [--checkout <path>]
 # Passes when:
-#   - the MR is open and its target is not in PB_PERSON_MERGES in pb-targets.sh (main, master, release/*: a person merges those),
+#   - the MR is open and its target is in PB_MERGE_OK and not in PB_MERGE_DENY or PB_PERSON_MERGES in pb-targets.sh
+#     (feat/*, feature/*, but not */issue-*; main, master, develop are the person's),
 #   - an isolated review covers the head: a .podbay/review/*.md file whose "Reviewer:" line ends "head <sha prefix>",
 #     or an MR note headed "Isolated review, round <k>, commit <sha7>",
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
@@ -44,8 +45,10 @@ if [ -z "$target" ]; then
   fail "no target branch"
 elif pb_in_list "$target" "$PB_PERSON_MERGES"; then
   fail "target $target: a person merges into $PB_PERSON_MERGES (contract, Gate 2)"
+elif ! pb_merge_ok "$target"; then
+  fail "target $target: a skill merges only into an epic or feature integration branch ($PB_MERGE_OK, not a ticket branch $PB_MERGE_DENY; contract, Gate 2)"
 else
-  ok "target $target is not person-only (pb-targets.sh)"
+  ok "target $target is an epic or feature integration branch (pb-targets.sh)"
 fi
 
 # covers <sha prefix ...>: true when one of the given short shas (7 to 40 hex) is a prefix of the head.

@@ -54,7 +54,7 @@ If `.podbay/release.md` is missing a value a step needs, ask once and offer to w
 - The user guide and the website are updated once per release, in the release-prep MR, not in each feature MR. Parts that `deploy.sh` or the site build fills in are never edited by hand.
 - Release text states only facts found in the merged MRs (title, description, diff). An unsourced claim is removed, not softened.
 - Slack messages are drafts in `.podbay/release/<x.y.z>/`. Never sent by a skill; the playbook says who posts them. Keys, the server and `deploy.sh` belong to the deploy holder; a skill never runs `deploy.sh` and never reads a key.
-- A person merges the release MR into `main` after the team agrees. The release-prep MR goes into `develop`, where a team member or the orchestrator merges it (contract, Gate 2).
+- A person merges the release MR into `main` after the team agrees. The release-prep MR goes into `develop`, where a person merges it (contract, Gate 2).
 
 ## CHANGELOG format
 

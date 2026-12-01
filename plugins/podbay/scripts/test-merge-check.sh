@@ -40,7 +40,8 @@ if [ "\$1 \$2" = "mr view" ]; then
     13) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["needs-human"]}' ;;
     14) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["pb::human-reviewed"]}' ;;
     11) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"develop","labels":[]}' ;;
-    12) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"release/2026.11.20","labels":[]}' ;;
+    12) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"fix/other-worker","labels":[]}' ;;
+    13) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
@@ -70,8 +71,9 @@ printf 'PBCI-HEAD sha=%s\npb-ci %s build=pass total=1s\n' "$NET_SHA" "${HEAD_SHA
 mc 1 "pb-ci log built from another commit: blocked" 1 "another commit"
 ci "$HEAD_SHA" pass
 mc 1 "target main: a person merges" 2 "a person merges"
-mc 0 "target develop: team-shared, the orchestrator may merge" 11 "not person-only (pb-targets.sh)"
-mc 1 "target old release branch: a person merges" 12 "a person merges"
+mc 1 "target develop: a person merges" 11 "a person merges"
+mc 1 "target fix/other-worker: no epic branch, the guard would block" 12 "epic or feature integration branch"
+mc 1 "target feat/issue-*: a ticket branch, not an epic" 13 "epic or feature integration branch"
 mc 1 "MR not open: blocked" 5 "not open"
 review "$NET_SHA"; ci "$NET_SHA" pass
 mc 1 "sensitive change without human-reviewed: blocked" 3 "label human-reviewed"

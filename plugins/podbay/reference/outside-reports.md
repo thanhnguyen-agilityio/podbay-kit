@@ -32,7 +32,7 @@ New -> Acknowledged -> Triaged -> (Needs Info) -> In Process -> In Review -> On 
 
 | State | What is on the issue | Who |
 | --- | --- | --- |
-| New | one source label, the type label, the Reporter block; no priority | the session that files it (`pb-triage`) |
+| New | one source label, the type label, the Reporter block; no priority; a report that matches an open issue gets `child of #<n>` proposed at gate 1 (contract, New work items) | the session that files it (`pb-triage`) |
 | Acknowledged | comment `Acknowledged: replied to reporter, logged as #<n>` | the session drafts the reply to the reporter; the user, or the person who got the DM, sends it. Post the comment only after they say it was sent |
 | Triaged | a priority (`P1` to `P3`) and a milestone (`--milestone '<title>'`, which must exist), or no milestone and a line `Planned: Backlog` in the triage comment | gate 1: the user approves (`pb-triage`) |
 | Needs Info (optional) | `'Needs Info'` and a comment with the one question for the reporter | any skill that cannot go on without the reporter (`pb-triage`, `pb-fix`); remove the label when the answer comes |
