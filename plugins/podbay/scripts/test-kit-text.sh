@@ -177,8 +177,15 @@ has   "release checklist: page sections in order" reference/release-checklist.md
 has   "ui-tiers tier 3: Apple-events permission" skills/pb-verify/references/ui-tiers.md 'Apple-events permission'
 has   "verify page template exists" templates/release/verify-page.md 'Release Verify <x\.y\.z>'
 has   "release checklist: no release/* branch, a person tags, deploys and merges" reference/release-checklist.md 'No `release/\*` branch.*tags, deploys and merges'
-lacks "kit: no Feature Map artifact link" skills/pb-release/SKILL.md 'claude\.ai/artifact'
-lacks "kit: no Feature Map artifact link in the checklist" reference/release-checklist.md 'claude\.ai/artifact'
+for f in skills/pb-release/SKILL.md reference/release-checklist.md templates/release/verify-page.md ../../CHANGELOG.md; do lacks "kit: no claude.ai artifact link in $f" "$f" 'claude\.ai/(code/)?artifact/[A-Za-z0-9-]{10,}'; done
+has   "pb-release step 3: Feature Map, then MRs, then regression set, then page" skills/pb-release/SKILL.md 'Feature Map.*Delivered MRs.*Regression set.*\*\*Page'
+has   "pb-release step 3: a failed feature leaves the Feature Map" skills/pb-release/SKILL.md 'takes it out of the Feature Map'
+has   "pb-release step 7: the hotfix case only before the tag exists" skills/pb-release/SKILL.md 'hotfix.{0,120}before the tag exists'
+has   "pb-release step 7: hotfix needs its back-merge into develop" skills/pb-release/SKILL.md 'hotfix MRs.{0,250}back-merge'
+has   "pb-release step 8: tag on the step 7 tag commit" skills/pb-release/SKILL.md 'tag on the step 7 tag commit'
+has   "release checklist: hotfix before the tag keeps the version" reference/release-checklist.md 'hotfix.{0,200}before the tag.{0,200}same version'
+lacks "pb-release step 6: no private page link in the release MR" skills/pb-release/SKILL.md 'the verify verdict and link'
+lacks "verify page template: no Linux column for app checks" templates/release/verify-page.md 'Linux \(pb-ci\) \|'
 
 # review.max_rounds: one setting (env PB_REVIEW_MAX_ROUNDS, default 2), read by scripts/pb-review-rounds.sh; no number is written in.
 has   "contract: the round limit is review.max_rounds, env PB_REVIEW_MAX_ROUNDS, default 2" reference/contract.md 'PB_REVIEW_MAX_ROUNDS.*review\.max_rounds.*default 2'

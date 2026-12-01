@@ -66,6 +66,7 @@ Every release, before the page is made (step 3). Results go to `.podbay/release/
 
 ## Rules
 
+- A hotfix merged into `main` after the release MR merged and before the tag exists keeps the same version: the tag goes on the new `main` head, after the hotfix is verified, added to the CHANGELOG section and back-merged into `develop` (pb-release step 7). After the tag, it is a new patch version (urgent fix).
 - No `release/*` branch. The release is the Draft MR from `develop` into `main`; a person tags, deploys and merges it (the tagger, the deploy holder, Gate 2).
 - A blocker found during the release is fixed by an MR into `develop`. Then rerun step 2 and tier 1 on the new head, step 3 when the fix touches the screens, and steps 4 to 5 again, including the website step 4c, when it changes user-visible text. After the tag, a blocker means a new patch version (`x.y.z+1`) through `develop`, or an urgent fix into `main` (mr-checklist.md). A skill never creates, moves, deletes or force-pushes a tag.
 - Build the `develop` head after every fix merged during the release: a fix can pass on its own branch and still break the combined branch.

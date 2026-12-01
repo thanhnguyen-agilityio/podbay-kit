@@ -1,6 +1,6 @@
 # Release Verify <x.y.z>
 
-**Verdict: <Go | No-go>** - <one line: why>. Verified on `develop` head `<verify head>`, <yyyy-mm-dd>.
+**Verdict: <Go | No-go>** - <one line: why>. Verified on a Local build (pb-run) of `develop` head `<verify head>`, <yyyy-mm-dd>.
 
 ## Delivered features
 
@@ -16,18 +16,20 @@
 
 ## Regression results
 
-| Check | macOS light | macOS dark | Linux (pb-ci) | Evidence |
-| --- | --- | --- | --- | --- |
-| UI tiers 1 to 3 | | | | |
-| Start, stop and resume a session | | | | |
-| The queue | | | | |
-| Switch account | | | | |
-| Add account | | | | |
-| Machines | | | | |
-| Update to | <not run: Local build, checked after the deploy> | | | |
-| Disk clean-up | | | | |
-| Workspace new and delete | | | | |
-| Remote Control | | | | |
+| Check | macOS light | macOS dark | Evidence |
+| --- | --- | --- | --- |
+| UI tiers 1 to 3 | | | |
+| Start, stop and resume a session | | | |
+| The queue | | | |
+| Switch account | | | |
+| Add account | | | |
+| Machines | | | |
+| Update to | <not run: Local build, checked after the deploy> | | |
+| Disk clean-up | | | |
+| Workspace new and delete | | | |
+| Remote Control | | | |
+
+Linux: pb-ci <pass / fail> at `<verify head>` (build, clippy, tests, smoke and mesh tests; it does not run the app checks above).
 
 ## Known issues
 
