@@ -115,6 +115,21 @@ has   "contract: the stacked-slice rebase uses --onto" reference/contract.md 're
 has   "orchestrator brief says default 2" skills/pb-orchestrator/SKILL.md 'review\.max_rounds.*default 2'
 has   "contract names the env var first" reference/contract.md 'env .PB_REVIEW_MAX_ROUNDS. \(called .review\.max_rounds.\)'
 
+# T31 (2026-12-01): no ADRs, no code comments (source is the truth); a child task over a new issue.
+for f in skills/pb-mr/SKILL.md skills/pb-review/SKILL.md skills/pb-fix/SKILL.md skills/pb-orchestrator/SKILL.md reference/mr-checklist.md reference/review-checklist.md reference/review-checklist-rust.md reference/reviewer-prompt.md reference/contract.md; do lacks "no ADR requirement in $f" "$f" '\bADRs? (added|is in|needed|trigger)|docs/adr|need an ADR'; done
+has   "contract: the code rule says no code comments, source is the truth" reference/contract.md 'No code comments: write clear code; source is the truth'
+has   "review checklist: a new code comment is a should-fix" reference/review-checklist.md 'No code comments: write clear code; source is the truth.*new comment.*should fix'
+has   "review checklist: the one exception is // SAFETY: before unsafe" reference/review-checklist.md 'only exception.*// SAFETY:'
+has   "mr-checklist: no code comments" reference/mr-checklist.md 'No code comments: write clear code; source is the truth'
+has   "pb-mr step 7: no code comments" skills/pb-mr/SKILL.md 'No code comments'
+has   "worker brief: no ADRs and no code comments" skills/pb-orchestrator/SKILL.md 'No ADRs and no code comments'
+lacks "no comment rule from the repo's CLAUDE.md any more" reference/review-checklist.md 'comment rule in the repo'
+has   "contract: prefer a child task on an existing issue" reference/contract.md 'child task on an existing issue.*new issue only when'
+has   "pb-triage file: look for a parent issue first" skills/pb-triage/references/file.md 'child task'
+has   "pb-triage verified: look for a parent issue first" skills/pb-triage/references/verified.md 'child task'
+has   "pb-fix follow-ups: a child task first" skills/pb-fix/references/decisions.md 'child task'
+has   "worker brief: a child task over a new issue" skills/pb-orchestrator/SKILL.md 'child task on an existing issue'
+
 # review.max_rounds: one setting (env PB_REVIEW_MAX_ROUNDS, default 2), read by scripts/pb-review-rounds.sh; no number is written in.
 has   "contract: the round limit is review.max_rounds, env PB_REVIEW_MAX_ROUNDS, default 2" reference/contract.md 'PB_REVIEW_MAX_ROUNDS.*review\.max_rounds.*default 2'
 has   "pb-review reads the limit with pb-review-rounds.sh" skills/pb-review/SKILL.md 'pb-review-rounds\.sh'
