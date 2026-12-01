@@ -7,6 +7,7 @@ Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply onl
 ## Rules
 - Uploads of screenshots or files to GitLab need the person's yes in the session's own window, even for invented data. pb-guard sends each upload to the permission prompt; if nobody answers, leave the pictures out and say so in the work log.
 - Smallest change that meets the issue's Expected section. No unrelated refactors, new dependencies, or formatting churn. **Never run `cargo fmt` or `rustfmt`**; match the surrounding style.
+- No code comments: write clear code; source is the truth. Add no code comments (the only exception: a `// SAFETY:` comment right before each `unsafe`) and no ADRs (contract, Code).
 - **Scope change** after the plan: follow `references/decisions.md` "Scope change".
 - Never push to `main` or `develop`, force-push, or merge. Never commit or print secrets.
 - Gates (all `--locked`, `CARGO_TARGET_DIR=$HOME/.cache/cargo-target/podbay`, quiet, `| tail -n 30`): `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked`, `cargo build --locked`. While fixing, rerun only the failing test (`cargo test --locked <name>`).
@@ -55,7 +56,7 @@ Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply onl
 - Write the description to a file per the contract's Writing section (plain, factual, short) and run `${CLAUDE_PLUGIN_ROOT}/scripts/publish-check.sh <file>`; on MATCH, open nothing, reply `draft` with the `file:line`. The same check runs on the work log and every comment file before posting.
 - Create the MR with `glab mr create -R <repo> --source-branch <branch> --target-branch develop --title "<plain sentence> (#<n>)" --description-file <file> --draft --remove-source-branch --squash-before-merge --yes`. Sections per contract (template in `${CLAUDE_PLUGIN_ROOT}/reference/mr-checklist.md`): `## What`, `## Why` (`Closes #<n>`), `## How` (Decisions table and work log link), `## Test evidence`, `## Impact`, `## Rust in this diff`, `## Checklist`. Never a one-line description.
 - Architecture change (new pattern, module, or data flow others must follow) -> label `pb::needs-advisor` and explain it under How.
-- Follow-ups: file up to 3 as issues (`references/decisions.md` "Follow-ups") and add `Refs #<f>`. Set the work log's **Result** to the MR link and follow-ups.
+- Follow-ups: up to 3, each a child task of this issue by default, a new issue only when it does not belong under it (`references/decisions.md` "Follow-ups"; contract, New work items) and add `Refs #<f>`. Set the work log's **Result** to the MR link and follow-ups.
 - `## Test evidence`, only results from commands you ran:
   - each gate on the final commit with its result line (e.g. `test result: ok. 250 passed`);
   - for a bug fix (issue labelled `bug`): at least one screenshot, video or GIF of the fixed behavior, taken by you (contract, Screenshots), uploaded and embedded;

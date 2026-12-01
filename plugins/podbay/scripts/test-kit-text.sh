@@ -130,6 +130,20 @@ has   "pb-triage verified: look for a parent issue first" skills/pb-triage/refer
 has   "pb-fix follow-ups: a child task first" skills/pb-fix/references/decisions.md 'child task'
 has   "worker brief: a child task over a new issue" skills/pb-orchestrator/SKILL.md 'child task on an existing issue'
 
+# T31 review round 1
+has   "batch worker brief: no code comments, no ADRs" skills/pb-fix/references/worker.md 'No code comments: write clear code; source is the truth'
+has   "batch worker brief: a child task first" skills/pb-fix/references/worker.md 'child task'
+lacks "batch worker brief: follow-ups are not plain new issues" skills/pb-fix/references/worker.md 'file up to 3 as issues'
+has   "rust review checklist: no code comments" reference/review-checklist-rust.md 'No code comments: write clear code; source is the truth'
+has   "pb-triage batch table: the parent is chosen at gate 1" skills/pb-triage/SKILL.md 'child of #<n>'
+has   "pb-triage verified: the parent is in the approval table" skills/pb-triage/references/verified.md 'status \(new / child of #n'
+has   "pb-triage file: files a child only when approved as one" skills/pb-triage/references/file.md 'approved .child of #<n>.'
+lacks "pb-triage file: no parent picked after approval" skills/pb-triage/references/file.md 'First look for an existing issue'
+lacks "pb-triage verified: no parent picked after approval" skills/pb-triage/references/verified.md 'First look for an existing issue'
+has   "contract: one fixed route for a child task" reference/contract.md 'Parent: #<n>'
+has   "contract routing table: a child task or a new issue" reference/contract.md 'A child task on an approved parent, or a new issue'
+for f in skills/pb-fix/references/worker.md skills/pb-fix/references/decisions.md; do lacks "no ADR requirement in $f" "$f" '\bADRs? (added|is in|needed|trigger)|docs/adr|need an ADR|write an ADR'; done
+
 # review.max_rounds: one setting (env PB_REVIEW_MAX_ROUNDS, default 2), read by scripts/pb-review-rounds.sh; no number is written in.
 has   "contract: the round limit is review.max_rounds, env PB_REVIEW_MAX_ROUNDS, default 2" reference/contract.md 'PB_REVIEW_MAX_ROUNDS.*review\.max_rounds.*default 2'
 has   "pb-review reads the limit with pb-review-rounds.sh" skills/pb-review/SKILL.md 'pb-review-rounds\.sh'
