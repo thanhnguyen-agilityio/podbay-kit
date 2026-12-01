@@ -54,6 +54,6 @@ One comment per issue that keeps the analysis, plan and decisions after the sess
 - **Result** is updated at the end: the MR link, then `ready` / `not confident` / `draft - <reason>`, and the follow-up issue links.
 
 ## Follow-ups
-Anything beyond the Expected section is not built; at ship time each one becomes an issue:
+Anything beyond the Expected section is not built; at ship time each one becomes a child task of the source issue, or an issue:
 a short ticket per `${CLAUDE_PLUGIN_ROOT}/reference/ticket-format.md` (title format, Description or Observed/Expected, Out of scope) ending with `Follow-up from #<n> (MR !<mr>). <!-- pb:followup-of #<n> -->`, written to a file, checked with publish-check and private-ref-check, then file it as a child task of #<n> by default (contract, New work items: `Parent: #<n>` as the first description line), with `glab issue create -R <repo> --title '<title>' --label '<type>' --description-file <file>`; leave the parent line out only when the follow-up does not belong under #<n>, and say why in the work log (`<type>` is `bug`, `feature` or `improvement`, an existing label; leave out `--label` for a task).
 No priority label (`P1` to `P3`): a person triages it. Link them as `Refs #<f>` in the MR and the work log's Result. Nice-to-haves with no clear value: mention them in the MR, don't file them.

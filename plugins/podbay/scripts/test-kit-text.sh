@@ -144,6 +144,16 @@ has   "contract: one fixed route for a child task" reference/contract.md 'Parent
 has   "contract routing table: a child task or a new issue" reference/contract.md 'A child task on an approved parent, or a new issue'
 for f in skills/pb-fix/references/worker.md skills/pb-fix/references/decisions.md; do lacks "no ADR requirement in $f" "$f" '\bADRs? (added|is in|needed|trigger)|docs/adr|need an ADR|write an ADR'; done
 
+# T31 review round 2
+has   "contract: follow-ups take their source issue as parent (the one exception)" reference/contract.md 'Follow-ups.*source issue.*parent'
+has   "contract: outside reports get a parent proposed at gate 1" reference/contract.md 'Outside reports.*proposed at gate 1'
+has   "contract: the route changes the type to Task" reference/contract.md 'type to Task'
+has   "pb-triage 2b: an outside report that matches an open issue" skills/pb-triage/SKILL.md 'child of #<n>.*gate 1'
+has   "outside-reports: a matching open issue is proposed as parent" reference/outside-reports.md 'child of #<n>'
+has   "pb-triage file: never choose or change a parent" skills/pb-triage/references/file.md 'Never choose or change a parent'
+has   "pb-triage verified: never choose or change a parent" skills/pb-triage/references/verified.md 'Never choose or change a parent'
+lacks "pb-fix decisions: follow-ups are not only issues" skills/pb-fix/references/decisions.md 'each one becomes an issue:'
+
 # review.max_rounds: one setting (env PB_REVIEW_MAX_ROUNDS, default 2), read by scripts/pb-review-rounds.sh; no number is written in.
 has   "contract: the round limit is review.max_rounds, env PB_REVIEW_MAX_ROUNDS, default 2" reference/contract.md 'PB_REVIEW_MAX_ROUNDS.*review\.max_rounds.*default 2'
 has   "pb-review reads the limit with pb-review-rounds.sh" skills/pb-review/SKILL.md 'pb-review-rounds\.sh'
