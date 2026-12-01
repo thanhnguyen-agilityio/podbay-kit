@@ -23,6 +23,9 @@
 #      with "ask", so the person's permission prompt decides; checked after every block. In a mode with no prompt for
 #      the person (bypassPermissions, dontAsk, unknown) they are blocked. Accepted false asks: a GET of an upload
 #      endpoint, `glab release create` without files, a curl POST to an API URL built from a variable.
+#      Exception (9b): the exact command `bash <this plugin>/scripts/pb-upload.sh <file> [project]` passes quietly when
+#      the script's own --check accepts the file; any other command naming pb-upload.sh asks; any command naming the
+#      upload token file or host file is blocked.
 # Compound commands are split on && || ; | & and newlines; each piece is checked. Parsing is loose and errs toward blocking.
 # A bare `git push` (or `git push <remote> HEAD`) is checked against the target checkout's current branch.
 # Not enforced: wrappers (bash script.sh, eval), python calls to the API, and curl to the API other than uploads.
@@ -443,6 +446,29 @@ fi
 #    /wikis/attachments asks, whatever its flags (a rare GET gets a needless prompt; a missed upload costs more).
 J="${CMD//$'\\\n'/}"
 J="${J%\\}"
+# 9b. pb-upload.sh, the plugin's own script, is the one quiet upload route. Only the exact command
+#    `bash <this plugin's scripts>/pb-upload.sh <file> [project]` passes: single spaces, unquoted plain characters, the
+#    script path equal to this plugin's own file (not a copy), no prefix, no second command, and the file accepted by the
+#    script's own `--check`. Any other command that names pb-upload goes to the prompt (ask_upload). The token file is
+#    read only by the script: any command that names it, or the host file (a rewritten host would receive the token), is blocked. Not caught: a path built with quotes or globs
+#    (`pb-up""load-token`), or a session's own script; the real limits are the per-machine token and its file mode.
+case "$J" in *pb-upload-token*|*pb-upload-host*) block "The upload token and host files (pb-upload-token, pb-upload-host) are read only by pb-upload.sh, and only the person changes them. Do not read, copy, list or write them; run bash <plugin>/scripts/pb-upload.sh <picture in .podbay/> to upload." ;; esac
+if printf '%s' "$J" | grep -Fq 'pb-upload.sh'; then
+  UPS="$HERE/pb-upload.sh"; LDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  UPRE='^bash ([A-Za-z0-9._/-]+) ([A-Za-z0-9._/-]+)( ([A-Za-z0-9._/-]+))?$'
+  UPPROJ='^([0-9]+|[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)+)$'
+  UC="${CMD%$'\n'}"
+  if [ -f "$UPS" ] && [ ! -L "$UPS" ] && [[ "$UC" =~ $UPRE ]]; then
+    us="${BASH_REMATCH[1]}"; uf="${BASH_REMATCH[2]}"; up="${BASH_REMATCH[4]}"
+    if { [ "$us" = "$UPS" ] || [ "$us" = "$LDIR/pb-upload.sh" ]; } &&
+       [[ "$uf" != -* ]] && [[ "/$uf/" != */../* ]] && [[ "/$uf/" != */./* ]] &&
+       { [ -z "$up" ] || [[ "$up" =~ $UPPROJ ]]; } &&
+       ( cd "$CWD" 2>/dev/null && bash "$UPS" --check "$uf" ) >/dev/null 2>&1; then
+      exit 0
+    fi
+  fi
+  ask_upload
+fi
 CMDW='(^|[[:space:];&|(`])'
 GL="${CMDW}([^[:space:]]*/)?glab[[:space:]]"
 if printf '%s' "$J" | grep -Eq "$GL" && printf '%s' "$J" | grep -Eq '(^|[[:space:]])--attach([[:space:]=]|$)'; then ask_upload; fi
