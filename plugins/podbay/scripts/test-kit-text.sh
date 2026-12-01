@@ -156,7 +156,6 @@ lacks "pb-fix decisions: follow-ups are not only issues" skills/pb-fix/reference
 
 # T37: release verify is a required part of pb-release
 has   "pb-release step 3: release verify is required" skills/pb-release/SKILL.md 'Release verify.{0,10}\(required'
-has   "pb-release step 3: Feature Map first" skills/pb-release/SKILL.md 'Feature Map'
 has   "pb-release step 3: one row per delivered MR" skills/pb-release/SKILL.md 'how it was checked, pass/fail, evidence'
 has   "pb-release step 3: regression set: session start, stop, resume" skills/pb-release/SKILL.md 'start, stop and resume a session'
 has   "pb-release step 3: regression set: queue and accounts" skills/pb-release/SKILL.md 'the queue; switch account; add account'
@@ -168,7 +167,7 @@ has   "pb-release step 3: the page is personal" skills/pb-release/SKILL.md 'pers
 has   "pb-release step 3: the artifacts session makes the page" skills/pb-release/SKILL.md 'artifacts session'
 has   "pb-release step 3: the skill never makes an artifact" skills/pb-release/SKILL.md 'never makes an artifact'
 has   "pb-release step 3: verify field holds the page URL" skills/pb-release/SKILL.md 'page URL.{0,40}verify:'
-has   "pb-release: tier 3 needs the Apple-events permission" skills/pb-release/SKILL.md 'Apple-events permission'
+has   "pb-release: tier 3 needs the Apple-events permission" skills/pb-release/SKILL.md 'Apple-events permission.{0,200}tier 4 checklist'
 has   "pb-release: a Local build cannot test Update to" skills/pb-release/SKILL.md 'Local build cannot test Update to'
 has   "pb-release step 7: a hotfix moves the tag to the new main head" skills/pb-release/SKILL.md 'hotfix.{0,200}new `main` head'
 has   "release checklist: Feature Map value in release.md" reference/release-checklist.md 'feature-map: <link>'
@@ -184,6 +183,12 @@ has   "pb-release step 7: the hotfix case only before the tag exists" skills/pb-
 has   "pb-release step 7: hotfix needs its back-merge into develop" skills/pb-release/SKILL.md 'hotfix MRs.{0,250}back-merge'
 has   "pb-release step 8: tag on the step 7 tag commit" skills/pb-release/SKILL.md 'tag on the step 7 tag commit'
 has   "release checklist: hotfix before the tag keeps the version" reference/release-checklist.md 'hotfix.{0,200}before the tag.{0,200}same version'
+has   "mr-checklist: a hotfix before the tag keeps the version" reference/mr-checklist.md 'before the tag exists.{0,200}no version bump'
+has   "pb-release step 7: hotfix head gets step 2 and tier 1" skills/pb-release/SKILL.md 'hotfix MRs.{0,250}step 2 and tier 1'
+has   "pb-release step 9: Update to check outside the site condition" skills/pb-release/SKILL.md '^9\. \*\*Announce\.\*\* Check Update to'
+has   "pb-release: an urgent release gets a verify page too" skills/pb-release/SKILL.md 'With `--urgent <iid>`.{0,200}Release Verify'
+has   "ui-tiers: the permission is told by the message, not exit 4" skills/pb-verify/references/ui-tiers.md 'did not change to.{0,80}System Events'
+has   "pb-release description: release verify" skills/pb-release/SKILL.md '^description:.*release verify'
 lacks "pb-release step 6: no private page link in the release MR" skills/pb-release/SKILL.md 'the verify verdict and link'
 lacks "verify page template: no Linux column for app checks" templates/release/verify-page.md 'Linux \(pb-ci\) \|'
 

@@ -18,7 +18,7 @@
 
 | Check | macOS light | macOS dark | Evidence |
 | --- | --- | --- | --- |
-| UI tiers 1 to 3 | | | |
+| UI tiers 1 to 3 (tier 3 checks both themes) | <one result for both columns> | | |
 | Start, stop and resume a session | | | |
 | The queue | | | |
 | Switch account | | | |
