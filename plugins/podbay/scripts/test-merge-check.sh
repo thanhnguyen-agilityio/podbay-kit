@@ -12,7 +12,7 @@ bad() { fail=$((fail+1)); printf 'FAIL  %s\n' "$1"; }
 # Repo: origin/feat/epic, then a change on top (head). A second change touches a sensitive path.
 R="$D/repo"; git init -q -b main "$R"; cd "$R" || exit 1
 git -c user.name=t -c user.email=t@x commit -q --allow-empty -m base
-git branch feat/epic; git update-ref refs/remotes/origin/feat/epic feat/epic; git update-ref refs/remotes/origin/develop feat/epic
+git branch feat/epic; git update-ref refs/remotes/origin/feat/epic feat/epic; git update-ref refs/remotes/origin/develop feat/epic; git update-ref refs/remotes/origin/main feat/epic
 git switch -q -c fix/one; mkdir -p src/ui docs; echo a > src/ui/table.rs; git add .; git -c user.name=t -c user.email=t@x commit -q -m change
 HEAD_SHA="$(git rev-parse HEAD)"
 git switch -q -c fix/two; mkdir -p src/net; echo b > src/net/peer.rs; git add .; git -c user.name=t -c user.email=t@x commit -q -m net
@@ -33,12 +33,13 @@ if [ "\$1 \$2" = "mr view" ]; then
     3) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":[]}' ;;
     4) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["human-reviewed"]}' ;;
     5) echo '{"state":"merged","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    6) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["area:network","human-reviewed"]}' ;;
+    6) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["area:network","human-reviewed"]}' ;;
     7) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
     8) echo '{"state":"opened","sha":"feat/x","target_branch":"feat/epic","labels":[]}' ;;
     10) echo '{"state":"opened","sha":"$DOCS_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    13) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["needs-human"]}' ;;
-    14) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["pb::human-reviewed"]}' ;;
+    13) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["needs-human"]}' ;;
+    14) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["pb::human-reviewed"]}' ;;
+    17) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"main","labels":[]}' ;;
     15) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":[]}' ;;
     16) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["human-reviewed"]}' ;;
     11) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"develop","labels":[]}' ;;
@@ -81,10 +82,11 @@ review "$NET_SHA"; ci "$NET_SHA" pass
 mc 0 "sensitive change into an epic without human-reviewed: pass" 3 "merge-check: OK"
 mc 1 "sensitive change into develop without human-reviewed: blocked" 15 "label human-reviewed"
 mc 1 "sensitive change into develop with human-reviewed: label ok, a person still merges" 16 "ok    sensitive change has human-reviewed"
-mc 0 "sensitive change with human-reviewed: pass" 4 "merge-check: OK"
-mc 0 "sensitive change with another label next to human-reviewed: pass" 6 "merge-check: OK"
-mc 0 "needs-human on an epic merge: no label needed, pass" 13 "merge-check: OK"
-mc 0 "the old pb::human-reviewed on an epic merge: no label needed, pass" 14 "merge-check: OK"
+mc 0 "sensitive change into an epic with human-reviewed: pass" 4 "merge-check: OK"
+mc 1 "sensitive change into develop, another label next to human-reviewed: label ok" 6 "ok    sensitive change has human-reviewed"
+mc 1 "sensitive change into main without human-reviewed: blocked" 17 "label human-reviewed"
+mc 1 "needs-human is never approval (develop): blocked" 13 "label human-reviewed"
+mc 1 "the old pb::human-reviewed no longer counts (develop): blocked" 14 "label human-reviewed"
 mc 2 "MR head that is not a full sha: refused" 8 "no head sha"
 review "$HEAD_SHA"
 printf 'PBCI-HEAD sha=%s\npb-ci %s total=1s\n' "$HEAD_SHA" "${HEAD_SHA:0:12}" > ".podbay/ci/${HEAD_SHA:0:12}.log"
