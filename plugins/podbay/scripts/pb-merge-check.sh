@@ -72,11 +72,20 @@ covers() { local x; for x in "$@"; do case "$sha" in "$x"*) return 0 ;; esac; do
 if [ "$light" = 1 ]; then last=1; else last="$("$HERE/pb-review-rounds.sh" 2>/dev/null)"; fi
 # The Reviewer line may carry Markdown (**Reviewer:**, a list number) and end in a quote, dot or star.
 # A saved fix-check report (*-fc<k>.md, "Reviewer: ... fix-check <base>..<sha>") is never a review of the head.
-rev_files="$(ls "$co"/.podbay/review/*.md 2>/dev/null | grep -vE -- '-fc[0-9]+\.md$')"
-# shellcheck disable=SC2086
-rev_shas="$([ -n "$rev_files" ] && grep -hE '^[^A-Za-z]*Reviewer[^A-Za-z].*head [0-9a-f]{7,40}[^0-9A-Za-z]*$' $rev_files 2>/dev/null | grep -oE 'head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE '[0-9a-f]{7,40}')"
+rev_shas="$(for f in "$co"/.podbay/review/*.md; do [ "${f%-fc[0-9]*.md}" != "$f" ] && continue; [ -f "$f" ] && cat "$f"; done | grep -E '^[^A-Za-z]*Reviewer[^A-Za-z].*head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE 'head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE '[0-9a-f]{7,40}')"
 pid="$(glab api "projects/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$repo")" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null)"
-notes="$([ -n "$pid" ] && glab api "projects/$pid/merge_requests/$iid/notes?per_page=100" 2>/dev/null)"
+# Every page of notes: a fix-check with findings must not drop off page 1. More than 50 pages: unreadable (fails closed).
+notes="$([ -n "$pid" ] && python3 -c '
+import json, subprocess, sys
+out = []
+for pg in range(1, 51):
+    r = subprocess.run(["glab", "api", "projects/%s/merge_requests/%s/notes?per_page=100&page=%d" % (sys.argv[1], sys.argv[2], pg)], capture_output=True, text=True)
+    if r.returncode != 0: sys.exit(1)
+    page = json.loads(r.stdout or "[]")
+    if not isinstance(page, list): sys.exit(1)
+    out += page
+    if len(page) < 100: print(json.dumps(out)); sys.exit(0)
+sys.exit(1)' "$pid" "$iid" 2>/dev/null)"
 # Round notes: a line "Isolated review, round <k>, commit <sha7>" (a heading, carry-over too) in a note that is not a fix-check.
 # Fix-check notes: "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>" and one line "Verdict: clean".
 # Prints: round | fixcheck <k> <base7> | unclean <sha7> | badfix <why> | none.
@@ -107,6 +116,8 @@ for b in notes:
         rounds += [(int(k), s) for k, s in ROUND.findall(b)]
 if unclean:
     print("unclean", unclean[0]); sys.exit()
+if len({m.group(2)[:7] for m in fixes}) > 1:
+    print("multi"); sys.exit()
 if any(head.startswith(s) for _, s in rounds):
     print("round"); sys.exit()
 why = ""
@@ -129,6 +140,8 @@ nv="${nv:-none}"
 # shellcheck disable=SC2086
 if [ "${nv%% *}" = unclean ]; then
   fail "a fix-check (commit ${nv#unclean }) is not clean (needs exactly one line \"Verdict: clean\"): stop, a person decides (contract, Rounds)"
+elif [ "$nv" = multi ]; then
+  fail "the MR has fix-checks of more than one commit: one fix-check per MR (contract, Rounds); a person decides"
 elif [ -n "$rev_shas" ] && covers $rev_shas; then
   ok "isolated review covers head $s7 (.podbay/review)"
 elif [ "$nv" = round ]; then

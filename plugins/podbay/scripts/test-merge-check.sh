@@ -48,12 +48,13 @@ if [ "\$1 \$2" = "mr view" ]; then
     11) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"develop","labels":[]}' ;;
     12) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"fix/other-worker","labels":[]}' ;;
     19) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
-    2[0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","target_branch":"feat/epic","labels":[]}' ;;
+    [23][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","target_branch":"feat/epic","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
 fi
-[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/2[0-9]/notes*) n="\${2#*merge_requests/}"; cat "$D/notes/\${n%%/*}.json" 2>/dev/null || echo '[]' ;; projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
+[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[23][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
+    if [ -f "$D/notes/\$n.p\$pg.json" ]; then cat "$D/notes/\$n.p\$pg.json"; elif [ "\$pg" = 1 ]; then cat "$D/notes/\$n.json" 2>/dev/null || echo '[]'; else echo '[]'; fi ;; projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
 exit 1
 FAKE
 chmod +x "$D/bin/glab"; export PATH="$D/bin:$PATH"
@@ -156,6 +157,14 @@ printf 'Reviewer: fresh agent, claude-opus-5-5, 2026-12-02, fix-check %s..%s\n**
 fc 27 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")"
 mc 1 "a saved fix-check report is not a review of the head" 27 "no isolated review of head"
 rm -f .podbay/review/fix-fc-2026-12-02-fc2.md
+fc 30 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(printf '### Isolated review, round 2, commit %s\nClean rebase of the round 2 review on %s; no code change (range-diff empty).' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a second fix-check after a carry-over note (one fix-check per MR): blocked" 30 "one fix-check"
+fc 31 "$FIX_SHA" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(rnd 2 "$HEAD_SHA")"
+python3 -c 'import json,sys; print(json.dumps([{"body": "note %d" % i} for i in range(100)]))' > "$D/notes/31.p1.json"
+python3 -c 'import json,sys; print(json.dumps([{"body": sys.argv[1]}, {"body": sys.argv[2]}, {"body": sys.argv[3]}]))' "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" > "$D/notes/31.p2.json"
+mc 1 "a fix-check with findings on the second page of notes still blocks" 31 "not clean"
+cp -R "$R" "$D/with space"; review "$HEAD_SHA"; cp .podbay/review/*.md "$D/with space/.podbay/review/"; cp .podbay/ci/*.log "$D/with space/.podbay/ci/"
+out="$("$MC" 1 -R group/project --checkout "$D/with space" 2>&1)"; printf '%s' "$out" | grep -q 'covers head .*(.podbay/review)' && ok "a checkout path with a space still reads .podbay/review" || bad "a checkout path with a space still reads .podbay/review ($(printf '%s' "$out" | grep -m1 FAIL))"
 out="$("$MC" 1 --checkout "$R" 2>&1)"; [ $? -eq 2 ] && ok "missing -R: usage error" || bad "missing -R: usage error"
 
 [ "$("$TIER" --files docs/a.md site/i.html CHANGELOG.md)" = "tier=light" ] && ok "tier: docs and site only is light" || bad "tier: docs and site only is light"
