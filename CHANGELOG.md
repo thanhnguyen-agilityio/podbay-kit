@@ -4,6 +4,7 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 
 ## podbay 0.14.1 - 2026-12-02
 - Fix-check: after the last allowed review round, one fix commit gets one verify-only review of its own diff plus that round's findings (`pb-review --fix-check`). It is not a round. `pb-merge-check.sh` accepts a clean one (`## Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>`, one `Verdict: clean` line) only when `<k>` is the last allowed round (1 for a light change) and a round <k> note covers `<base7>`; never one stacked on a fix-check. Any fix-check that is not clean stops the merge. Round notes now count only at the start of a line, and a round line inside a fix-check note never counts. Test fix: the ticket-branch merge-check case read the wrong MR.
+- Release checklist, step 4c: pictures for the site, release notes and user guide use the app's dark theme.
 
 ## podbay 0.14.0 - 2026-12-01
 
