@@ -3,7 +3,8 @@
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
 ## podbay 0.14.2 - 2026-12-02
-- `pb-merge-check.sh` asks for the label `human-reviewed` on a sensitive change only when the target is `develop`, `main` or `master`, not an epic or feature branch (rule change by Thanh). Contract, comments and tests follow. Test fix: the ticket-branch case read the wrong MR (MR 13 was defined twice).
+
+- `pb-merge-check.sh` asks for the label `human-reviewed` on a sensitive change only when the target is `develop` or `main` (and `master`), not an epic or feature branch (rule change by Thanh). Contract, comments and tests follow. Test fix: the ticket-branch case read the wrong MR (MR 13 was defined twice).
 
 ## podbay 0.14.0 - 2026-12-01
 

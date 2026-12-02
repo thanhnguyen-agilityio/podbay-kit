@@ -39,9 +39,10 @@ if [ "\$1 \$2" = "mr view" ]; then
     10) echo '{"state":"opened","sha":"$DOCS_SHA","target_branch":"feat/epic","labels":[]}' ;;
     13) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["needs-human"]}' ;;
     14) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["pb::human-reviewed"]}' ;;
-    17) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"main","labels":[]}' ;;
     15) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":[]}' ;;
     16) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["human-reviewed"]}' ;;
+    17) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"main","labels":[]}' ;;
+    18) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"main","labels":["human-reviewed"]}' ;;
     11) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"develop","labels":[]}' ;;
     12) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"fix/other-worker","labels":[]}' ;;
     19) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
@@ -85,6 +86,7 @@ mc 1 "sensitive change into develop with human-reviewed: label ok, a person stil
 mc 0 "sensitive change into an epic with human-reviewed: pass" 4 "merge-check: OK"
 mc 1 "sensitive change into develop, another label next to human-reviewed: label ok" 6 "ok    sensitive change has human-reviewed"
 mc 1 "sensitive change into main without human-reviewed: blocked" 17 "label human-reviewed"
+mc 1 "sensitive change into main with human-reviewed: label ok, a person still merges" 18 "ok    sensitive change has human-reviewed"
 mc 1 "needs-human is never approval (develop): blocked" 13 "label human-reviewed"
 mc 1 "the old pb::human-reviewed no longer counts (develop): blocked" 14 "label human-reviewed"
 mc 2 "MR head that is not a full sha: refused" 8 "no head sha"
