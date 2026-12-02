@@ -29,7 +29,7 @@ Epic detection: `glab api projects/<id>/issues/<n>` shows `.epic` (title and iid
 7. **Safety and impact.** Check for changes to settings files, saved state formats, config, env vars, CLI flags and the peer protocol. Confirm that upgrading from the previous release still works (old settings and state load) and say how to roll back. Note any performance or security effect. A change under `src/net/`, `secure.rs`, `state.rs`, `ops.rs` or `service.rs` gets the label `pb::needs-advisor`.
 8. **Docs.** When behaviour changes, update `README.md`. A user-visible change (something a user sees or notices: screen, behavior, settings, flags; not tests, refactors or CI) into `develop` or an epic branch adds its own line under `## [Unreleased]` in `CHANGELOG.md`, in the right group (`### Added`, `### Changed`, `### Fixed`, ...), as one plain sentence for users. Add the `## [Unreleased]` heading at the top if it is missing. On a conflict in `CHANGELOG.md`, keep both lines. The release-prep MR (`pb-release` step 4) turns the section into the version section. The user guide and the website change only in the release-prep MR.
 9. **Process.** The branch contains the latest target branch and has no conflicts. Commits are plain sentences (`contract.md`). Read the full diff yourself before asking for review. Ask the user who reviews; never guess.
-10. **Isolated review** (contract, Isolated review). Before the MR leaves Draft, `pb-review` has run in a fresh agent on the current head. Each finding is fixed or answered in one line. The description's `## Pre-review` section gives the summary. Each review round's full report goes in its own MR comment, headed with the commit it reviewed (see "Review comment" below). A later round adds a new comment; never rewrite earlier rounds in the description. Your own review in item 9 does not count. If the change is over about 200 lines, Pre-review also says that the plan was reviewed first (contract, Isolated review, "Plan review").
+10. **Isolated review** (contract, Isolated review). Before the MR leaves Draft, `pb-review` has run in a fresh agent on the current head (after the last allowed round, a clean fix-check of the fix commit counts; see "Fix-check comment" below). Each finding is fixed or answered in one line. The description's `## Pre-review` section gives the summary. Each review round's full report goes in its own MR comment, headed with the commit it reviewed (see "Review comment" below). A later round adds a new comment; never rewrite earlier rounds in the description. Your own review in item 9 does not count. If the change is over about 200 lines, Pre-review also says that the plan was reviewed first (contract, Isolated review, "Plan review").
 
 11. **No code comments.** No code comments: write clear code; source is the truth. The diff adds no comments (doc comments included); the only exception is a `// SAFETY:` comment right before each `unsafe`, saying why it is sound. No ADR is written: the code and the MR description are the record.
 
@@ -88,4 +88,17 @@ Fresh agent, <model>, <date>. Input: ticket, diff, repo path.
 <the round's plain-terms draft from pb-review: findings by file:line and behavior, Expected table, test proof, checks>
 
 **Handling:** <one line per finding: fixed in <sha> | not changed: <why>>
+```
+
+## Fix-check comment
+
+After the last allowed round, one fix commit gets one fix-check (contract, Rounds, item 5), posted the same way. `pb-merge-check.sh` reads the heading and the verdict line; keep both exactly in this form. If the verdict is not clean, stop: a person decides.
+
+```markdown
+## Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>
+Fresh agent, <model>, <date>. Input: the fix diff <base7>..<sha7> and the round <k> findings.
+
+<one row per round <k> finding: fixed / not fixed / changed beyond it; checks on the head>
+
+**Verdict: clean.**
 ```

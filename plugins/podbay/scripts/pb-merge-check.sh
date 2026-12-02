@@ -6,6 +6,8 @@
 #     (feat/*, feature/*, but not */issue-*; main, master, develop are the person's),
 #   - an isolated review covers the head: a .podbay/review/*.md file whose "Reviewer:" line ends "head <sha prefix>",
 #     or an MR note headed "Isolated review, round <k>, commit <sha7>",
+#     or, after the last allowed round, a clean fix-check note "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>"
+#     whose base has a round <k> note (never a fix-check), and no fix-check on the MR that is not clean,
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
 #   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
@@ -51,26 +53,6 @@ else
   ok "target $target is an epic or feature integration branch (pb-targets.sh)"
 fi
 
-# covers <sha prefix ...>: true when one of the given short shas (7 to 40 hex) is a prefix of the head.
-covers() { local x; for x in "$@"; do case "$sha" in "$x"*) return 0 ;; esac; done; return 1; }
-# The Reviewer line may carry Markdown (**Reviewer:**, a list number) and end in a quote, dot or star.
-rev_shas="$(grep -hE '^[^A-Za-z]*Reviewer[^A-Za-z].*head [0-9a-f]{7,40}[^0-9A-Za-z]*$' "$co"/.podbay/review/*.md 2>/dev/null | grep -oE 'head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE '[0-9a-f]{7,40}')"
-# shellcheck disable=SC2086
-if [ -n "$rev_shas" ] && covers $rev_shas; then
-  ok "isolated review covers head $s7 (.podbay/review)"
-else
-  pid="$(glab api "projects/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$repo")" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null)"
-  note_shas="$([ -n "$pid" ] && glab api "projects/$pid/merge_requests/$iid/notes?per_page=100" 2>/dev/null | grep -oE 'Isolated review, round [0-9]+, commit [0-9a-f]{7,40}' | awk '{print $NF}')"
-  # shellcheck disable=SC2086
-  if [ -n "$note_shas" ] && covers $note_shas; then
-    ok "isolated review covers head $s7 (MR note)"
-  elif [ -z "$pid" ]; then
-    fail "no isolated review of head $s7 in .podbay/review, and the MR notes could not be read (glab api failed)"
-  else
-    fail "no isolated review of head $s7: run pb-review on the current head (after a clean rebase, post the carry-over note; contract)"
-  fi
-fi
-
 light=0
 if git -C "$co" cat-file -e "$sha" 2>/dev/null && git -C "$co" rev-parse -q --verify "origin/$target" >/dev/null; then
   tier="$("$HERE/pb-tier.sh" "origin/$target" "$sha" "$co")"
@@ -82,6 +64,104 @@ if git -C "$co" cat-file -e "$sha" 2>/dev/null && git -C "$co" rev-parse -q --ve
   fi
 else
   fail "head $s7 or origin/$target is not in the checkout: git fetch origin, then rerun"
+fi
+
+# covers <sha prefix ...>: true when one of the given short shas (7 to 40 hex) is a prefix of the head.
+covers() { local x; for x in "$@"; do case "$sha" in "$x"*) return 0 ;; esac; done; return 1; }
+# The last allowed round: 1 for a light change, else review.max_rounds (pb-review-rounds.sh; contract, Rounds).
+if [ "$light" = 1 ]; then last=1; else last="$("$HERE/pb-review-rounds.sh" 2>/dev/null)"; fi
+# The Reviewer line may carry Markdown (**Reviewer:**, a list number) and end in a quote, dot or star.
+# A saved fix-check report (*-fc<k>.md, "Reviewer: ... fix-check <base>..<sha>") is never a review of the head.
+rev_shas="$(for f in "$co"/.podbay/review/*.md; do [ "${f%-fc[0-9].md}" != "$f" ] && continue; [ "${f%-fc[0-9][0-9].md}" != "$f" ] && continue; [ -f "$f" ] && cat "$f"; done | grep -E '^[^A-Za-z]*Reviewer[^A-Za-z].*head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE 'head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE '[0-9a-f]{7,40}')"
+pid="$(glab api "projects/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$repo")" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null)"
+# Every page of notes: a fix-check with findings must not drop off page 1. More than 50 pages: unreadable (fails closed).
+notes="$([ -n "$pid" ] && python3 -c '
+import json, subprocess, sys
+out = []
+for pg in range(1, 51):
+    r = subprocess.run(["glab", "api", "projects/%s/merge_requests/%s/notes?per_page=100&page=%d" % (sys.argv[1], sys.argv[2], pg)], capture_output=True, text=True)
+    if r.returncode != 0: sys.exit(1)
+    page = json.loads(r.stdout or "[]")
+    if not isinstance(page, list): sys.exit(1)
+    out += page
+    if len(page) < 100: print(json.dumps(out)); sys.exit(0)
+sys.exit(1)' "$pid" "$iid" 2>/dev/null)"
+# Round notes: a line "Isolated review, round <k>, commit <sha7>" (a heading, carry-over too) in a note that is not a fix-check.
+# Fix-check notes: "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>" and one line "Verdict: clean".
+# Prints: round | fixcheck <k> <base7> | unclean <sha7> | badfix <why> | none.
+nv="$(printf '%s' "${notes:-[]}" | python3 -c '
+import json, re, subprocess, sys
+head, last, co = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+try:
+    notes = [n.get("body") or "" for n in json.load(sys.stdin) if isinstance(n, dict)]
+except Exception:
+    notes = []
+ROUND = re.compile(r"^[#\s*`>]*Isolated review, round (\d+), commit ([0-9a-f]{7,40})(?![0-9a-f])(?!,\s*covers\b)", re.M)
+# A fix-check note: its first line loosely names a fix-check (any case, "fix check" too), or any line holds a heading
+# "isolated fix-check, after round" in any spelling or case.
+FCANY = re.compile(r"isolated[\s_-]*fix[\s_-]*check\s*,\s*after\s+round", re.I)
+FCLOOSE = re.compile(r"^[#\s*`>]*isolated[\s_-]*fix[\s_-]*check", re.I)
+def is_fc(b):
+    first = next((l for l in b.splitlines() if l.strip()), "")
+    return bool(FCLOOSE.match(first) or FC.search(b) or FCANY.search(b))
+FC = re.compile(r"^[#\s*]*Isolated fix-check, after round (\d+), commit ([0-9a-f]{7,40}), covers ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})[\s*]*$", re.M)
+CLEAN = re.compile(r"\s*(\*\*Verdict: clean\.?\*\*|Verdict: clean\.?)\s*")
+def git(*a):
+    return subprocess.run(["git", "-C", co, *a], capture_output=True, text=True)
+rounds, fixes, unclean = [], [], []
+for b in notes:
+    if is_fc(b):
+        m = FC.search(b)
+        verdicts = [l for l in b.splitlines() if re.match(r"[\s>*_]*verdict\s*:", l, re.I)]
+        clean = len(verdicts) == 1 and CLEAN.fullmatch(verdicts[0]) is not None
+        if not clean:
+            unclean.append(m.group(2) if m else "?")
+        elif m:
+            fixes.append(m)
+    else:
+        rounds += [(int(k), s) for k, s in ROUND.findall(b)]
+if unclean:
+    print("unclean", unclean[0]); sys.exit()
+if len({m.group(2)[:7] for m in fixes}) > 1:
+    print("multi"); sys.exit()
+if any(head.startswith(s) for _, s in rounds):
+    print("round"); sys.exit()
+why = ""
+for m in fixes:
+    k, c, b, c2 = int(m.group(1)), m.group(2), m.group(3), m.group(4)
+    if not (head.startswith(c) and head.startswith(c2)):
+        continue
+    if k != last:
+        why = "it is after round %d, but the last allowed round is %d" % (k, last); continue
+    r = git("rev-parse", "-q", "--verify", b + "^{commit}")
+    base = r.stdout.strip()
+    if r.returncode != 0 or not base or base == head or git("merge-base", "--is-ancestor", base, head).returncode != 0:
+        why = "its base %s is not an earlier commit of the head" % b; continue
+    if not any(rk == k and base.startswith(rs) for rk, rs in rounds):
+        why = "no round %d note covers its base %s (a fix-check never stacks on a fix-check)" % (k, b); continue
+    print("fixcheck", k, b); sys.exit()
+print("badfix " + why if why else "none")
+' "$sha" "${last:-2}" "$co" 2>/dev/null)"
+nv="${nv:-none}"
+# Notes that cannot be read never pass: a fix-check with findings could hide in them (contract, Rounds).
+[ -n "$notes" ] || nv=unreadable
+# shellcheck disable=SC2086
+if [ "$nv" = unreadable ]; then
+  fail "the MR notes could not be read (glab api failed, or not JSON, or over 50 pages): cannot rule out a fix-check with findings"
+elif [ "${nv%% *}" = unclean ]; then
+  fail "a fix-check (commit ${nv#unclean }) is not clean (needs exactly one line \"Verdict: clean\"): stop, a person decides (contract, Rounds)"
+elif [ "$nv" = multi ]; then
+  fail "the MR has fix-checks of more than one commit: one fix-check per MR (contract, Rounds); a person decides"
+elif [ -n "$rev_shas" ] && covers $rev_shas; then
+  ok "isolated review covers head $s7 (.podbay/review)"
+elif [ "$nv" = round ]; then
+  ok "isolated review covers head $s7 (MR note)"
+elif [ "${nv%% *}" = fixcheck ]; then
+  set -- $nv; ok "isolated fix-check covers head $s7 (after round $2, the last allowed, from $3)"
+elif [ "${nv%% *}" = badfix ]; then
+  fail "the fix-check of head $s7 does not count: ${nv#badfix }"
+else
+  fail "no isolated review of head $s7: run pb-review on the current head (after a clean rebase, post the carry-over note; after the last round, a fix-check; contract)"
 fi
 
 log="$co/.podbay/ci/$s12.log"

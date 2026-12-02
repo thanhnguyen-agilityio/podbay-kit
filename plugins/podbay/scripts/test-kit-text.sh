@@ -194,6 +194,16 @@ lacks "verify page template: no Linux column for app checks" templates/release/v
 
 # review.max_rounds: one setting (env PB_REVIEW_MAX_ROUNDS, default 2), read by scripts/pb-review-rounds.sh; no number is written in.
 has   "contract: the round limit is review.max_rounds, env PB_REVIEW_MAX_ROUNDS, default 2" reference/contract.md 'PB_REVIEW_MAX_ROUNDS.*review\.max_rounds.*default 2'
+has   "release checklist: pictures use the app's dark theme" reference/release-checklist.md "Pictures for the site, release notes and user guide use the app's dark theme"
+# Fix-check: one verify-only review of a fix commit after the last allowed round (2026-12-02).
+has   "contract: the fix-check heading form" reference/contract.md 'Isolated fix-check, after round <k>, commit <sha7>, covers <base7>\.\.<sha7>'
+has   "contract: a fix-check is not a round" reference/contract.md 'fix-check does not count as a round'
+has   "contract: a fix-check that is not clean goes to a person" reference/contract.md 'not clean.*stops the merge.*person'
+has   "contract: a fix-check never stacks on a fix-check" reference/contract.md 'never on another fix-check'
+has   "pb-review has a --fix-check mode" skills/pb-review/SKILL.md '--fix-check <base>\.\.<head>'
+has   "reviewer prompt: fix-check verdict line" reference/reviewer-prompt.md '\*\*Verdict: clean\.\*\*'
+has   "reviewer prompt: fix-check Reviewer line is not a head line" reference/reviewer-prompt.md 'fix-check <base7>\.\.<sha7>'
+has   "mr-checklist: fix-check comment template" reference/mr-checklist.md '## Isolated fix-check, after round <k>, commit <sha7>, covers <base7>\.\.<sha7>'
 has   "pb-review reads the limit with pb-review-rounds.sh" skills/pb-review/SKILL.md 'pb-review-rounds\.sh'
 has   "pb-review: a worker runs it itself after its checks pass" skills/pb-review/SKILL.md 'runs it (itself|on its own).*checks pass'
 has   "pb-mr reads the limit with pb-review-rounds.sh" skills/pb-mr/SKILL.md 'pb-review-rounds\.sh'

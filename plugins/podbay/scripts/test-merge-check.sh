@@ -19,8 +19,14 @@ git switch -q -c fix/two; mkdir -p src/net; echo b > src/net/peer.rs; git add .;
 NET_SHA="$(git rev-parse HEAD)"
 git switch -q -c fix/docs feat/epic; mkdir -p docs; echo e > docs/guide.md; git add docs/guide.md; git -c user.name=t -c user.email=t@x commit -q -m docs
 DOCS_SHA="$(git rev-parse HEAD)"
+git switch -q -c fix/fc fix/one; echo a2 > src/ui/table.rs; git -c user.name=t -c user.email=t@x commit -q -am fix
+FIX_SHA="$(git rev-parse HEAD)"
+echo a3 > src/ui/table.rs; git -c user.name=t -c user.email=t@x commit -q -am fix2
+FIX2_SHA="$(git rev-parse HEAD)"
+git switch -q -c fix/docs-fc fix/docs; echo f > docs/guide.md; git -c user.name=t -c user.email=t@x commit -q -am docsfix
+DFIX_SHA="$(git rev-parse HEAD)"
 git switch -q fix/one
-mkdir -p .podbay/review .podbay/ci; printf '.podbay/\n' >> .git/info/exclude
+mkdir -p .podbay/review .podbay/ci "$D/notes"; printf '.podbay/\n' >> .git/info/exclude
 
 # Fake glab: MR 1 = head of fix/one into feat/epic; 2 = into main; 3 = sensitive (fix/two); 4 = sensitive with label; 5 = merged.
 mkdir -p "$D/bin"
@@ -46,11 +52,13 @@ if [ "\$1 \$2" = "mr view" ]; then
     11) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"develop","labels":[]}' ;;
     12) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"fix/other-worker","labels":[]}' ;;
     19) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
+    [23][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","target_branch":"feat/epic","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
 fi
-[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
+[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[23][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
+    if [ -f "$D/notes/\$n.p\$pg.json" ]; then cat "$D/notes/\$n.p\$pg.json"; elif [ "\$pg" = 1 ]; then cat "$D/notes/\$n.json" 2>/dev/null || echo '[]'; else echo '[]'; fi ;; projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
 exit 1
 FAKE
 chmod +x "$D/bin/glab"; export PATH="$D/bin:$PATH"
@@ -111,6 +119,79 @@ mc 0 "light (docs-only) change with a review and no pb-ci log: pass" 10 "pb-ci o
 printf 'PBCI-HEAD sha=%s\npb-ci %s build=fail total=1s\n' "$DOCS_SHA" "${DOCS_SHA:0:12}" > ".podbay/ci/${DOCS_SHA:0:12}.log"
 mc 1 "light change whose pb-ci log failed: blocked" 10 "pb-ci failed"
 mc 2 "unknown MR: usage error" 9
+
+# Fix-check after the last allowed round. MR 2x: head from $D/notes/head.2x, notes from $D/notes/2x.json.
+# fc <iid> <head sha> <note body>...: one MR note per body (a JSON list).
+fc() { local iid="$1" h="$2"; shift 2; printf '%s' "$h" > "$D/notes/head.$iid"; python3 -c 'import json,sys; print(json.dumps([{"body": b} for b in sys.argv[1:]]))' "$@" > "$D/notes/$iid.json"; }
+rnd() { printf '### Isolated review, round %s, commit %s\nFresh agent, claude-opus-5-5, 2026-12-02.\n\n**Handling:** fixed in the next commit.' "$1" "${2:0:7}"; }
+fcn() { printf '## Isolated fix-check, after round %s, commit %s, covers %s..%s\nFresh agent, claude-opus-5-5, 2026-12-02. Input: the fix diff and the round %s findings.\n\n%s' "$1" "${3:0:7}" "${2:0:7}" "${3:0:7}" "$1" "${4:-**Verdict: clean.**}"; }
+rm -f .podbay/review/*.md; ci "$FIX_SHA" pass; ci "$FIX2_SHA" pass
+fc 20 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 0 "fix-check (the !260 form) after the last round, base covered by that round: pass" 20 "isolated fix-check covers head"
+fc 21 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")"
+mc 1 "fix commit after the last round and no fix-check: blocked" 21 "no isolated review of head"
+fc 22 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$NET_SHA" "$FIX_SHA")"
+mc 1 "fix-check whose base no round note covers: blocked" 22 "fix-check"
+fc 23 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.** src/ui/table.rs:1 drops the second row.')"
+mc 1 "fix-check with findings: blocked, goes to a person" 23 "not clean"
+fc 24 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(printf '### Isolated review, round 2, commit %s, covers %s..%s\n\n**Verdict: clean.**' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}" "${FIX_SHA:0:7}")"
+mc 1 "a round note forged as a fix-check counts as neither: blocked" 24 "no isolated review of head"
+fc 25 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "fix-check stacked on another fix-check: blocked" 25 "fix-check"
+fc 26 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA")"
+mc 1 "fix-check after round 1 of 2 (not the last round): blocked" 26 "fix-check"
+fc 27 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 1 "a later clean fix-check does not clear an earlier one with findings" 27 "not clean"
+fc 28 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$(printf '**Verdict: clean.**\nVerdict: findings')")"
+mc 1 "fix-check with two Verdict lines: blocked" 28 "not clean"
+fc 29 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(printf '%s\n### Isolated review, round 2, commit %s' "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "${FIX_SHA:0:7}")"
+mc 1 "a round heading inside a fix-check note is not a round note" 29 "not clean"
+fc 20 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" 'Verdict: clean')"
+mc 0 "plain 'Verdict: clean' line: pass" 20 "isolated fix-check covers head"
+fc 21 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" 'verdict: Clean.')"
+mc 1 "verdict is case-sensitive: blocked" 21 "not clean"
+fc 22 "$FIX_SHA" "$(rnd 2 "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX_SHA")"
+mc 0 "round note on the head still passes on its own" 22 "isolated review covers head"
+fc 23 "$FIX_SHA" "$(rnd 2 "$FIX2_SHA")" "$(fcn 2 "$FIX2_SHA" "$FIX_SHA")"
+mc 1 "fix-check whose base is not an ancestor of the head: blocked" 23 "fix-check"
+fc 24 "$FIX_SHA" "$(rnd 3 "$HEAD_SHA")" "$(fcn 3 "$HEAD_SHA" "$FIX_SHA")"
+out="$(PB_REVIEW_MAX_ROUNDS=3 "$MC" 24 -R group/project --checkout "$R" 2>&1)"; [ $? -eq 0 ] && ok "fix-check after round 3 with PB_REVIEW_MAX_ROUNDS=3: pass" || bad "fix-check after round 3 with PB_REVIEW_MAX_ROUNDS=3: pass ($(printf '%s' "$out" | grep -m1 FAIL))"
+mc 1 "fix-check after round 3 with the default limit 2: blocked" 24 "fix-check"
+fc 25 "$DFIX_SHA" "$(rnd 1 "$DOCS_SHA")" "$(fcn 1 "$DOCS_SHA" "$DFIX_SHA")"
+mc 0 "light change: fix-check after round 1 (its limit): pass" 25 "isolated fix-check covers head"
+fc 26 "$DFIX_SHA" "$(rnd 2 "$DOCS_SHA")" "$(fcn 2 "$DOCS_SHA" "$DFIX_SHA")"
+mc 1 "light change: fix-check after round 2 (past its limit of 1): blocked" 26 "fix-check"
+printf 'Reviewer: fresh agent, claude-opus-5-5, 2026-12-02, fix-check %s..%s\n**Verdict: findings.**\n' "${HEAD_SHA:0:7}" "${FIX_SHA:0:7}" > .podbay/review/fix-fc-2026-12-02-fc2.md
+fc 27 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")"
+mc 1 "a saved fix-check report is not a review of the head" 27 "no isolated review of head"
+rm -f .podbay/review/fix-fc-2026-12-02-fc2.md
+fc 30 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(printf '### Isolated review, round 2, commit %s\nClean rebase of the round 2 review on %s; no code change (range-diff empty).' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a second fix-check after a carry-over note (one fix-check per MR): blocked" 30 "one fix-check"
+fc 31 "$FIX_SHA" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(rnd 2 "$HEAD_SHA")"
+python3 -c 'import json,sys; print(json.dumps([{"body": "note %d" % i} for i in range(100)]))' > "$D/notes/31.p1.json"
+python3 -c 'import json,sys; print(json.dumps([{"body": sys.argv[1]}, {"body": sys.argv[2]}, {"body": sys.argv[3]}]))' "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" > "$D/notes/31.p2.json"
+mc 1 "a fix-check with findings on the second page of notes still blocks" 31 "not clean"
+fc 32 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')"
+python3 -c 'import json; print(json.dumps([{"body": "note %d" % i} for i in range(100)]))' > "$D/notes/32.p1.json"; printf 'not json' > "$D/notes/32.p2.json"
+printf 'Reviewer: fresh agent, claude-opus-5-5, 2026-12-02, head %s\n' "${FIX_SHA:0:7}" > .podbay/review/fix-fc-2026-12-02-r3.md
+mc 1 "notes that cannot be read never pass, even with a review file on the head" 32 "could not be read"
+rm -f .podbay/review/fix-fc-2026-12-02-r3.md
+fc 33 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**' | sed 's/Isolated fix-check/Isolated Fix-check/')" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 1 "a fix-check with a mistyped heading and findings still blocks" 33 "not clean"
+fc 34 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$(printf '| Finding | Verdict |\n|---|---|\n| src/ui/table.rs:1 | fixed |\n\n**Verdict: clean.**')")"
+mc 0 "a table with a Verdict column next to one clean verdict line: pass" 34 "isolated fix-check covers head"
+fc 35 "$FIX_SHA" "$(printf '%s\nIsolated fix-check: not needed.' "$(rnd 2 "$FIX_SHA")")"
+mc 0 "a round note that mentions a fix-check is still a round note" 35 "isolated review covers head"
+fc 36 "$FIX_SHA" "$(printf '### Isolated review, round 2, commit %s, clean rebase of the round 2 review on %s' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}")"
+mc 0 "a carry-over heading with a comma after the sha still counts" 36 "isolated review covers head"
+fc 37 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")"
+printf 'Reviewer: fresh agent, claude-opus-5-5, 2026-12-02, head %s\n' "${FIX_SHA:0:7}" > .podbay/review/feat-fc3-auth-2026-12-02-r1.md
+mc 0 "a round file whose change name holds -fc<digit> still counts" 37 "(.podbay/review)"
+rm -f .podbay/review/feat-fc3-auth-2026-12-02-r1.md
+fc 38 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(printf 'Fix-check for this MR\n%s' "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**' | sed 's/Isolated fix-check/Isolated Fix check/')")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 1 "a mistyped fix-check heading with findings on a later line still blocks" 38 "not clean"
+cp -R "$R" "$D/with space"; review "$HEAD_SHA"; cp .podbay/review/*.md "$D/with space/.podbay/review/"; cp .podbay/ci/*.log "$D/with space/.podbay/ci/"
+out="$("$MC" 1 -R group/project --checkout "$D/with space" 2>&1)"; printf '%s' "$out" | grep -q 'covers head .*(.podbay/review)' && ok "a checkout path with a space still reads .podbay/review" || bad "a checkout path with a space still reads .podbay/review ($(printf '%s' "$out" | grep -m1 FAIL))"
 out="$("$MC" 1 --checkout "$R" 2>&1)"; [ $? -eq 2 ] && ok "missing -R: usage error" || bad "missing -R: usage error"
 
 [ "$("$TIER" --files docs/a.md site/i.html CHANGELOG.md)" = "tier=light" ] && ok "tier: docs and site only is light" || bad "tier: docs and site only is light"
