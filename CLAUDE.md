@@ -5,11 +5,11 @@ Claude Code plugin marketplace (`podbay-kit`) with one plugin, `podbay`: skills,
 ## Commands
 - `claude plugin validate .` and `claude plugin validate plugins/podbay` : both must pass. Only the missing-icon/LICENSE warning is expected.
 - `bash plugins/podbay/scripts/test-pb-guard.sh` : the guard's tests; 324 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 439 pass, 0 fail (440 with `PB_PRIVATE_NAMES` set to a local list of private names).
+- `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 441 pass, 0 fail (442 with `PB_PRIVATE_NAMES` set to a local list of private names).
 - `bash plugins/podbay/scripts/test-pb-upload.sh` : `scripts/pb-upload.sh` (picture upload) with a fake `curl` and a fake token and host file in a temp HOME; never a real token; 89 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-ci.sh` : pb-ci's layout check (`skills/pb-ci/layout.sh`) on a fake `crates/` workspace and its in-container steps (`inner.sh`) with a fake `cargo`, and `entry.sh` with a fake `setpriv`; no Docker; 76 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-helpers.sh` : pb-ci's Docker start (`skills/pb-ci/docker-up.sh`), the window screenshot helper (`scripts/pb-shot.sh`) the tier 3 real-window check (`skills/pb-verify/ui-window-check.sh`) and the review round setting (`scripts/pb-review-rounds.sh`); 46 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-merge-check.sh` : merge check and risk tiers; 36 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-merge-check.sh` : merge check and risk tiers; 40 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-project-setup.sh` : `pb-project-setup.py` with fake `podbay-dev`, `gh`, `glab`, `claude` in a temp HOME; 143 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-role.sh` : the SessionStart role hook; 35 pass, 0 fail.
 - `claude plugin eval plugins/podbay --no-publish --ablation none --judge-model sonnet` : 13 behaviour evals in `plugins/podbay/evals/` (paid, about $6; use `-j 1` when memory or disk is low). Run before each release that changes a skill; every case should score 1.00. Use the Sonnet judge: the default Haiku judge failed correct answers.
