@@ -9,7 +9,7 @@
 #     or, after the last allowed round, a clean fix-check note "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>"
 #     whose base has a round <k> note (never a fix-check), and no fix-check on the MR that is not clean,
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
-#   - a sensitive change (pb-tier.sh) carries the label human-reviewed (only a person adds it; contract).
+#   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
 # Then it prints the merge command, pinned to the head: glab mr merge <iid> -R <repo> --sha <head>.
 # Exit 0 pass, 1 a check failed, 2 bad usage or unreadable MR.
@@ -58,7 +58,7 @@ if git -C "$co" cat-file -e "$sha" 2>/dev/null && git -C "$co" rev-parse -q --ve
   tier="$("$HERE/pb-tier.sh" "origin/$target" "$sha" "$co")"
   case "$tier" in tier=light*) light=1 ;; esac
   echo "      $(printf '%s' "$tier" | head -1)"
-  if printf '%s' "$tier" | grep -q '^sensitive:'; then
+  if pb_in_list "$target" "$PB_PERSON_MERGES" && printf '%s' "$tier" | grep -q '^sensitive:'; then
     case ",$labels," in *,human-reviewed,*) ok "sensitive change has human-reviewed" ;;
       *) fail "sensitive change ($(printf '%s' "$tier" | grep -c '^sensitive:') paths): needs a person's review note and the label human-reviewed" ;; esac
   fi

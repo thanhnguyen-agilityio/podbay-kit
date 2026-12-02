@@ -260,6 +260,8 @@ has   "contract: type labels are bug, feature, improvement" reference/contract.m
 has   "contract: priority labels are P1, P2, P3" reference/contract.md '^\| Priority \| .P1., .P2., .P3.'
 has   "contract: area labels are the repo's area:<name> labels" reference/contract.md '^\| Area \| .*area:<name>'
 has   "contract: skills never create a label" reference/contract.md 'never creates a label'
+has   "contract: human-reviewed only for a merge into develop or main" reference/contract.md 'before a merge into .develop. or .main., shown by the label .human-reviewed.'
+has   "pb-review: a person reviews a sensitive path before a merge into develop or main" skills/pb-review/SKILL.md 'person must also review before a merge into .develop. or .main.'
 has   "contract: the merge gate label is human-reviewed, added by a person" reference/contract.md 'a person adds .human-reviewed.'
 has   "contract: needs-human is never approval" reference/contract.md '.needs-human. .*is never approval'
 hits="$(cd "$ROOT" && grep -rn 'pb::human-reviewed' skills reference templates scripts --exclude='test-*.sh' 2>/dev/null)"
