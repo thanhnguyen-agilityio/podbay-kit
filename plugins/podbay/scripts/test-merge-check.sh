@@ -39,9 +39,11 @@ if [ "\$1 \$2" = "mr view" ]; then
     10) echo '{"state":"opened","sha":"$DOCS_SHA","target_branch":"feat/epic","labels":[]}' ;;
     13) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["needs-human"]}' ;;
     14) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["pb::human-reviewed"]}' ;;
+    15) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":[]}' ;;
+    16) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["human-reviewed"]}' ;;
     11) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"develop","labels":[]}' ;;
     12) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"fix/other-worker","labels":[]}' ;;
-    13) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
+    19) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
@@ -73,14 +75,16 @@ ci "$HEAD_SHA" pass
 mc 1 "target main: a person merges" 2 "a person merges"
 mc 1 "target develop: a person merges" 11 "a person merges"
 mc 1 "target fix/other-worker: no epic branch, the guard would block" 12 "epic or feature integration branch"
-mc 1 "target feat/issue-*: a ticket branch, not an epic" 13 "epic or feature integration branch"
+mc 1 "target feat/issue-*: a ticket branch, not an epic" 19 "target feat/issue-41-slice-1: a skill merges only"
 mc 1 "MR not open: blocked" 5 "not open"
 review "$NET_SHA"; ci "$NET_SHA" pass
-mc 1 "sensitive change without human-reviewed: blocked" 3 "label human-reviewed"
+mc 0 "sensitive change into an epic without human-reviewed: pass" 3 "merge-check: OK"
+mc 1 "sensitive change into develop without human-reviewed: blocked" 15 "label human-reviewed"
+mc 1 "sensitive change into develop with human-reviewed: label ok, a person still merges" 16 "ok    sensitive change has human-reviewed"
 mc 0 "sensitive change with human-reviewed: pass" 4 "merge-check: OK"
 mc 0 "sensitive change with another label next to human-reviewed: pass" 6 "merge-check: OK"
-mc 1 "needs-human is never approval: blocked" 13 "label human-reviewed"
-mc 1 "the old pb::human-reviewed no longer counts: blocked" 14 "label human-reviewed"
+mc 0 "needs-human on an epic merge: no label needed, pass" 13 "merge-check: OK"
+mc 0 "the old pb::human-reviewed on an epic merge: no label needed, pass" 14 "merge-check: OK"
 mc 2 "MR head that is not a full sha: refused" 8 "no head sha"
 review "$HEAD_SHA"
 printf 'PBCI-HEAD sha=%s\npb-ci %s total=1s\n' "$HEAD_SHA" "${HEAD_SHA:0:12}" > ".podbay/ci/${HEAD_SHA:0:12}.log"

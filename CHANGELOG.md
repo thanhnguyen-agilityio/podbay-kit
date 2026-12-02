@@ -2,6 +2,9 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.14.2 - 2026-12-02
+- `pb-merge-check.sh` asks for the label `human-reviewed` on a sensitive change only when the target is `develop`, `main` or `master`, not an epic or feature branch (rule change by Thanh). Contract, comments and tests follow. Test fix: the ticket-branch case read the wrong MR (MR 13 was defined twice).
+
 ## podbay 0.14.0 - 2026-12-01
 
 - Sessions upload pictures themselves (the person's decision of 2026-12-01). New `scripts/pb-upload.sh <file> [project]`: one png, jpg, jpeg or gif of at most 5 MB, bytes matching the type, under `<git toplevel>/.podbay/`, no symlinks; project from `origin` (its host must equal the line in `~/.config/pb-upload-host`) or argument 2; the token comes from `~/.config/pb-upload-token` (both files mode 600, owned by you) and reaches `curl` only through its config on stdin; prints only the markdown the API returns. `pb-upload.sh --check <file>` runs the file rules alone.
