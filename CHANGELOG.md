@@ -2,6 +2,9 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.14.1 - 2026-12-02
+- Fix-check: after the last allowed review round, one fix commit gets one verify-only review of its own diff plus that round's findings (`pb-review --fix-check`). It is not a round. `pb-merge-check.sh` accepts a clean one (`## Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>`, one `Verdict: clean` line) only when `<k>` is the last allowed round (1 for a light change) and a round <k> note covers `<base7>`; never one stacked on a fix-check. Any fix-check that is not clean stops the merge. Round notes now count only at the start of a line, and a round line inside a fix-check note never counts. Test fix: the ticket-branch merge-check case read the wrong MR.
+
 ## podbay 0.14.0 - 2026-12-01
 
 - Sessions upload pictures themselves (the person's decision of 2026-12-01). New `scripts/pb-upload.sh <file> [project]`: one png, jpg, jpeg or gif of at most 5 MB, bytes matching the type, under `<git toplevel>/.podbay/`, no symlinks; project from `origin` (its host must equal the line in `~/.config/pb-upload-host`) or argument 2; the token comes from `~/.config/pb-upload-token` (both files mode 600, owned by you) and reaches `curl` only through its config on stdin; prints only the markdown the API returns. `pb-upload.sh --check <file>` runs the file rules alone.
