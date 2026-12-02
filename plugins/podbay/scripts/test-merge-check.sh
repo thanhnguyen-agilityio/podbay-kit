@@ -188,6 +188,8 @@ fc 37 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")"
 printf 'Reviewer: fresh agent, claude-opus-5-5, 2026-12-02, head %s\n' "${FIX_SHA:0:7}" > .podbay/review/feat-fc3-auth-2026-12-02-r1.md
 mc 0 "a round file whose change name holds -fc<digit> still counts" 37 "(.podbay/review)"
 rm -f .podbay/review/feat-fc3-auth-2026-12-02-r1.md
+fc 38 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(printf 'Fix-check for this MR\n%s' "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**' | sed 's/Isolated fix-check/Isolated Fix check/')")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 1 "a mistyped fix-check heading with findings on a later line still blocks" 38 "not clean"
 cp -R "$R" "$D/with space"; review "$HEAD_SHA"; cp .podbay/review/*.md "$D/with space/.podbay/review/"; cp .podbay/ci/*.log "$D/with space/.podbay/ci/"
 out="$("$MC" 1 -R group/project --checkout "$D/with space" 2>&1)"; printf '%s' "$out" | grep -q 'covers head .*(.podbay/review)' && ok "a checkout path with a space still reads .podbay/review" || bad "a checkout path with a space still reads .podbay/review ($(printf '%s' "$out" | grep -m1 FAIL))"
 out="$("$MC" 1 --checkout "$R" 2>&1)"; [ $? -eq 2 ] && ok "missing -R: usage error" || bad "missing -R: usage error"

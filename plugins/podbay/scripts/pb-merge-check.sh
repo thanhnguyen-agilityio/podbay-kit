@@ -97,11 +97,13 @@ try:
 except Exception:
     notes = []
 ROUND = re.compile(r"^[#\s*`>]*Isolated review, round (\d+), commit ([0-9a-f]{7,40})(?![0-9a-f])(?!,\s*covers\b)", re.M)
-# A fix-check note: its first line loosely names a fix-check (any case, "fix check" too), or any line is a full heading.
+# A fix-check note: its first line loosely names a fix-check (any case, "fix check" too), or any line holds a heading
+# "isolated fix-check, after round" in any spelling or case.
+FCANY = re.compile(r"isolated[\s_-]*fix[\s_-]*check\s*,\s*after\s+round", re.I)
 FCLOOSE = re.compile(r"^[#\s*`>]*isolated[\s_-]*fix[\s_-]*check", re.I)
 def is_fc(b):
     first = next((l for l in b.splitlines() if l.strip()), "")
-    return bool(FCLOOSE.match(first) or FC.search(b))
+    return bool(FCLOOSE.match(first) or FC.search(b) or FCANY.search(b))
 FC = re.compile(r"^[#\s*]*Isolated fix-check, after round (\d+), commit ([0-9a-f]{7,40}), covers ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})[\s*]*$", re.M)
 CLEAN = re.compile(r"\s*(\*\*Verdict: clean\.?\*\*|Verdict: clean\.?)\s*")
 def git(*a):
