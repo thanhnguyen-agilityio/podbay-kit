@@ -72,7 +72,7 @@ covers() { local x; for x in "$@"; do case "$sha" in "$x"*) return 0 ;; esac; do
 if [ "$light" = 1 ]; then last=1; else last="$("$HERE/pb-review-rounds.sh" 2>/dev/null)"; fi
 # The Reviewer line may carry Markdown (**Reviewer:**, a list number) and end in a quote, dot or star.
 # A saved fix-check report (*-fc<k>.md, "Reviewer: ... fix-check <base>..<sha>") is never a review of the head.
-rev_shas="$(for f in "$co"/.podbay/review/*.md; do [ "${f%-fc[0-9]*.md}" != "$f" ] && continue; [ -f "$f" ] && cat "$f"; done | grep -E '^[^A-Za-z]*Reviewer[^A-Za-z].*head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE 'head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE '[0-9a-f]{7,40}')"
+rev_shas="$(for f in "$co"/.podbay/review/*.md; do [ "${f%-fc[0-9].md}" != "$f" ] && continue; [ "${f%-fc[0-9][0-9].md}" != "$f" ] && continue; [ -f "$f" ] && cat "$f"; done | grep -E '^[^A-Za-z]*Reviewer[^A-Za-z].*head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE 'head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE '[0-9a-f]{7,40}')"
 pid="$(glab api "projects/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$repo")" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null)"
 # Every page of notes: a fix-check with findings must not drop off page 1. More than 50 pages: unreadable (fails closed).
 notes="$([ -n "$pid" ] && python3 -c '
@@ -96,17 +96,21 @@ try:
     notes = [n.get("body") or "" for n in json.load(sys.stdin) if isinstance(n, dict)]
 except Exception:
     notes = []
-ROUND = re.compile(r"^[#\s*`>]*Isolated review, round (\d+), commit ([0-9a-f]{7,40})(?![0-9a-f,])", re.M)
-FCNOTE = re.compile(r"^[#\s*`>]*Isolated fix-check\b", re.M)
+ROUND = re.compile(r"^[#\s*`>]*Isolated review, round (\d+), commit ([0-9a-f]{7,40})(?![0-9a-f])(?!,\s*covers\b)", re.M)
+# A fix-check note: its first line loosely names a fix-check (any case, "fix check" too), or any line is a full heading.
+FCLOOSE = re.compile(r"^[#\s*`>]*isolated[\s_-]*fix[\s_-]*check", re.I)
+def is_fc(b):
+    first = next((l for l in b.splitlines() if l.strip()), "")
+    return bool(FCLOOSE.match(first) or FC.search(b))
 FC = re.compile(r"^[#\s*]*Isolated fix-check, after round (\d+), commit ([0-9a-f]{7,40}), covers ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})[\s*]*$", re.M)
 CLEAN = re.compile(r"\s*(\*\*Verdict: clean\.?\*\*|Verdict: clean\.?)\s*")
 def git(*a):
     return subprocess.run(["git", "-C", co, *a], capture_output=True, text=True)
 rounds, fixes, unclean = [], [], []
 for b in notes:
-    if FCNOTE.search(b):
+    if is_fc(b):
         m = FC.search(b)
-        verdicts = [l for l in b.splitlines() if re.search(r"verdict", l, re.I)]
+        verdicts = [l for l in b.splitlines() if re.match(r"[\s>*_]*verdict\s*:", l, re.I)]
         clean = len(verdicts) == 1 and CLEAN.fullmatch(verdicts[0]) is not None
         if not clean:
             unclean.append(m.group(2) if m else "?")
@@ -137,8 +141,12 @@ for m in fixes:
 print("badfix " + why if why else "none")
 ' "$sha" "${last:-2}" "$co" 2>/dev/null)"
 nv="${nv:-none}"
+# Notes that cannot be read never pass: a fix-check with findings could hide in them (contract, Rounds).
+[ -n "$notes" ] || nv=unreadable
 # shellcheck disable=SC2086
-if [ "${nv%% *}" = unclean ]; then
+if [ "$nv" = unreadable ]; then
+  fail "the MR notes could not be read (glab api failed, or not JSON, or over 50 pages): cannot rule out a fix-check with findings"
+elif [ "${nv%% *}" = unclean ]; then
   fail "a fix-check (commit ${nv#unclean }) is not clean (needs exactly one line \"Verdict: clean\"): stop, a person decides (contract, Rounds)"
 elif [ "$nv" = multi ]; then
   fail "the MR has fix-checks of more than one commit: one fix-check per MR (contract, Rounds); a person decides"
@@ -150,8 +158,6 @@ elif [ "${nv%% *}" = fixcheck ]; then
   set -- $nv; ok "isolated fix-check covers head $s7 (after round $2, the last allowed, from $3)"
 elif [ "${nv%% *}" = badfix ]; then
   fail "the fix-check of head $s7 does not count: ${nv#badfix }"
-elif [ -z "$pid" ]; then
-  fail "no isolated review of head $s7 in .podbay/review, and the MR notes could not be read (glab api failed)"
 else
   fail "no isolated review of head $s7: run pb-review on the current head (after a clean rebase, post the carry-over note; after the last round, a fix-check; contract)"
 fi

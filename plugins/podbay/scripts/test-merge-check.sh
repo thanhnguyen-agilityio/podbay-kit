@@ -163,6 +163,23 @@ fc 31 "$FIX_SHA" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(rnd 2 "$HEAD_SHA")"
 python3 -c 'import json,sys; print(json.dumps([{"body": "note %d" % i} for i in range(100)]))' > "$D/notes/31.p1.json"
 python3 -c 'import json,sys; print(json.dumps([{"body": sys.argv[1]}, {"body": sys.argv[2]}, {"body": sys.argv[3]}]))' "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" > "$D/notes/31.p2.json"
 mc 1 "a fix-check with findings on the second page of notes still blocks" 31 "not clean"
+fc 32 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')"
+python3 -c 'import json; print(json.dumps([{"body": "note %d" % i} for i in range(100)]))' > "$D/notes/32.p1.json"; printf 'not json' > "$D/notes/32.p2.json"
+printf 'Reviewer: fresh agent, claude-opus-5-5, 2026-12-02, head %s\n' "${FIX_SHA:0:7}" > .podbay/review/fix-fc-2026-12-02-r3.md
+mc 1 "notes that cannot be read never pass, even with a review file on the head" 32 "could not be read"
+rm -f .podbay/review/fix-fc-2026-12-02-r3.md
+fc 33 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**' | sed 's/Isolated fix-check/Isolated Fix-check/')" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 1 "a fix-check with a mistyped heading and findings still blocks" 33 "not clean"
+fc 34 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$(printf '| Finding | Verdict |\n|---|---|\n| src/ui/table.rs:1 | fixed |\n\n**Verdict: clean.**')")"
+mc 0 "a table with a Verdict column next to one clean verdict line: pass" 34 "isolated fix-check covers head"
+fc 35 "$FIX_SHA" "$(printf '%s\nIsolated fix-check: not needed.' "$(rnd 2 "$FIX_SHA")")"
+mc 0 "a round note that mentions a fix-check is still a round note" 35 "isolated review covers head"
+fc 36 "$FIX_SHA" "$(printf '### Isolated review, round 2, commit %s, clean rebase of the round 2 review on %s' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}")"
+mc 0 "a carry-over heading with a comma after the sha still counts" 36 "isolated review covers head"
+fc 37 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")"
+printf 'Reviewer: fresh agent, claude-opus-5-5, 2026-12-02, head %s\n' "${FIX_SHA:0:7}" > .podbay/review/feat-fc3-auth-2026-12-02-r1.md
+mc 0 "a round file whose change name holds -fc<digit> still counts" 37 "(.podbay/review)"
+rm -f .podbay/review/feat-fc3-auth-2026-12-02-r1.md
 cp -R "$R" "$D/with space"; review "$HEAD_SHA"; cp .podbay/review/*.md "$D/with space/.podbay/review/"; cp .podbay/ci/*.log "$D/with space/.podbay/ci/"
 out="$("$MC" 1 -R group/project --checkout "$D/with space" 2>&1)"; printf '%s' "$out" | grep -q 'covers head .*(.podbay/review)' && ok "a checkout path with a space still reads .podbay/review" || bad "a checkout path with a space still reads .podbay/review ($(printf '%s' "$out" | grep -m1 FAIL))"
 out="$("$MC" 1 --checkout "$R" 2>&1)"; [ $? -eq 2 ] && ok "missing -R: usage error" || bad "missing -R: usage error"
