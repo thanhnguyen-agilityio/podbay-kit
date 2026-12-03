@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.14.4 - 2026-12-03
+
+- Release, step 9 (required, every release, `--urgent` included): after the tag, the Feature Map and the Release Playbook pages are updated for the version through the artifacts session; the release is not done until both show it. Release checklist and report follow.
+
 ## podbay 0.14.3 - 2026-12-02
 
 - Fix-check: after the last allowed review round, one fix commit gets one verify-only review of its own diff plus that round's findings (`pb-review --fix-check`). It is not a round. `pb-merge-check.sh` accepts a clean one (`## Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>`, one `Verdict: clean` line) only when `<k>` is the last allowed round (1 for a light change) and a round <k> note covers `<base7>`; never one stacked on a fix-check. Any fix-check that is not clean stops the merge. Round notes now count only at the start of a line, and a round line inside a fix-check note never counts. MR notes are read on every page, and notes that cannot be read fail the check. A note whose first line names a fix-check in any spelling is a fix-check. Test fix: the ticket-branch merge-check case read the wrong MR.
