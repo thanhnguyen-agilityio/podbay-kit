@@ -43,7 +43,7 @@ If `.podbay/release.md` is missing a value a step needs, ask once and offer to w
 | 6 | Release MR | Step 5 merged; step 2 and tier 1 pass on the new head; only the release-prep MR and listed fixes since the verify head | Draft MR from `develop` into `main` |
 | 7 | Tag and Release hand-off | The release MR merged at the release head (the merge commit's second parent); tag does not exist yet; tag and Release text drafted and scanned | drafts only |
 | 8 | Deploy hand-off | Notes text and Slack draft shown; the tag exists on the merge commit | Slack draft only |
-| 9 | Announce | Live landing and release notes pages match the version; drafts shown | Slack drafts only |
+| 9 | Announce | Live landing and release notes pages match the version; Feature Map and Release Playbook pages show `<x.y.z>` (required); drafts shown | Feature Map and Release Playbook through the artifacts session; Slack drafts only |
 
 ## Release verify checklist
 
@@ -64,11 +64,16 @@ Every release, before the page is made (step 3). Results go to `.podbay/release/
 - [ ] Page text in `verify-page.md`, sections in this order: verdict (Go / No-go) on top, delivered features, verify and regression results, known issues, links (release MR, Feature Map, CHANGELOG).
 - [ ] Page `Release Verify <x.y.z>` on My desk (personal audience), made by the artifacts session; its URL in `verify:` in `.podbay/release.md`.
 
+## After the tag
+
+- [ ] After the tag (step 9): the Feature Map and the Release Playbook show `<x.y.z>`, through the artifacts session.
+
 ## Rules
 
 - A hotfix merged into `main` after the release MR merged and before the tag exists keeps the same version: the tag goes on the new `main` head, after the hotfix is verified, added to the CHANGELOG section and back-merged into `develop` (pb-release step 7). After the tag, it is a new patch version (urgent fix).
 - No `release/*` branch. The release is the Draft MR from `develop` into `main`; a person tags, deploys and merges it (the tagger, the deploy holder, Gate 2).
 - A blocker found during the release is fixed by an MR into `develop`. Then rerun step 2 and tier 1 on the new head, step 3 when the fix touches the screens, and steps 4 to 5 again, including the website step 4c, when it changes user-visible text. After the tag, a blocker means a new patch version (`x.y.z+1`) through `develop`, or an urgent fix into `main` (mr-checklist.md). A skill never creates, moves, deletes or force-pushes a tag.
+- Every release updates the Feature Map and the Release Playbook pages after the tag (pb-release step 9), through the artifacts session, `--urgent` included. The release is not done until both show `<x.y.z>`.
 - Build the `develop` head after every fix merged during the release: a fix can pass on its own branch and still break the combined branch.
 - Merges into `develop` during the release: other work may wait until the release MR merges, if the playbook asks for it. Step 6 catches anything merged after verify; step 7 catches anything merged after the release MR opened. While the release MR is open, skills merge nothing into `develop` without the host's yes.
 - The version bump is required: the app's update check offers only a newer version, and `deploy.sh` refuses a version the server already has.

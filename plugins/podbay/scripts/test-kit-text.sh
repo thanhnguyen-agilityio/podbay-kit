@@ -175,6 +175,17 @@ has   "release checklist: a release verify checklist" reference/release-checklis
 has   "release checklist: page sections in order" reference/release-checklist.md 'verdict.{0,40}delivered features.{0,40}verify and regression results.{0,40}known issues.{0,40}links'
 has   "ui-tiers tier 3: Apple-events permission" skills/pb-verify/references/ui-tiers.md 'Apple-events permission'
 has   "verify page template exists" templates/release/verify-page.md 'Release Verify <x\.y\.z>'
+# T58 (2026-12-03): every release updates the Feature Map and the Release Playbook pages.
+step  "pb-release step 9: release pages are required" skills/pb-release/SKILL.md 9 'Release pages.{0,10}\(required'
+step  "pb-release step 9: Feature Map and Release Playbook through the artifacts session" skills/pb-release/SKILL.md 9 'Feature Map.{0,250}Release Playbook.{0,250}artifacts session'
+step  "pb-release step 9: check both pages show the version" skills/pb-release/SKILL.md 9 'Check: the Feature Map and the Release Playbook both show `<x\.y\.z>`'
+step  "pb-release step 10: report names the release pages" skills/pb-release/SKILL.md 10 'Feature Map and Release Playbook'
+has   "release checklist: step 9 row updates both pages" reference/release-checklist.md '^\| 9 \| Announce.*Feature Map and Release Playbook'
+step  "pb-release step 9: release pages also on --urgent" skills/pb-release/SKILL.md 9 'Release pages.{0,40}`--urgent` included'
+step  "pb-release step 9: Feature Map update is only a status change" skills/pb-release/SKILL.md 9 'only a status change'
+has   "release checklist: rule covers --urgent" reference/release-checklist.md 'Every release updates the Feature Map and the Release Playbook.*`--urgent` included'
+has   "release checklist: a box for the release pages after the tag" reference/release-checklist.md '^- \[ \] After the tag \(step 9\): the Feature Map and the Release Playbook'
+has   "release checklist: rule: every release updates both pages" reference/release-checklist.md 'Every release updates the Feature Map and the Release Playbook'
 has   "release checklist: no release/* branch, a person tags, deploys and merges" reference/release-checklist.md 'No `release/\*` branch.*tags, deploys and merges'
 for f in skills/pb-release/SKILL.md reference/release-checklist.md templates/release/verify-page.md ../../CHANGELOG.md; do lacks "kit: no claude.ai artifact link in $f" "$f" 'claude\.ai/(code/)?artifact/[A-Za-z0-9-]{10,}'; done
 has   "pb-release step 3: Feature Map, then MRs, then regression set, then page" skills/pb-release/SKILL.md 'Feature Map.*Delivered MRs.*Regression set.*\*\*Page'
