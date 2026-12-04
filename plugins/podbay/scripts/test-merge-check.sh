@@ -23,6 +23,8 @@ git switch -q -c fix/fc fix/one; echo a2 > src/ui/table.rs; git -c user.name=t -
 FIX_SHA="$(git rev-parse HEAD)"
 echo a3 > src/ui/table.rs; git -c user.name=t -c user.email=t@x commit -q -am fix2
 FIX2_SHA="$(git rev-parse HEAD)"
+echo a4 > src/ui/table.rs; git -c user.name=t -c user.email=t@x commit -q -am fix3
+FIX3_SHA="$(git rev-parse HEAD)"
 git switch -q -c fix/docs-fc fix/docs; echo f > docs/guide.md; git -c user.name=t -c user.email=t@x commit -q -am docsfix
 DFIX_SHA="$(git rev-parse HEAD)"
 git switch -q fix/one
@@ -53,7 +55,7 @@ if [ "\$1 \$2" = "mr view" ]; then
     11) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"develop","labels":[]}' ;;
     12) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"fix/other-worker","labels":[]}' ;;
     19) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
-    [23][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    [235][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
     40) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
     41) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Fixes the table. Tested by hand.","target_branch":"feat/epic","labels":[]}' ;;
     42) echo '{"state":"opened","sha":"$HEAD_SHA","description":"## Test evidence\\nno visual evidence: tests only, nothing on screen changes","target_branch":"feat/epic","labels":[]}' ;;
@@ -68,7 +70,7 @@ if [ "\$1 \$2" = "mr view" ]; then
   esac
   exit 0
 fi
-[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[23][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
+[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[235][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
     if [ -f "$D/notes/\$n.p\$pg.json" ]; then cat "$D/notes/\$n.p\$pg.json"; elif [ "\$pg" = 1 ]; then cat "$D/notes/\$n.json" 2>/dev/null || echo '[]'; else echo '[]'; fi ;; projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
 exit 1
 FAKE
@@ -159,7 +161,7 @@ mc 1 "fix-check with findings: blocked, goes to a person" 23 "not clean"
 fc 24 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(printf '### Isolated review, round 2, commit %s, covers %s..%s\n\n**Verdict: clean.**' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}" "${FIX_SHA:0:7}")"
 mc 1 "a round note forged as a fix-check counts as neither: blocked" 24 "no isolated review of head"
 fc 25 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
-mc 1 "fix-check stacked on another fix-check: blocked" 25 "fix-check"
+mc 0 "fix-check chain: a second clean fix-check on the first one's commit: pass" 25 "isolated fix-check chain covers head"
 fc 26 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA")"
 mc 1 "fix-check after round 1 of 2 (not the last round): blocked" 26 "fix-check"
 fc 27 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
@@ -188,7 +190,21 @@ fc 27 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")"
 mc 1 "a saved fix-check report is not a review of the head" 27 "no isolated review of head"
 rm -f .podbay/review/fix-fc-2026-12-02-fc2.md
 fc 30 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(printf '### Isolated review, round 2, commit %s\nClean rebase of the round 2 review on %s; no code change (range-diff empty).' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
-mc 1 "a second fix-check after a carry-over note (one fix-check per MR): blocked" 30 "one fix-check"
+mc 0 "two fix-checks with a carry-over note between them: pass (the carry-over covers the second base)" 30 "isolated fix-check covers head"
+# T62: a fix-check chain: at most two clean fix-checks, the second covers <first commit>..<head>.
+ci "$FIX3_SHA" pass
+fc 50 "$FIX3_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")" "$(fcn 2 "$FIX2_SHA" "$FIX3_SHA")"
+mc 1 "a third fix-check in a chain: blocked" 50 "at most two fix-checks"
+fc 51 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a chain whose first fix-check has findings: blocked" 51 "not clean"
+fc 52 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a second fix-check with no first one on its base: blocked" 52 "fix-check"
+fc 53 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$NET_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a chain whose first fix-check has no round note on its base: blocked" 53 "fix-check"
+fc 54 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a chain whose fix-checks name different rounds: blocked" 54 "fix-check"
+fc 55 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX2_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 0 "a fix-check of the head straight from the round still passes next to an older one" 55 "isolated fix-check covers head"
 fc 31 "$FIX_SHA" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(rnd 2 "$HEAD_SHA")"
 python3 -c 'import json,sys; print(json.dumps([{"body": "note %d" % i} for i in range(100)]))' > "$D/notes/31.p1.json"
 python3 -c 'import json,sys; print(json.dumps([{"body": sys.argv[1]}, {"body": sys.argv[2]}, {"body": sys.argv[3]}]))' "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" > "$D/notes/31.p2.json"

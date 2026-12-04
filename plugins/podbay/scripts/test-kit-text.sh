@@ -210,7 +210,7 @@ has   "release checklist: pictures use the app's dark theme" reference/release-c
 has   "contract: the fix-check heading form" reference/contract.md 'Isolated fix-check, after round <k>, commit <sha7>, covers <base7>\.\.<sha7>'
 has   "contract: a fix-check is not a round" reference/contract.md 'fix-check does not count as a round'
 has   "contract: a fix-check that is not clean goes to a person" reference/contract.md 'not clean.*stops the merge.*person'
-has   "contract: a fix-check never stacks on a fix-check" reference/contract.md 'never on another fix-check'
+has   "contract: a second fix-check counts only on a clean first one" reference/contract.md 'counts only when the first one is clean and valid'
 has   "pb-review has a --fix-check mode" skills/pb-review/SKILL.md '--fix-check <base>\.\.<head>'
 has   "reviewer prompt: fix-check verdict line" reference/reviewer-prompt.md '\*\*Verdict: clean\.\*\*'
 has   "reviewer prompt: fix-check Reviewer line is not a head line" reference/reviewer-prompt.md 'fix-check <base7>\.\.<sha7>'
@@ -543,6 +543,11 @@ has   "mr-checklist item 6: the no-visual-evidence line" reference/mr-checklist.
 lacks "mr-checklist item 6: no old bug-only rule" reference/mr-checklist.md 'is flagged "no visual evidence" and stays Draft'
 has   "review-3: the line on a visible change is a no" skills/pb-fix/references/review-3.md 'the line on a change a user can see -> \*\*no\*\*'
 has   "merge check names the visual evidence rule" scripts/pb-merge-check.sh 'contract, Visual evidence'
+
+# T62: a fix-check chain: at most two clean fix-checks.
+has   "contract: at most two fix-checks per MR, in a chain" reference/contract.md 'At most two fix-checks per MR, in a chain'
+lacks "contract: no old one-fix-check rule" reference/contract.md 'One fix-check per MR: fix-checks of two commits fail'
+has   "mr-checklist: a second fix-check covers the first one's commit" reference/mr-checklist.md 'second fix-check.{0,80}covers `<first sha7>\.\.<sha7>`'
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

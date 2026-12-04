@@ -4,6 +4,7 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 
 ## podbay 0.14.5 - 2026-12-04
 
+- Fix-check chain: `pb-merge-check.sh` accepts at most two clean fix-checks per MR after the last allowed round; the second covers `<first sha7>..<head>` and counts only when the first is clean and valid. Fix-checks of three commits, or a chain whose links name different rounds or lack the round note, fail.
 - Visual evidence on every MR (contract, Visual evidence): a fix shows before/after screenshots, or a video or GIF; a feature shows pictures of its new screens; only a change nobody can see carries `no visual evidence: <reason>`. `pb-mr` does not open an MR without one of the two. `pb-merge-check.sh` fails an MR whose description has neither an uploaded picture or video (`/uploads/<hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm`) nor that line, for every target. The orchestrator's worker brief, the pb-fix worker brief and the review checklist carry the rule.
 
 ## podbay 0.14.4 - 2026-12-03

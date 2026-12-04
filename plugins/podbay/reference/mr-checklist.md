@@ -92,7 +92,7 @@ Fresh agent, <model>, <date>. Input: ticket, diff, repo path.
 
 ## Fix-check comment
 
-After the last allowed round, one fix commit gets one fix-check (contract, Rounds, item 5), posted the same way. `pb-merge-check.sh` reads the heading and the verdict line; keep both exactly in this form. If the verdict is not clean, stop: a person decides.
+After the last allowed round, one fix commit gets one fix-check (contract, Rounds, item 5), posted the same way. A later fix commit after a clean fix-check gets a second fix-check that covers `<first sha7>..<sha7>`; at most two per MR. `pb-merge-check.sh` reads the heading and the verdict line; keep both exactly in this form. If the verdict is not clean, stop: a person decides.
 
 ```markdown
 ## Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>
