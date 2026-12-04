@@ -542,6 +542,9 @@ has   "contract: no pictures, no merge, epic branches included" reference/contra
 has   "mr-checklist item 6: the no-visual-evidence line" reference/mr-checklist.md 'no visual evidence: <reason>'
 lacks "mr-checklist item 6: no old bug-only rule" reference/mr-checklist.md 'is flagged "no visual evidence" and stays Draft'
 has   "review-3: the line on a visible change is a no" skills/pb-fix/references/review-3.md 'the line on a change a user can see -> \*\*no\*\*'
+has   "contract: the reason has three words or more" reference/contract.md 'reason of three words or more'
+has   "pb-fix worker Test evidence: the full visual evidence rule" skills/pb-fix/references/worker.md 'visual evidence \(contract, Visual evidence\), taken by you'
+has   "pb-fix step 10: or the no-visual-evidence line" skills/pb-fix/SKILL.md 'or, for a change nobody can see, the line `no visual evidence: <reason>`'
 has   "merge check names the visual evidence rule" scripts/pb-merge-check.sh 'contract, Visual evidence'
 
 # T62: a fix-check chain: at most two clean fix-checks.

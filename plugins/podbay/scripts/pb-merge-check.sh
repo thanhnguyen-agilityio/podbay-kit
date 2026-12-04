@@ -13,7 +13,8 @@
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
 #   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
 #   - the description shows visual evidence: a picture or video uploaded to GitLab (/uploads/<32 hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm),
-#     or a line starting "no visual evidence: <reason>" with a real reason (contract, Visual evidence). Every MR, every target.
+#     as a Markdown link or image, relative (/uploads/, /-/project/<id>/uploads/) or on the MR's own GitLab host, outside code and comments;
+#     or a line starting "no visual evidence: <reason>" with a reason of 3 words or more (contract, Visual evidence). Every MR, every target.
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
 # Then it prints the merge command, pinned to the head: glab mr merge <iid> -R <repo> --sha <head>.
 # Exit 0 pass, 1 a check failed, 2 bad usage or unreadable MR.
@@ -60,13 +61,32 @@ fi
 # Visual evidence (contract, Visual evidence): pic | line | none.
 ev="$(printf '%s' "$json" | python3 -c '
 import json, re, sys
-d = (json.load(sys.stdin).get("description") or "")
-pic = re.search(r"/uploads/[0-9a-f]{32}/[^\s)\]\"]+\.(png|jpe?g|gif|webp|mp4|mov|webm)(?![A-Za-z0-9])", d, re.I)
+from urllib.parse import urlparse
+j = json.load(sys.stdin)
+d = j.get("description") or ""
+host = (urlparse(j.get("web_url") or "").hostname or "").lower()
+# Text in code or comments shows nothing: drop fenced blocks, inline code and HTML comments first.
+d = re.sub(r"(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", "", d)
+d = re.sub(r"(?s)<!--.*?-->", "", d)
+d = re.sub(r"`[^`\n]*`", "", d)
+pic = False
+for m in re.finditer(r"\]\(\s*<?([^\s)<>]+?\.(?:png|jpe?g|gif|webp|mp4|mov|webm))>?(?=[\s)\"?#]|$)", d, re.I):
+    u = urlparse(m.group(1))
+    if u.scheme or u.netloc:
+        if u.scheme.lower() != "https" or (u.hostname or "").lower() != host or not host:
+            continue
+    if re.match(r"^(/[^/]+)*/uploads/[0-9a-f]{32}/[^/]+$", u.path, re.I) and (u.netloc or re.match(r"^/(uploads|-/project/\d+/uploads)/", u.path)):
+        pic = True; break
 line = None
 for l in d.splitlines():
-    m = re.match(r"^[\s>*_+-]*no visual evidence\s*:\s*(.*?)[\s*_]*$", l, re.I)
-    if m and m.group(1) and not re.fullmatch(r"<[^>]*>", m.group(1)):
-        line = m.group(1); break
+    m = re.match(r"^[\s>*_+-]*no visual evidence[*_]*\s*:[*_]*\s*(.*?)[\s*_.]*$", l, re.I)
+    if not m:
+        continue
+    r = m.group(1)
+    if re.fullmatch(r"<[^>]*>", r) or r.lower().strip(" .") in ("n/a", "na", "none", "tbd", "todo", "-", "x"):
+        continue
+    if len(r.split()) >= 3:
+        line = r; break
 print("pic" if pic else "line" if line else "none")' 2>/dev/null)"
 case "$ev" in
   pic)  ok "visual evidence: a picture or video uploaded to GitLab" ;;

@@ -62,10 +62,20 @@ if [ "\$1 \$2" = "mr view" ]; then
     43) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: <reason>","target_branch":"feat/epic","labels":[]}' ;;
     44) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence:   ","target_branch":"feat/epic","labels":[]}' ;;
     45) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Video: [fix](/uploads/0123456789abcdef0123456789abcdef/fix.mp4)","target_branch":"feat/epic","labels":[]}' ;;
-    46) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![after](https://gitlab.example/-/project/7/uploads/0123456789abcdef0123456789abcdef/after.GIF)","target_branch":"feat/epic","labels":[]}' ;;
+    46) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![after](https://gitlab.example/-/project/7/uploads/0123456789abcdef0123456789abcdef/after.GIF)","web_url":"https://gitlab.example/g/p/-/merge_requests/46","target_branch":"feat/epic","labels":[]}' ;;
     47) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Log: [log](/uploads/0123456789abcdef0123456789abcdef/run.txt)","target_branch":"feat/epic","labels":[]}' ;;
-    48) echo '{"state":"opened","sha":"$HEAD_SHA","description":"- No visual evidence: refactor only","target_branch":"feat/epic","labels":[]}' ;;
+    48) echo '{"state":"opened","sha":"$HEAD_SHA","description":"- No visual evidence: refactor only, no screen change","target_branch":"feat/epic","labels":[]}' ;;
     49) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Before: ![b](https://example.com/b.png) and the line: see no visual evidence: none","target_branch":"feat/epic","labels":[]}' ;;
+    60) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![a](https://evil.example/uploads/0123456789abcdef0123456789abcdef/a.png)","web_url":"https://gitlab.example/g/p/-/merge_requests/60","target_branch":"feat/epic","labels":[]}' ;;
+    61) echo '{"state":"opened","sha":"$HEAD_SHA","description":"```\\n![a](/uploads/0123456789abcdef0123456789abcdef/a.png)\\n```","web_url":"https://gitlab.example/g/p/-/merge_requests/61","target_branch":"feat/epic","labels":[]}' ;;
+    62) echo '{"state":"opened","sha":"$HEAD_SHA","description":"<!-- ![a](/uploads/0123456789abcdef0123456789abcdef/a.png) -->","web_url":"https://gitlab.example/g/p/-/merge_requests/62","target_branch":"feat/epic","labels":[]}' ;;
+    63) echo '{"state":"opened","sha":"$HEAD_SHA","description":"[r](/uploads/0123456789abcdef0123456789abcdef/report.png.exe)","web_url":"https://gitlab.example/g/p/-/merge_requests/63","target_branch":"feat/epic","labels":[]}' ;;
+    64) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: n/a","web_url":"https://gitlab.example/g/p/-/merge_requests/64","target_branch":"feat/epic","labels":[]}' ;;
+    65) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: refactor","web_url":"https://gitlab.example/g/p/-/merge_requests/65","target_branch":"feat/epic","labels":[]}' ;;
+    66) echo '{"state":"opened","sha":"$HEAD_SHA","description":"**no visual evidence**: tests only, no screen changes","web_url":"https://gitlab.example/g/p/-/merge_requests/66","target_branch":"feat/epic","labels":[]}' ;;
+    67) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![a](/-/project/12/uploads/0123456789abcdef0123456789abcdef/after.png \"after the fix\")","web_url":"https://gitlab.example/g/p/-/merge_requests/67","target_branch":"feat/epic","labels":[]}' ;;
+    68) echo '{"state":"opened","sha":"$HEAD_SHA","description":"`![a](/uploads/0123456789abcdef0123456789abcdef/a.png)`","web_url":"https://gitlab.example/g/p/-/merge_requests/68","target_branch":"feat/epic","labels":[]}' ;;
+    69) echo '{"state":"opened","sha":"$HEAD_SHA","description":"```\\nno visual evidence: tests only, nothing on screen\\n```","web_url":"https://gitlab.example/g/p/-/merge_requests/69","target_branch":"feat/epic","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
@@ -100,6 +110,16 @@ mc 0 "an uploaded picture on a full GitLab URL, upper-case extension: pass" 46 "
 mc 1 "an uploaded text file is not a picture: blocked" 47 "no visual evidence"
 mc 0 "the line in a list item, any case: pass" 48 "--sha $HEAD_SHA"
 mc 1 "a picture not uploaded to GitLab, and the words mid-line: blocked" 49 "no visual evidence"
+mc 1 "an upload path on another host: blocked" 60 "no visual evidence"
+mc 1 "a picture inside a code fence: blocked" 61 "no visual evidence"
+mc 1 "a picture inside an HTML comment: blocked" 62 "no visual evidence"
+mc 1 "a double extension (.png.exe): blocked" 63 "no visual evidence"
+mc 1 "the line with n/a as the reason: blocked" 64 "no visual evidence"
+mc 1 "the line with a one-word reason: blocked" 65 "no visual evidence"
+mc 0 "the line with the bold closing before the colon: pass" 66 "--sha $HEAD_SHA"
+mc 0 "a picture on the /-/project/<id>/uploads/ path with a title: pass" 67 "--sha $HEAD_SHA"
+mc 1 "a picture inside inline code: blocked" 68 "no visual evidence"
+mc 1 "the line inside a code fence: blocked" 69 "no visual evidence"
 review "$NET_SHA"
 mc 1 "review of another commit: blocked" 1 "no isolated review of head"
 review "$HEAD_SHA"
