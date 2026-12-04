@@ -6,7 +6,7 @@ Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply onl
 
 ## Rules
 - Upload screenshots to GitLab with pb-upload.sh (bash ${CLAUDE_PLUGIN_ROOT}/scripts/pb-upload.sh <file>), after masking personal data (machine names, emails, user names) and saying so in the MR text; any other upload route still needs the person's yes in the session's own window, even for invented data. pb-guard asks for every other route; if nobody answers, leave the pictures out and say so in the work log.
-- Every MR shows visual evidence: a fix gets before/after screenshots, or a video or GIF; a feature gets pictures of its new screens and behaviour; only a change nobody can see (tests, CI, refactor) carries the line "no visual evidence: <reason>" instead. No pictures, no merge.
+- Every MR shows visual evidence: a fix gets before/after screenshots, or a video or GIF; a feature gets pictures of its new screens and behaviour; only a change nobody can see (tests, CI, refactor) carries the line `no visual evidence: <reason>` instead. No pictures, no merge.
 - When your task changes (a new ticket, branch or MR), ask your orchestrator (`<session title>`, the session that briefed you) to re-describe you; do not wait for the next brief.
 - Smallest change that meets the issue's Expected section. No unrelated refactors, new dependencies, or formatting churn. **Never run `cargo fmt` or `rustfmt`**; match the surrounding style.
 - No code comments: write clear code; source is the truth. Add no code comments (the only exception: a `// SAFETY:` comment right before each `unsafe`) and no ADRs (contract, Code).

@@ -14,7 +14,7 @@
 #   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
 #   - the description shows visual evidence: a picture or video uploaded to GitLab (/uploads/<32 hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm),
 #     as a Markdown link or image, relative (/uploads/, /-/project/<id>/uploads/) or on the MR's own GitLab host, outside code and comments;
-#     or a line starting "no visual evidence: <reason>" with a reason of 3 words or more (contract, Visual evidence). Every MR, every target.
+#     or a line starting "no visual evidence: <reason>" with a reason of 3 different words or more, with no <placeholder> (contract, Visual evidence). Every MR, every target.
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
 # Then it prints the merge command, pinned to the head: glab mr merge <iid> -R <repo> --sha <head>.
 # Exit 0 pass, 1 a check failed, 2 bad usage or unreadable MR.
@@ -79,13 +79,13 @@ for m in re.finditer(r"\]\(\s*<?([^\s)<>]+?\.(?:png|jpe?g|gif|webp|mp4|mov|webm)
         pic = True; break
 line = None
 for l in d.splitlines():
-    m = re.match(r"^[\s>*_+-]*no visual evidence[*_]*\s*:[*_]*\s*(.*?)[\s*_.]*$", l, re.I)
+    m = re.match(r"^[\s>*_+-]*(?:\[[ xX]\]\s*|\d+[.)]\s*|#+\s*)?[*_]*no visual evidence[*_]*\s*:[*_]*\s*(.*?)[\s*_.]*$", l, re.I)
     if not m:
         continue
     r = m.group(1)
-    if re.fullmatch(r"<[^>]*>", r) or r.lower().strip(" .") in ("n/a", "na", "none", "tbd", "todo", "-", "x"):
+    if re.search(r"<[^>]*>", r) or r.lower().strip(" .") in ("n/a", "na", "none", "tbd", "todo", "-", "x"):
         continue
-    if len(r.split()) >= 3:
+    if len({w.lower() for w in re.findall(r"[A-Za-z0-9]+", r)}) >= 3:
         line = r; break
 print("pic" if pic else "line" if line else "none")' 2>/dev/null)"
 case "$ev" in

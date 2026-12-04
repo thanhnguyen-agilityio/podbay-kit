@@ -76,6 +76,11 @@ if [ "\$1 \$2" = "mr view" ]; then
     67) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![a](/-/project/12/uploads/0123456789abcdef0123456789abcdef/after.png \"after the fix\")","web_url":"https://gitlab.example/g/p/-/merge_requests/67","target_branch":"feat/epic","labels":[]}' ;;
     68) echo '{"state":"opened","sha":"$HEAD_SHA","description":"`![a](/uploads/0123456789abcdef0123456789abcdef/a.png)`","web_url":"https://gitlab.example/g/p/-/merge_requests/68","target_branch":"feat/epic","labels":[]}' ;;
     69) echo '{"state":"opened","sha":"$HEAD_SHA","description":"```\\nno visual evidence: tests only, nothing on screen\\n```","web_url":"https://gitlab.example/g/p/-/merge_requests/69","target_branch":"feat/epic","labels":[]}' ;;
+    70) echo '{"state":"opened","sha":"$HEAD_SHA","description":"- [x] no visual evidence: tests only, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
+    71) echo '{"state":"opened","sha":"$HEAD_SHA","description":"1. no visual evidence: tests only, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
+    72) echo '{"state":"opened","sha":"$HEAD_SHA","description":"## No visual evidence: CI change, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
+    73) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: n/a n/a n/a","target_branch":"feat/epic","labels":[]}' ;;
+    74) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: <reason> for tests","target_branch":"feat/epic","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
@@ -120,6 +125,11 @@ mc 0 "the line with the bold closing before the colon: pass" 66 "--sha $HEAD_SHA
 mc 0 "a picture on the /-/project/<id>/uploads/ path with a title: pass" 67 "--sha $HEAD_SHA"
 mc 1 "a picture inside inline code: blocked" 68 "no visual evidence"
 mc 1 "the line inside a code fence: blocked" 69 "no visual evidence"
+mc 0 "the line as a ticked checklist item: pass" 70 "--sha $HEAD_SHA"
+mc 0 "the line as a numbered item: pass" 71 "--sha $HEAD_SHA"
+mc 0 "the line as a heading: pass" 72 "--sha $HEAD_SHA"
+mc 1 "the line with one word repeated: blocked" 73 "no visual evidence"
+mc 1 "the line with the placeholder plus words: blocked" 74 "no visual evidence"
 review "$NET_SHA"
 mc 1 "review of another commit: blocked" 1 "no isolated review of head"
 review "$HEAD_SHA"
