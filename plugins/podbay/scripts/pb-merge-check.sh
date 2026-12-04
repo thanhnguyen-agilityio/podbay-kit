@@ -10,6 +10,8 @@
 #     whose base has a round <k> note (never a fix-check), and no fix-check on the MR that is not clean,
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
 #   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
+#   - the description shows visual evidence: a picture or video uploaded to GitLab (/uploads/<32 hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm),
+#     or a line starting "no visual evidence: <reason>" with a real reason (contract, Visual evidence). Every MR, every target.
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
 # Then it prints the merge command, pinned to the head: glab mr merge <iid> -R <repo> --sha <head>.
 # Exit 0 pass, 1 a check failed, 2 bad usage or unreadable MR.
@@ -52,6 +54,23 @@ elif ! pb_merge_ok "$target"; then
 else
   ok "target $target is an epic or feature integration branch (pb-targets.sh)"
 fi
+
+# Visual evidence (contract, Visual evidence): pic | line | none.
+ev="$(printf '%s' "$json" | python3 -c '
+import json, re, sys
+d = (json.load(sys.stdin).get("description") or "")
+pic = re.search(r"/uploads/[0-9a-f]{32}/[^\s)\]\"]+\.(png|jpe?g|gif|webp|mp4|mov|webm)(?![A-Za-z0-9])", d, re.I)
+line = None
+for l in d.splitlines():
+    m = re.match(r"^[\s>*_+-]*no visual evidence\s*:\s*(.*?)[\s*_]*$", l, re.I)
+    if m and m.group(1) and not re.fullmatch(r"<[^>]*>", m.group(1)):
+        line = m.group(1); break
+print("pic" if pic else "line" if line else "none")' 2>/dev/null)"
+case "$ev" in
+  pic)  ok "visual evidence: a picture or video uploaded to GitLab" ;;
+  line) ok "visual evidence: the line \"no visual evidence: <reason>\"" ;;
+  *)    fail "no visual evidence on MR !$iid: the description needs a picture or video uploaded to GitLab (pb-upload.sh), or a line \"no visual evidence: <reason>\" for a change nobody can see (contract, Visual evidence)" ;;
+esac
 
 light=0
 if git -C "$co" cat-file -e "$sha" 2>/dev/null && git -C "$co" rev-parse -q --verify "origin/$target" >/dev/null; then

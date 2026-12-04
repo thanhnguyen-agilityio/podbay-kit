@@ -30,29 +30,40 @@ mkdir -p .podbay/review .podbay/ci "$D/notes"; printf '.podbay/\n' >> .git/info/
 
 # Fake glab: MR 1 = head of fix/one into feat/epic; 2 = into main; 3 = sensitive (fix/two); 4 = sensitive with label; 5 = merged.
 mkdir -p "$D/bin"
+PIC="![after](/uploads/0123456789abcdef0123456789abcdef/after.png)"
 cat > "$D/bin/glab" <<FAKE
 #!/bin/bash
 if [ "\$1 \$2" = "mr view" ]; then
   case "\$3" in
-    1) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    2) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"main","labels":[]}' ;;
-    3) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    4) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["human-reviewed"]}' ;;
-    5) echo '{"state":"merged","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    6) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["area:network","human-reviewed"]}' ;;
-    7) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    8) echo '{"state":"opened","sha":"feat/x","target_branch":"feat/epic","labels":[]}' ;;
-    10) echo '{"state":"opened","sha":"$DOCS_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    13) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["needs-human"]}' ;;
-    14) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["pb::human-reviewed"]}' ;;
-    15) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":[]}' ;;
-    16) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["human-reviewed"]}' ;;
-    17) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"main","labels":[]}' ;;
-    18) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"main","labels":["human-reviewed"]}' ;;
-    11) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"develop","labels":[]}' ;;
-    12) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"fix/other-worker","labels":[]}' ;;
-    19) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
-    [23][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","target_branch":"feat/epic","labels":[]}' ;;
+    1) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    2) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"main","labels":[]}' ;;
+    3) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    4) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"feat/epic","labels":["human-reviewed"]}' ;;
+    5) echo '{"state":"merged","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    6) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":["area:network","human-reviewed"]}' ;;
+    7) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    8) echo '{"state":"opened","sha":"feat/x","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    10) echo '{"state":"opened","sha":"$DOCS_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    13) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":["needs-human"]}' ;;
+    14) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":["pb::human-reviewed"]}' ;;
+    15) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":[]}' ;;
+    16) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":["human-reviewed"]}' ;;
+    17) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"main","labels":[]}' ;;
+    18) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"main","labels":["human-reviewed"]}' ;;
+    11) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"develop","labels":[]}' ;;
+    12) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"fix/other-worker","labels":[]}' ;;
+    19) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
+    [23][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    40) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
+    41) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Fixes the table. Tested by hand.","target_branch":"feat/epic","labels":[]}' ;;
+    42) echo '{"state":"opened","sha":"$HEAD_SHA","description":"## Test evidence\\nno visual evidence: tests only, nothing on screen changes","target_branch":"feat/epic","labels":[]}' ;;
+    43) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: <reason>","target_branch":"feat/epic","labels":[]}' ;;
+    44) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence:   ","target_branch":"feat/epic","labels":[]}' ;;
+    45) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Video: [fix](/uploads/0123456789abcdef0123456789abcdef/fix.mp4)","target_branch":"feat/epic","labels":[]}' ;;
+    46) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![after](https://gitlab.example/-/project/7/uploads/0123456789abcdef0123456789abcdef/after.GIF)","target_branch":"feat/epic","labels":[]}' ;;
+    47) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Log: [log](/uploads/0123456789abcdef0123456789abcdef/run.txt)","target_branch":"feat/epic","labels":[]}' ;;
+    48) echo '{"state":"opened","sha":"$HEAD_SHA","description":"- No visual evidence: refactor only","target_branch":"feat/epic","labels":[]}' ;;
+    49) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Before: ![b](https://example.com/b.png) and the line: see no visual evidence: none","target_branch":"feat/epic","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
@@ -76,6 +87,17 @@ ci "$HEAD_SHA" fail
 mc 1 "pb-ci failed on head: blocked" 1 "pb-ci failed"
 ci "$HEAD_SHA" pass
 mc 0 "review, pb-ci and head match: pass, pinned to the head" 1 "--sha $HEAD_SHA"
+# T62 (2026-12-04): every MR shows visual evidence, or the line "no visual evidence: <reason>".
+mc 1 "no description: blocked, no visual evidence" 40 "no visual evidence"
+mc 1 "description without a picture or the line: blocked" 41 "no visual evidence"
+mc 0 "the line no visual evidence with a reason: pass" 42 "--sha $HEAD_SHA"
+mc 1 "the line with the placeholder <reason>: blocked" 43 "no visual evidence"
+mc 1 "the line with an empty reason: blocked" 44 "no visual evidence"
+mc 0 "an uploaded video: pass" 45 "--sha $HEAD_SHA"
+mc 0 "an uploaded picture on a full GitLab URL, upper-case extension: pass" 46 "--sha $HEAD_SHA"
+mc 1 "an uploaded text file is not a picture: blocked" 47 "no visual evidence"
+mc 0 "the line in a list item, any case: pass" 48 "--sha $HEAD_SHA"
+mc 1 "a picture not uploaded to GitLab, and the words mid-line: blocked" 49 "no visual evidence"
 review "$NET_SHA"
 mc 1 "review of another commit: blocked" 1 "no isolated review of head"
 review "$HEAD_SHA"

@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.14.5 - 2026-12-04
+
+- Visual evidence on every MR (contract, Visual evidence): a fix shows before/after screenshots, or a video or GIF; a feature shows pictures of its new screens; only a change nobody can see carries `no visual evidence: <reason>`. `pb-mr` does not open an MR without one of the two. `pb-merge-check.sh` fails an MR whose description has neither an uploaded picture or video (`/uploads/<hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm`) nor that line, for every target. The orchestrator's worker brief, the pb-fix worker brief and the review checklist carry the rule.
+
 ## podbay 0.14.4 - 2026-12-03
 
 - Release, step 9 (required, every release, `--urgent` included): after the tag, the Feature Map and the Release Playbook pages are updated for the version through the artifacts session; the release is not done until both show it. Release checklist and report follow.

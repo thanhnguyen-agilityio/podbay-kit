@@ -333,10 +333,9 @@ step  "pb-triage flags a bug with no visual evidence at gate 1" skills/pb-triage
 has   "pb-triage --verified refuses to file a bug with no visual evidence" skills/pb-triage/references/verified.md 'not filed: no visual evidence'
 has   "pb-triage --file refuses to file a bug with no visual evidence" skills/pb-triage/references/file.md 'A bug with none is not created.*not filed: no visual evidence'
 step  "pb-mr flags a bug MR with no visual evidence" skills/pb-mr/SKILL.md 7 'no visual evidence'
-step  "pb-mr flags a bug MR with no visual evidence" skills/pb-mr/SKILL.md 7 'flag "no visual evidence"'
 step  "pb-triage --verified checks visual evidence before the approval question" skills/pb-triage/references/verified.md 5 'no visual evidence'
 has   "batch review 3 needs visual evidence on a bug fix" skills/pb-fix/references/review-3.md 'no visual evidence'
-has   "MR checklist asks a bug MR for a screenshot, video or GIF" reference/mr-checklist.md 'bug fix.*screenshot, video or GIF'
+has   "MR checklist asks a fix for before/after screenshots, or a video or GIF" reference/mr-checklist.md 'fix \(issue labelled `bug`\) gets before/after screenshots, or a video or GIF'
 for c in triage-bug-evidence ci-docker-start; do [ -f "$ROOT/evals/$c/prompt.md" ] && [ -f "$ROOT/evals/$c/graders/criteria.md" ] && ok "eval $c exists" || bad "eval $c exists"; done
 
 step  "pb-triage --file uploads triage's own evidence to a GitLab row" skills/pb-triage/references/file.md 4 'Internal block lists.*## Evidence'
@@ -529,6 +528,21 @@ has   "pb-orchestrator: an on-demand session reads back its role and top 3 rules
 has   "pb-project-setup runs describe after start" skills/pb-project-setup/SKILL.md 'podbay-dev describe'
 
 has   "pb-project-setup runs the printed start lines exactly as printed" skills/pb-project-setup/SKILL.md 'exactly as printed.*never re-quote or rebuild'
+
+# T62 (2026-12-04): every MR shows visual evidence; no pictures, no merge.
+FIXED='Every MR shows visual evidence: a fix gets before/after screenshots, or a video or GIF; a feature gets pictures of its new screens and behaviour'
+has   "pb-mr step 7: visual evidence is required" skills/pb-mr/SKILL.md 'Visual evidence\*\* \(required'
+has   "pb-mr: the no-visual-evidence line with a reason" skills/pb-mr/SKILL.md 'no visual evidence: <reason>'
+has   "pb-mr: without evidence it does not open the MR" skills/pb-mr/SKILL.md 'Without it, pb-mr does not push or open the MR'
+lacks "pb-mr: no old flag-only rule for a bug MR" skills/pb-mr/SKILL.md 'if it has none, flag "no visual evidence"'
+has   "pb-orchestrator step 4: the visual evidence fixed line" skills/pb-orchestrator/SKILL.md "the fixed line \"$FIXED"
+has   "pb-fix worker brief: the visual evidence line" skills/pb-fix/references/worker.md "$FIXED"
+has   "contract: Visual evidence rule" reference/contract.md '^- Visual evidence: '
+has   "contract: no pictures, no merge, epic branches included" reference/contract.md 'No pictures, no merge, also into epic and integration branches'
+has   "mr-checklist item 6: the no-visual-evidence line" reference/mr-checklist.md 'no visual evidence: <reason>'
+lacks "mr-checklist item 6: no old bug-only rule" reference/mr-checklist.md 'is flagged "no visual evidence" and stays Draft'
+has   "review-3: the line on a visible change is a no" skills/pb-fix/references/review-3.md 'the line on a change a user can see -> \*\*no\*\*'
+has   "merge check names the visual evidence rule" scripts/pb-merge-check.sh 'contract, Visual evidence'
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
