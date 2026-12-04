@@ -9,6 +9,10 @@ Pod Bay-dev is the daily app: never stop, rebuild or reconfigure it. Every Local
 
 A plain Local build shares one service (`com.podbay-local.service`), settings folder and port 7881 with every other Local build: the last window opened restarts the service with its own binary, so windows and branches get mixed up. A variant `local-<suffix>` has its own service, settings (`~/.config/podbay-local-<suffix>`), port, discovery name, machine name (`<machine>-Local<SUFFIX>`) and title. The patch is applied only during the build and reversed after, so the checkout stays clean. Never commit it.
 
+## Sessions warning
+
+Until the app tags each tmux session with the environment that started it, a Local build lists, renames and resumes the tmux sessions of every other Pod Bay app on the machine, Pod Bay-dev's worker sessions included. Do not start a Local build while worker sessions run on this machine: run `podbay-dev ls` first (and `--on <machine>` for the machine you build on); if a worker session is running, stop and ask the user. Remove this section when the app keeps sessions per environment.
+
 ## Run
 
 1. Status first: `ps -axo pid,command | grep podbay | grep -v grep` and `lsof -nP -iTCP -sTCP:LISTEN | grep podbay`. Each variant's binary path shows its checkout.

@@ -210,7 +210,7 @@ has   "release checklist: pictures use the app's dark theme" reference/release-c
 has   "contract: the fix-check heading form" reference/contract.md 'Isolated fix-check, after round <k>, commit <sha7>, covers <base7>\.\.<sha7>'
 has   "contract: a fix-check is not a round" reference/contract.md 'fix-check does not count as a round'
 has   "contract: a fix-check that is not clean goes to a person" reference/contract.md 'not clean.*stops the merge.*person'
-has   "contract: a fix-check never stacks on a fix-check" reference/contract.md 'never on another fix-check'
+has   "contract: a second fix-check counts only on a clean first one" reference/contract.md 'counts only when the first one is clean and valid'
 has   "pb-review has a --fix-check mode" skills/pb-review/SKILL.md '--fix-check <base>\.\.<head>'
 has   "reviewer prompt: fix-check verdict line" reference/reviewer-prompt.md '\*\*Verdict: clean\.\*\*'
 has   "reviewer prompt: fix-check Reviewer line is not a head line" reference/reviewer-prompt.md 'fix-check <base7>\.\.<sha7>'
@@ -333,10 +333,9 @@ step  "pb-triage flags a bug with no visual evidence at gate 1" skills/pb-triage
 has   "pb-triage --verified refuses to file a bug with no visual evidence" skills/pb-triage/references/verified.md 'not filed: no visual evidence'
 has   "pb-triage --file refuses to file a bug with no visual evidence" skills/pb-triage/references/file.md 'A bug with none is not created.*not filed: no visual evidence'
 step  "pb-mr flags a bug MR with no visual evidence" skills/pb-mr/SKILL.md 7 'no visual evidence'
-step  "pb-mr flags a bug MR with no visual evidence" skills/pb-mr/SKILL.md 7 'flag "no visual evidence"'
 step  "pb-triage --verified checks visual evidence before the approval question" skills/pb-triage/references/verified.md 5 'no visual evidence'
 has   "batch review 3 needs visual evidence on a bug fix" skills/pb-fix/references/review-3.md 'no visual evidence'
-has   "MR checklist asks a bug MR for a screenshot, video or GIF" reference/mr-checklist.md 'bug fix.*screenshot, video or GIF'
+has   "MR checklist asks a fix for before/after screenshots, or a video or GIF" reference/mr-checklist.md 'fix \(issue labelled `bug`\) gets before/after screenshots, or a video or GIF'
 for c in triage-bug-evidence ci-docker-start; do [ -f "$ROOT/evals/$c/prompt.md" ] && [ -f "$ROOT/evals/$c/graders/criteria.md" ] && ok "eval $c exists" || bad "eval $c exists"; done
 
 step  "pb-triage --file uploads triage's own evidence to a GitLab row" skills/pb-triage/references/file.md 4 'Internal block lists.*## Evidence'
@@ -529,6 +528,43 @@ has   "pb-orchestrator: an on-demand session reads back its role and top 3 rules
 has   "pb-project-setup runs describe after start" skills/pb-project-setup/SKILL.md 'podbay-dev describe'
 
 has   "pb-project-setup runs the printed start lines exactly as printed" skills/pb-project-setup/SKILL.md 'exactly as printed.*never re-quote or rebuild'
+
+# T62 (2026-12-04): every MR shows visual evidence; no pictures, no merge.
+FIXED='Every MR shows visual evidence: a fix gets before/after screenshots, or a video or GIF; a feature gets pictures of its new screens and behaviour'
+has   "pb-mr step 7: visual evidence is required" skills/pb-mr/SKILL.md 'Visual evidence\*\* \(required'
+has   "pb-mr: the no-visual-evidence line with a reason" skills/pb-mr/SKILL.md 'no visual evidence: <reason>'
+has   "pb-mr: without evidence it does not open the MR" skills/pb-mr/SKILL.md 'Without it, pb-mr does not push or open the MR'
+lacks "pb-mr: no old flag-only rule for a bug MR" skills/pb-mr/SKILL.md 'if it has none, flag "no visual evidence"'
+has   "pb-orchestrator step 4: the visual evidence fixed line" skills/pb-orchestrator/SKILL.md "the fixed line \"$FIXED"
+has   "pb-fix worker brief: the visual evidence line" skills/pb-fix/references/worker.md "$FIXED"
+has   "contract: Visual evidence rule" reference/contract.md '^- Visual evidence: '
+has   "contract: no pictures, no merge, epic branches included" reference/contract.md 'No pictures, no merge, also into epic and integration branches'
+has   "mr-checklist item 6: the no-visual-evidence line" reference/mr-checklist.md 'no visual evidence: <reason>'
+lacks "mr-checklist item 6: no old bug-only rule" reference/mr-checklist.md 'is flagged "no visual evidence" and stays Draft'
+has   "review-3: the line on a visible change is a no" skills/pb-fix/references/review-3.md 'the line on a change a user can see -> \*\*no\*\*'
+has   "contract: the reason has three words or more" reference/contract.md 'reason of three different words or more'
+has   "pb-fix worker Test evidence: the full visual evidence rule" skills/pb-fix/references/worker.md 'visual evidence \(contract, Visual evidence\), taken by you'
+has   "pb-fix step 10: or the no-visual-evidence line" skills/pb-fix/SKILL.md 'or, for a change nobody can see, the line `no visual evidence: <reason>`'
+has   "merge check names the visual evidence rule" scripts/pb-merge-check.sh 'contract, Visual evidence'
+
+# T62: a fix-check chain: at most two clean fix-checks.
+has   "contract: at most two fix-checks per MR, in a chain" reference/contract.md 'At most two fix-checks per MR, in a chain'
+lacks "contract: no old one-fix-check rule" reference/contract.md 'One fix-check per MR: fix-checks of two commits fail'
+has   "mr-checklist: a second fix-check covers the first one's commit" reference/mr-checklist.md 'second fix-check.{0,80}covers `<first sha7>\.\.<sha7>`'
+
+# T62: no Local build while worker sessions run (the app sees every environment's tmux sessions).
+has   "pb-run: no Local build while workers run" skills/pb-run/SKILL.md 'Do not start a Local build while worker sessions run on this machine'
+has   "pb-run: check podbay-dev ls before a Local build" skills/pb-run/SKILL.md 'podbay-dev ls.{0,120}stop and ask'
+
+# T62 (2026-12-04): a session's description always shows its current task.
+has   "pb-orchestrator: describe at start, hand-over, resume and stop" skills/pb-orchestrator/SKILL.md 'at start \(step 3\), at every hand-over.{0,120}at resume.{0,80}at a stop'
+has   "pb-orchestrator: an idle or stopped session is Idle · last" skills/pb-orchestrator/SKILL.md '"Idle · last: <task>"'
+has   "pb-orchestrator brief: ask to be re-described on a task change" skills/pb-orchestrator/SKILL.md 'the fixed line "When your task changes.{0,80}ask `<your session title>` to re-describe you'
+has   "pb-fix worker brief: ask to be re-described on a task change" skills/pb-fix/references/worker.md 'When your task changes.{0,80}ask your orchestrator.{0,80} to re-describe you'
+has   "idle-sessions: describe Idle · last at a stop" reference/idle-sessions.md 'describe <uuid> "Idle · last: <task>"'
+has   "idle-sessions: describe the task at resume" reference/idle-sessions.md 'resume.{0,200}describe <uuid> "<task> · <branch>"'
+has   "pb-orchestrator rules: idle stop and resume describe the session" skills/pb-orchestrator/SKILL.md 'Idle sessions:.{0,250}describing it at the stop and at the resume'
+has   "pb-kickoff: describe each resumed session" skills/pb-kickoff/SKILL.md 'describe <uuid> "<task> · <branch>"'
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
