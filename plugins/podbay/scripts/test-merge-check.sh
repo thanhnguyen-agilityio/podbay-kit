@@ -33,6 +33,7 @@ mkdir -p .podbay/review .podbay/ci "$D/notes"; printf '.podbay/\n' >> .git/info/
 # Fake glab: MR 1 = head of fix/one into feat/epic; 2 = into main; 3 = sensitive (fix/two); 4 = sensitive with label; 5 = merged.
 mkdir -p "$D/bin"
 PIC="![after](/uploads/0123456789abcdef0123456789abcdef/after.png)"
+exec 3>&2 2>"$D/glab.err"
 cat > "$D/bin/glab" <<FAKE
 #!/bin/bash
 if [ "\$1 \$2" = "mr view" ]; then
@@ -67,20 +68,24 @@ if [ "\$1 \$2" = "mr view" ]; then
     48) echo '{"state":"opened","sha":"$HEAD_SHA","description":"- No visual evidence: refactor only, no screen change","target_branch":"feat/epic","labels":[]}' ;;
     49) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Before: ![b](https://example.com/b.png) and the line: see no visual evidence: none","target_branch":"feat/epic","labels":[]}' ;;
     60) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![a](https://evil.example/uploads/0123456789abcdef0123456789abcdef/a.png)","web_url":"https://gitlab.example/g/p/-/merge_requests/60","target_branch":"feat/epic","labels":[]}' ;;
-    61) echo '{"state":"opened","sha":"$HEAD_SHA","description":"```\\n![a](/uploads/0123456789abcdef0123456789abcdef/a.png)\\n```","web_url":"https://gitlab.example/g/p/-/merge_requests/61","target_branch":"feat/epic","labels":[]}' ;;
+    61) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`\`\`\\n![a](/uploads/0123456789abcdef0123456789abcdef/a.png)\\n\`\`\`","web_url":"https://gitlab.example/g/p/-/merge_requests/61","target_branch":"feat/epic","labels":[]}' ;;
     62) echo '{"state":"opened","sha":"$HEAD_SHA","description":"<!-- ![a](/uploads/0123456789abcdef0123456789abcdef/a.png) -->","web_url":"https://gitlab.example/g/p/-/merge_requests/62","target_branch":"feat/epic","labels":[]}' ;;
     63) echo '{"state":"opened","sha":"$HEAD_SHA","description":"[r](/uploads/0123456789abcdef0123456789abcdef/report.png.exe)","web_url":"https://gitlab.example/g/p/-/merge_requests/63","target_branch":"feat/epic","labels":[]}' ;;
     64) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: n/a","web_url":"https://gitlab.example/g/p/-/merge_requests/64","target_branch":"feat/epic","labels":[]}' ;;
     65) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: refactor","web_url":"https://gitlab.example/g/p/-/merge_requests/65","target_branch":"feat/epic","labels":[]}' ;;
     66) echo '{"state":"opened","sha":"$HEAD_SHA","description":"**no visual evidence**: tests only, no screen changes","web_url":"https://gitlab.example/g/p/-/merge_requests/66","target_branch":"feat/epic","labels":[]}' ;;
     67) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![a](/-/project/12/uploads/0123456789abcdef0123456789abcdef/after.png \"after the fix\")","web_url":"https://gitlab.example/g/p/-/merge_requests/67","target_branch":"feat/epic","labels":[]}' ;;
-    68) echo '{"state":"opened","sha":"$HEAD_SHA","description":"`![a](/uploads/0123456789abcdef0123456789abcdef/a.png)`","web_url":"https://gitlab.example/g/p/-/merge_requests/68","target_branch":"feat/epic","labels":[]}' ;;
-    69) echo '{"state":"opened","sha":"$HEAD_SHA","description":"```\\nno visual evidence: tests only, nothing on screen\\n```","web_url":"https://gitlab.example/g/p/-/merge_requests/69","target_branch":"feat/epic","labels":[]}' ;;
+    68) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`![a](/uploads/0123456789abcdef0123456789abcdef/a.png)\`","web_url":"https://gitlab.example/g/p/-/merge_requests/68","target_branch":"feat/epic","labels":[]}' ;;
+    69) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`\`\`\\nno visual evidence: tests only, nothing on screen\\n\`\`\`","web_url":"https://gitlab.example/g/p/-/merge_requests/69","target_branch":"feat/epic","labels":[]}' ;;
     70) echo '{"state":"opened","sha":"$HEAD_SHA","description":"- [x] no visual evidence: tests only, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
     71) echo '{"state":"opened","sha":"$HEAD_SHA","description":"1. no visual evidence: tests only, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
     72) echo '{"state":"opened","sha":"$HEAD_SHA","description":"## No visual evidence: CI change, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
     73) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: n/a n/a n/a","target_branch":"feat/epic","labels":[]}' ;;
     74) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: <reason> for tests","target_branch":"feat/epic","labels":[]}' ;;
+    75) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: refactor Vec<u8> helpers, tests only","target_branch":"feat/epic","labels":[]}' ;;
+    76) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`\`\`\\n![a](/uploads/0123456789abcdef0123456789abcdef/a.png)","target_branch":"feat/epic","labels":[]}' ;;
+    77) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`\`\`\\ncode\\n\`\`\`\\n![a](/uploads/0123456789abcdef0123456789abcdef/a.png)","target_branch":"feat/epic","labels":[]}' ;;
+    78) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Use \`code\` here. ![a](/uploads/0123456789abcdef0123456789abcdef/a.png)","target_branch":"feat/epic","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
@@ -89,6 +94,7 @@ fi
     if [ -f "$D/notes/\$n.p\$pg.json" ]; then cat "$D/notes/\$n.p\$pg.json"; elif [ "\$pg" = 1 ]; then cat "$D/notes/\$n.json" 2>/dev/null || echo '[]'; else echo '[]'; fi ;; projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
 exit 1
 FAKE
+exec 2>&3 3>&-
 chmod +x "$D/bin/glab"; export PATH="$D/bin:$PATH"
 
 review() { printf 'Findings: none.\nReviewer: fresh agent, claude-opus-5-5, 2026-11-21, head %s\n' "${1:0:7}" > .podbay/review/fix-one-2026-11-21-r1.md; }
@@ -130,6 +136,12 @@ mc 0 "the line as a numbered item: pass" 71 "--sha $HEAD_SHA"
 mc 0 "the line as a heading: pass" 72 "--sha $HEAD_SHA"
 mc 1 "the line with one word repeated: blocked" 73 "no visual evidence"
 mc 1 "the line with the placeholder plus words: blocked" 74 "no visual evidence"
+mc 0 "a reason with a generic type (Vec<u8>): pass" 75 "--sha $HEAD_SHA"
+mc 1 "a picture after an unclosed code fence: blocked" 76 "no visual evidence"
+mc 0 "a picture after a closed code fence: pass" 77 "--sha $HEAD_SHA"
+mc 0 "a picture after inline code on the same line: pass" 78 "--sha $HEAD_SHA"
+# The fake glab must print the descriptions with their backticks: no command substitution while it is written.
+grep -q 'command substitution' "$D/glab.err" 2>/dev/null && bad "fake glab written without shell errors" || ok "fake glab written without shell errors"
 review "$NET_SHA"
 mc 1 "review of another commit: blocked" 1 "no isolated review of head"
 review "$HEAD_SHA"

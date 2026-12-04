@@ -13,8 +13,8 @@
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
 #   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
 #   - the description shows visual evidence: a picture or video uploaded to GitLab (/uploads/<32 hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm),
-#     as a Markdown link or image, relative (/uploads/, /-/project/<id>/uploads/) or on the MR's own GitLab host, outside code and comments;
-#     or a line starting "no visual evidence: <reason>" with a reason of 3 different words or more, with no <placeholder> (contract, Visual evidence). Every MR, every target.
+#     as a Markdown link or image, relative (/uploads/, /-/project/<id>/uploads/) or on the MR's own GitLab host, outside code (an unclosed fence runs to the end) and comments;
+#     or a line starting "no visual evidence: <reason>" with a reason of 3 different words or more, not counting <placeholder> spans (contract, Visual evidence). Every MR, every target.
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
 # Then it prints the merge command, pinned to the head: glab mr merge <iid> -R <repo> --sha <head>.
 # Exit 0 pass, 1 a check failed, 2 bad usage or unreadable MR.
@@ -66,7 +66,7 @@ j = json.load(sys.stdin)
 d = j.get("description") or ""
 host = (urlparse(j.get("web_url") or "").hostname or "").lower()
 # Text in code or comments shows nothing: drop fenced blocks, inline code and HTML comments first.
-d = re.sub(r"(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", "", d)
+d = re.sub(r"(?ms)^[ \t]*(```|~~~).*?(?:^[ \t]*\1[^\n]*$|\Z)", "", d)
 d = re.sub(r"(?s)<!--.*?-->", "", d)
 d = re.sub(r"`[^`\n]*`", "", d)
 pic = False
@@ -83,9 +83,10 @@ for l in d.splitlines():
     if not m:
         continue
     r = m.group(1)
-    if re.search(r"<[^>]*>", r) or r.lower().strip(" .") in ("n/a", "na", "none", "tbd", "todo", "-", "x"):
+    if r.lower().strip(" .") in ("n/a", "na", "none", "tbd", "todo", "-", "x"):
         continue
-    if len({w.lower() for w in re.findall(r"[A-Za-z0-9]+", r)}) >= 3:
+    # A <placeholder> is not a reason: drop each <...> span, then count the words that are left.
+    if len({w.lower() for w in re.findall(r"[A-Za-z0-9]+", re.sub(r"<[^<>]*>", " ", r))}) >= 3:
         line = r; break
 print("pic" if pic else "line" if line else "none")' 2>/dev/null)"
 case "$ev" in
