@@ -5,7 +5,7 @@ Claude Code plugin marketplace (`podbay-kit`) with one plugin, `podbay`: skills,
 ## Commands
 - `claude plugin validate .` and `claude plugin validate plugins/podbay` : both must pass. Only the missing-icon/LICENSE warning is expected.
 - `bash plugins/podbay/scripts/test-pb-guard.sh` : the guard's tests; 324 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 483 pass, 0 fail (484 with `PB_PRIVATE_NAMES` set to a local list of private names).
+- `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 484 pass, 0 fail (485 with `PB_PRIVATE_NAMES` set to a local list of private names).
 - `bash plugins/podbay/scripts/test-pb-upload.sh` : `scripts/pb-upload.sh` (picture upload) with a fake `curl` and a fake token and host file in a temp HOME; never a real token; 89 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-ci.sh` : pb-ci's layout check (`skills/pb-ci/layout.sh`) on a fake `crates/` workspace and its in-container steps (`inner.sh`) with a fake `cargo`, and `entry.sh` with a fake `setpriv`; no Docker; 76 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-helpers.sh` : pb-ci's Docker start (`skills/pb-ci/docker-up.sh`), the window screenshot helper (`scripts/pb-shot.sh`) the tier 3 real-window check (`skills/pb-verify/ui-window-check.sh`) and the review round setting (`scripts/pb-review-rounds.sh`); 46 pass, 0 fail.

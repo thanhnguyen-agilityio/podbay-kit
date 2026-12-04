@@ -22,6 +22,6 @@ All must pass. If one fails, the session is reported, never stopped.
 
 ## Stop and resume
 
-- Stop: `podbay-dev stop <name>` (the conversation is kept), then `podbay-dev describe <uuid> "Idle · last: <task>"` (pb-orchestrator, step 3c). Log one line where `.podbay/orchestrator.md` says (time, name, why), else in `.podbay/orchestrator/idle.log`.
-- Resume when work comes: `podbay-dev start <project> <repo> --ws <ws> --resume latest` (`--on <machine>` for another machine), wait until it shows in `ListAgents`, run `podbay-dev describe <uuid> "<task> · <branch>"`, then brief it as usual.
+- Stop: `podbay-dev stop <name>` (the conversation is kept), then `podbay-dev describe <uuid> "Idle · last: <task>"` (pb-orchestrator, step 3c; the uuid from `podbay-dev ls`, taken before the stop; `--on <machine>` for another machine). Log one line where `.podbay/orchestrator.md` says (time, name, why), else in `.podbay/orchestrator/idle.log`.
+- Resume when work comes: `podbay-dev start <project> <repo> --ws <ws> --resume latest` (`--on <machine>` for another machine), wait until it shows in `ListAgents`, run `podbay-dev describe <uuid> "<task> · <branch>"` (the uuid from the `start` output or `podbay-dev ls`; `--on <machine>` for another machine), then brief it as usual.
 - This rule is the user's standing permission: a stop or resume under it needs no approval, also for a standing session you did not start. Any other stop of a session you did not start still needs the user's yes (pb-orchestrator, Rules).

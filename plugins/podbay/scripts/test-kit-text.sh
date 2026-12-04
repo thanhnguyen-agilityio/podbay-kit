@@ -553,13 +553,14 @@ has   "mr-checklist: a second fix-check covers the first one's commit" reference
 has   "pb-run: no Local build while workers run" skills/pb-run/SKILL.md 'Do not start a Local build while worker sessions run on this machine'
 has   "pb-run: check podbay-dev ls before a Local build" skills/pb-run/SKILL.md 'podbay-dev ls.{0,120}stop and ask'
 
-# T62 (Thanh, 2026-12-04): a session's description always shows its current task.
+# T62 (2026-12-04): a session's description always shows its current task.
 has   "pb-orchestrator: describe at start, hand-over, resume and stop" skills/pb-orchestrator/SKILL.md 'at start \(step 3\), at every hand-over.{0,120}at resume.{0,80}at a stop'
 has   "pb-orchestrator: an idle or stopped session is Idle · last" skills/pb-orchestrator/SKILL.md '"Idle · last: <task>"'
 has   "pb-orchestrator brief: ask to be re-described on a task change" skills/pb-orchestrator/SKILL.md 'the fixed line "When your task changes.{0,80}ask `<your session title>` to re-describe you'
-has   "pb-fix worker brief: ask to be re-described on a task change" skills/pb-fix/references/worker.md 'When your task changes.{0,80}ask .{0,40} to re-describe you'
+has   "pb-fix worker brief: ask to be re-described on a task change" skills/pb-fix/references/worker.md 'When your task changes.{0,80}ask your orchestrator.{0,80} to re-describe you'
 has   "idle-sessions: describe Idle · last at a stop" reference/idle-sessions.md 'describe <uuid> "Idle · last: <task>"'
 has   "idle-sessions: describe the task at resume" reference/idle-sessions.md 'resume.{0,200}describe <uuid> "<task> · <branch>"'
+has   "pb-orchestrator rules: idle stop and resume describe the session" skills/pb-orchestrator/SKILL.md 'Idle sessions:.{0,250}describing it at the stop and at the resume'
 has   "pb-kickoff: describe each resumed session" skills/pb-kickoff/SKILL.md 'describe <uuid> "<task> · <branch>"'
 
 echo "passed $pass, failed $fail"
