@@ -549,5 +549,9 @@ has   "contract: at most two fix-checks per MR, in a chain" reference/contract.m
 lacks "contract: no old one-fix-check rule" reference/contract.md 'One fix-check per MR: fix-checks of two commits fail'
 has   "mr-checklist: a second fix-check covers the first one's commit" reference/mr-checklist.md 'second fix-check.{0,80}covers `<first sha7>\.\.<sha7>`'
 
+# T62: no Local build while worker sessions run (the app sees every environment's tmux sessions).
+has   "pb-run: no Local build while workers run" skills/pb-run/SKILL.md 'Do not start a Local build while worker sessions run on this machine'
+has   "pb-run: check podbay-dev ls before a Local build" skills/pb-run/SKILL.md 'podbay-dev ls.{0,120}stop and ask'
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
