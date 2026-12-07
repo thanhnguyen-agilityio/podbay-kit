@@ -23,6 +23,8 @@ git switch -q -c fix/fc fix/one; echo a2 > src/ui/table.rs; git -c user.name=t -
 FIX_SHA="$(git rev-parse HEAD)"
 echo a3 > src/ui/table.rs; git -c user.name=t -c user.email=t@x commit -q -am fix2
 FIX2_SHA="$(git rev-parse HEAD)"
+echo a4 > src/ui/table.rs; git -c user.name=t -c user.email=t@x commit -q -am fix3
+FIX3_SHA="$(git rev-parse HEAD)"
 git switch -q -c fix/docs-fc fix/docs; echo f > docs/guide.md; git -c user.name=t -c user.email=t@x commit -q -am docsfix
 DFIX_SHA="$(git rev-parse HEAD)"
 git switch -q fix/one
@@ -30,37 +32,69 @@ mkdir -p .podbay/review .podbay/ci "$D/notes"; printf '.podbay/\n' >> .git/info/
 
 # Fake glab: MR 1 = head of fix/one into feat/epic; 2 = into main; 3 = sensitive (fix/two); 4 = sensitive with label; 5 = merged.
 mkdir -p "$D/bin"
+PIC="![after](/uploads/0123456789abcdef0123456789abcdef/after.png)"
+exec 3>&2 2>"$D/glab.err"
 cat > "$D/bin/glab" <<FAKE
 #!/bin/bash
 if [ "\$1 \$2" = "mr view" ]; then
   case "\$3" in
-    1) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    2) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"main","labels":[]}' ;;
-    3) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    4) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"feat/epic","labels":["human-reviewed"]}' ;;
-    5) echo '{"state":"merged","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    6) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["area:network","human-reviewed"]}' ;;
-    7) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    8) echo '{"state":"opened","sha":"feat/x","target_branch":"feat/epic","labels":[]}' ;;
-    10) echo '{"state":"opened","sha":"$DOCS_SHA","target_branch":"feat/epic","labels":[]}' ;;
-    13) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["needs-human"]}' ;;
-    14) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["pb::human-reviewed"]}' ;;
-    15) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":[]}' ;;
-    16) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"develop","labels":["human-reviewed"]}' ;;
-    17) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"main","labels":[]}' ;;
-    18) echo '{"state":"opened","sha":"$NET_SHA","target_branch":"main","labels":["human-reviewed"]}' ;;
-    11) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"develop","labels":[]}' ;;
-    12) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"fix/other-worker","labels":[]}' ;;
-    19) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
-    [23][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","target_branch":"feat/epic","labels":[]}' ;;
+    1) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    2) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"main","labels":[]}' ;;
+    3) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    4) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"feat/epic","labels":["human-reviewed"]}' ;;
+    5) echo '{"state":"merged","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    6) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":["area:network","human-reviewed"]}' ;;
+    7) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    8) echo '{"state":"opened","sha":"feat/x","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    10) echo '{"state":"opened","sha":"$DOCS_SHA","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    13) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":["needs-human"]}' ;;
+    14) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":["pb::human-reviewed"]}' ;;
+    15) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":[]}' ;;
+    16) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"develop","labels":["human-reviewed"]}' ;;
+    17) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"main","labels":[]}' ;;
+    18) echo '{"state":"opened","sha":"$NET_SHA","description":"$PIC","target_branch":"main","labels":["human-reviewed"]}' ;;
+    11) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"develop","labels":[]}' ;;
+    12) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"fix/other-worker","labels":[]}' ;;
+    19) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
+    [235][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
+    40) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
+    41) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Fixes the table. Tested by hand.","target_branch":"feat/epic","labels":[]}' ;;
+    42) echo '{"state":"opened","sha":"$HEAD_SHA","description":"## Test evidence\\nno visual evidence: tests only, nothing on screen changes","target_branch":"feat/epic","labels":[]}' ;;
+    43) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: <reason>","target_branch":"feat/epic","labels":[]}' ;;
+    44) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence:   ","target_branch":"feat/epic","labels":[]}' ;;
+    45) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Video: [fix](/uploads/0123456789abcdef0123456789abcdef/fix.mp4)","target_branch":"feat/epic","labels":[]}' ;;
+    46) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![after](https://gitlab.example/-/project/7/uploads/0123456789abcdef0123456789abcdef/after.GIF)","web_url":"https://gitlab.example/g/p/-/merge_requests/46","target_branch":"feat/epic","labels":[]}' ;;
+    47) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Log: [log](/uploads/0123456789abcdef0123456789abcdef/run.txt)","target_branch":"feat/epic","labels":[]}' ;;
+    48) echo '{"state":"opened","sha":"$HEAD_SHA","description":"- No visual evidence: refactor only, no screen change","target_branch":"feat/epic","labels":[]}' ;;
+    49) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Before: ![b](https://example.com/b.png) and the line: see no visual evidence: none","target_branch":"feat/epic","labels":[]}' ;;
+    60) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![a](https://evil.example/uploads/0123456789abcdef0123456789abcdef/a.png)","web_url":"https://gitlab.example/g/p/-/merge_requests/60","target_branch":"feat/epic","labels":[]}' ;;
+    61) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`\`\`\\n![a](/uploads/0123456789abcdef0123456789abcdef/a.png)\\n\`\`\`","web_url":"https://gitlab.example/g/p/-/merge_requests/61","target_branch":"feat/epic","labels":[]}' ;;
+    62) echo '{"state":"opened","sha":"$HEAD_SHA","description":"<!-- ![a](/uploads/0123456789abcdef0123456789abcdef/a.png) -->","web_url":"https://gitlab.example/g/p/-/merge_requests/62","target_branch":"feat/epic","labels":[]}' ;;
+    63) echo '{"state":"opened","sha":"$HEAD_SHA","description":"[r](/uploads/0123456789abcdef0123456789abcdef/report.png.exe)","web_url":"https://gitlab.example/g/p/-/merge_requests/63","target_branch":"feat/epic","labels":[]}' ;;
+    64) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: n/a","web_url":"https://gitlab.example/g/p/-/merge_requests/64","target_branch":"feat/epic","labels":[]}' ;;
+    65) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: refactor","web_url":"https://gitlab.example/g/p/-/merge_requests/65","target_branch":"feat/epic","labels":[]}' ;;
+    66) echo '{"state":"opened","sha":"$HEAD_SHA","description":"**no visual evidence**: tests only, no screen changes","web_url":"https://gitlab.example/g/p/-/merge_requests/66","target_branch":"feat/epic","labels":[]}' ;;
+    67) echo '{"state":"opened","sha":"$HEAD_SHA","description":"![a](/-/project/12/uploads/0123456789abcdef0123456789abcdef/after.png \"after the fix\")","web_url":"https://gitlab.example/g/p/-/merge_requests/67","target_branch":"feat/epic","labels":[]}' ;;
+    68) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`![a](/uploads/0123456789abcdef0123456789abcdef/a.png)\`","web_url":"https://gitlab.example/g/p/-/merge_requests/68","target_branch":"feat/epic","labels":[]}' ;;
+    69) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`\`\`\\nno visual evidence: tests only, nothing on screen\\n\`\`\`","web_url":"https://gitlab.example/g/p/-/merge_requests/69","target_branch":"feat/epic","labels":[]}' ;;
+    70) echo '{"state":"opened","sha":"$HEAD_SHA","description":"- [x] no visual evidence: tests only, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
+    71) echo '{"state":"opened","sha":"$HEAD_SHA","description":"1. no visual evidence: tests only, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
+    72) echo '{"state":"opened","sha":"$HEAD_SHA","description":"## No visual evidence: CI change, nothing on screen","target_branch":"feat/epic","labels":[]}' ;;
+    73) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: n/a n/a n/a","target_branch":"feat/epic","labels":[]}' ;;
+    74) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: <reason> for tests","target_branch":"feat/epic","labels":[]}' ;;
+    75) echo '{"state":"opened","sha":"$HEAD_SHA","description":"no visual evidence: refactor Vec<u8> helpers, tests only","target_branch":"feat/epic","labels":[]}' ;;
+    76) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`\`\`\\n![a](/uploads/0123456789abcdef0123456789abcdef/a.png)","target_branch":"feat/epic","labels":[]}' ;;
+    77) echo '{"state":"opened","sha":"$HEAD_SHA","description":"\`\`\`\\ncode\\n\`\`\`\\n![a](/uploads/0123456789abcdef0123456789abcdef/a.png)","target_branch":"feat/epic","labels":[]}' ;;
+    78) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Use \`code\` here. ![a](/uploads/0123456789abcdef0123456789abcdef/a.png)","target_branch":"feat/epic","labels":[]}' ;;
     *) exit 1 ;;
   esac
   exit 0
 fi
-[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[23][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
+[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[235][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
     if [ -f "$D/notes/\$n.p\$pg.json" ]; then cat "$D/notes/\$n.p\$pg.json"; elif [ "\$pg" = 1 ]; then cat "$D/notes/\$n.json" 2>/dev/null || echo '[]'; else echo '[]'; fi ;; projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
 exit 1
 FAKE
+exec 2>&3 3>&-
 chmod +x "$D/bin/glab"; export PATH="$D/bin:$PATH"
 
 review() { printf 'Findings: none.\nReviewer: fresh agent, claude-opus-5-5, 2026-11-21, head %s\n' "${1:0:7}" > .podbay/review/fix-one-2026-11-21-r1.md; }
@@ -76,6 +110,38 @@ ci "$HEAD_SHA" fail
 mc 1 "pb-ci failed on head: blocked" 1 "pb-ci failed"
 ci "$HEAD_SHA" pass
 mc 0 "review, pb-ci and head match: pass, pinned to the head" 1 "--sha $HEAD_SHA"
+# T62 (2026-12-04): every MR shows visual evidence, or the line "no visual evidence: <reason>".
+mc 1 "no description: blocked, no visual evidence" 40 "no visual evidence"
+mc 1 "description without a picture or the line: blocked" 41 "no visual evidence"
+mc 0 "the line no visual evidence with a reason: pass" 42 "--sha $HEAD_SHA"
+mc 1 "the line with the placeholder <reason>: blocked" 43 "no visual evidence"
+mc 1 "the line with an empty reason: blocked" 44 "no visual evidence"
+mc 0 "an uploaded video: pass" 45 "--sha $HEAD_SHA"
+mc 0 "an uploaded picture on a full GitLab URL, upper-case extension: pass" 46 "--sha $HEAD_SHA"
+mc 1 "an uploaded text file is not a picture: blocked" 47 "no visual evidence"
+mc 0 "the line in a list item, any case: pass" 48 "--sha $HEAD_SHA"
+mc 1 "a picture not uploaded to GitLab, and the words mid-line: blocked" 49 "no visual evidence"
+mc 1 "an upload path on another host: blocked" 60 "no visual evidence"
+mc 1 "a picture inside a code fence: blocked" 61 "no visual evidence"
+mc 1 "a picture inside an HTML comment: blocked" 62 "no visual evidence"
+mc 1 "a double extension (.png.exe): blocked" 63 "no visual evidence"
+mc 1 "the line with n/a as the reason: blocked" 64 "no visual evidence"
+mc 1 "the line with a one-word reason: blocked" 65 "no visual evidence"
+mc 0 "the line with the bold closing before the colon: pass" 66 "--sha $HEAD_SHA"
+mc 0 "a picture on the /-/project/<id>/uploads/ path with a title: pass" 67 "--sha $HEAD_SHA"
+mc 1 "a picture inside inline code: blocked" 68 "no visual evidence"
+mc 1 "the line inside a code fence: blocked" 69 "no visual evidence"
+mc 0 "the line as a ticked checklist item: pass" 70 "--sha $HEAD_SHA"
+mc 0 "the line as a numbered item: pass" 71 "--sha $HEAD_SHA"
+mc 0 "the line as a heading: pass" 72 "--sha $HEAD_SHA"
+mc 1 "the line with one word repeated: blocked" 73 "no visual evidence"
+mc 1 "the line with the placeholder plus words: blocked" 74 "no visual evidence"
+mc 0 "a reason with a generic type (Vec<u8>): pass" 75 "--sha $HEAD_SHA"
+mc 1 "a picture after an unclosed code fence: blocked" 76 "no visual evidence"
+mc 0 "a picture after a closed code fence: pass" 77 "--sha $HEAD_SHA"
+mc 0 "a picture after inline code on the same line: pass" 78 "--sha $HEAD_SHA"
+# The fake glab must print the descriptions with their backticks: no command substitution while it is written.
+grep -q 'command substitution' "$D/glab.err" 2>/dev/null && bad "fake glab written without shell errors" || ok "fake glab written without shell errors"
 review "$NET_SHA"
 mc 1 "review of another commit: blocked" 1 "no isolated review of head"
 review "$HEAD_SHA"
@@ -137,7 +203,7 @@ mc 1 "fix-check with findings: blocked, goes to a person" 23 "not clean"
 fc 24 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(printf '### Isolated review, round 2, commit %s, covers %s..%s\n\n**Verdict: clean.**' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}" "${FIX_SHA:0:7}")"
 mc 1 "a round note forged as a fix-check counts as neither: blocked" 24 "no isolated review of head"
 fc 25 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
-mc 1 "fix-check stacked on another fix-check: blocked" 25 "fix-check"
+mc 0 "fix-check chain: a second clean fix-check on the first one's commit: pass" 25 "isolated fix-check chain covers head"
 fc 26 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA")"
 mc 1 "fix-check after round 1 of 2 (not the last round): blocked" 26 "fix-check"
 fc 27 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
@@ -166,7 +232,25 @@ fc 27 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")"
 mc 1 "a saved fix-check report is not a review of the head" 27 "no isolated review of head"
 rm -f .podbay/review/fix-fc-2026-12-02-fc2.md
 fc 30 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(printf '### Isolated review, round 2, commit %s\nClean rebase of the round 2 review on %s; no code change (range-diff empty).' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
-mc 1 "a second fix-check after a carry-over note (one fix-check per MR): blocked" 30 "one fix-check"
+mc 0 "two fix-checks with a carry-over note between them: pass (the carry-over covers the second base)" 30 "isolated fix-check covers head"
+# T62: a fix-check chain: at most two clean fix-checks, the second covers <first commit>..<head>.
+ci "$FIX3_SHA" pass
+fc 50 "$FIX3_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")" "$(fcn 2 "$FIX2_SHA" "$FIX3_SHA")"
+mc 1 "a third fix-check in a chain: blocked" 50 "at most two fix-checks"
+fc 51 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a chain whose first fix-check has findings: blocked" 51 "not clean"
+fc 52 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a second fix-check with no first one on its base: blocked" 52 "fix-check"
+fc 53 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$NET_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a chain whose first fix-check has no round note on its base: blocked" 53 "fix-check"
+fc 54 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a chain whose fix-checks name different rounds: blocked" 54 "fix-check"
+fc 56 "$FIX2_SHA" "$(rnd 2 "$NET_SHA")" "$(fcn 2 "$NET_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a chain whose first base is not an earlier commit of the first fix: blocked" 56 "fix-check"
+fc 57 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(printf '## Isolated fix-check, after round 2, commit %s, covers %s..%s\n\n**Verdict: clean.**' "${FIX_SHA:0:7}" "${HEAD_SHA:0:7}" "${FIX2_SHA:0:7}")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA")"
+mc 1 "a chain whose first fix-check names another covers-end: blocked" 57 "fix-check"
+fc 55 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX2_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 0 "a fix-check of the head straight from the round still passes next to an older one" 55 "isolated fix-check covers head"
 fc 31 "$FIX_SHA" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(rnd 2 "$HEAD_SHA")"
 python3 -c 'import json,sys; print(json.dumps([{"body": "note %d" % i} for i in range(100)]))' > "$D/notes/31.p1.json"
 python3 -c 'import json,sys; print(json.dumps([{"body": sys.argv[1]}, {"body": sys.argv[2]}, {"body": sys.argv[3]}]))' "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" > "$D/notes/31.p2.json"

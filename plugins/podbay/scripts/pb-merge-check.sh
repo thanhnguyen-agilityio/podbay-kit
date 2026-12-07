@@ -7,9 +7,14 @@
 #   - an isolated review covers the head: a .podbay/review/*.md file whose "Reviewer:" line ends "head <sha prefix>",
 #     or an MR note headed "Isolated review, round <k>, commit <sha7>",
 #     or, after the last allowed round, a clean fix-check note "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>"
-#     whose base has a round <k> note (never a fix-check), and no fix-check on the MR that is not clean,
+#     whose base has a round <k> note, or a chain of two: a clean fix-check covering <first sha7>..<sha7> whose base is the
+#     commit of a first clean fix-check of the same round whose base has a round <k> note; at most two fix-checks per MR,
+#     and no fix-check on the MR that is not clean,
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
 #   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
+#   - the description shows visual evidence: a picture or video uploaded to GitLab (/uploads/<32 hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm),
+#     as a Markdown link or image, relative (/uploads/, /-/project/<id>/uploads/) or on the MR's own GitLab host, outside code (an unclosed fence runs to the end) and comments;
+#     or a line starting "no visual evidence: <reason>" with a reason of 3 different words or more, not counting <placeholder> spans (contract, Visual evidence). Every MR, every target.
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
 # Then it prints the merge command, pinned to the head: glab mr merge <iid> -R <repo> --sha <head>.
 # Exit 0 pass, 1 a check failed, 2 bad usage or unreadable MR.
@@ -52,6 +57,43 @@ elif ! pb_merge_ok "$target"; then
 else
   ok "target $target is an epic or feature integration branch (pb-targets.sh)"
 fi
+
+# Visual evidence (contract, Visual evidence): pic | line | none.
+ev="$(printf '%s' "$json" | python3 -c '
+import json, re, sys
+from urllib.parse import urlparse
+j = json.load(sys.stdin)
+d = j.get("description") or ""
+host = (urlparse(j.get("web_url") or "").hostname or "").lower()
+# Text in code or comments shows nothing: drop fenced blocks, inline code and HTML comments first.
+d = re.sub(r"(?ms)^[ \t]*(```|~~~).*?(?:^[ \t]*\1[^\n]*$|\Z)", "", d)
+d = re.sub(r"(?s)<!--.*?-->", "", d)
+d = re.sub(r"`[^`\n]*`", "", d)
+pic = False
+for m in re.finditer(r"\]\(\s*<?([^\s)<>]+?\.(?:png|jpe?g|gif|webp|mp4|mov|webm))>?(?=[\s)\"?#]|$)", d, re.I):
+    u = urlparse(m.group(1))
+    if u.scheme or u.netloc:
+        if u.scheme.lower() != "https" or (u.hostname or "").lower() != host or not host:
+            continue
+    if re.match(r"^(/[^/]+)*/uploads/[0-9a-f]{32}/[^/]+$", u.path, re.I) and (u.netloc or re.match(r"^/(uploads|-/project/\d+/uploads)/", u.path)):
+        pic = True; break
+line = None
+for l in d.splitlines():
+    m = re.match(r"^[\s>*_+-]*(?:\[[ xX]\]\s*|\d+[.)]\s*|#+\s*)?[*_]*no visual evidence[*_]*\s*:[*_]*\s*(.*?)[\s*_.]*$", l, re.I)
+    if not m:
+        continue
+    r = m.group(1)
+    if r.lower().strip(" .") in ("n/a", "na", "none", "tbd", "todo", "-", "x"):
+        continue
+    # A <placeholder> is not a reason: drop each <...> span, then count the words that are left.
+    if len({w.lower() for w in re.findall(r"[A-Za-z0-9]+", re.sub(r"<[^<>]*>", " ", r))}) >= 3:
+        line = r; break
+print("pic" if pic else "line" if line else "none")' 2>/dev/null)"
+case "$ev" in
+  pic)  ok "visual evidence: a picture or video uploaded to GitLab" ;;
+  line) ok "visual evidence: the line \"no visual evidence: <reason>\"" ;;
+  *)    fail "no visual evidence on MR !$iid: the description needs a picture or video uploaded to GitLab (pb-upload.sh), or a line \"no visual evidence: <reason>\" for a change nobody can see (contract, Visual evidence)" ;;
+esac
 
 light=0
 if git -C "$co" cat-file -e "$sha" 2>/dev/null && git -C "$co" rev-parse -q --verify "origin/$target" >/dev/null; then
@@ -122,24 +164,40 @@ for b in notes:
         rounds += [(int(k), s) for k, s in ROUND.findall(b)]
 if unclean:
     print("unclean", unclean[0]); sys.exit()
-if len({m.group(2)[:7] for m in fixes}) > 1:
+if len({m.group(2)[:7] for m in fixes}) > 2:
     print("multi"); sys.exit()
 if any(head.startswith(s) for _, s in rounds):
     print("round"); sys.exit()
 why = ""
+def full(x):
+    r = git("rev-parse", "-q", "--verify", x + "^{commit}")
+    return r.stdout.strip() if r.returncode == 0 else ""
+def earlier(base, of):
+    return bool(base) and base != of and git("merge-base", "--is-ancestor", base, of).returncode == 0
+def covered(k, base):
+    return any(rk == k and base.startswith(rs) for rk, rs in rounds)
 for m in fixes:
     k, c, b, c2 = int(m.group(1)), m.group(2), m.group(3), m.group(4)
     if not (head.startswith(c) and head.startswith(c2)):
         continue
     if k != last:
         why = "it is after round %d, but the last allowed round is %d" % (k, last); continue
-    r = git("rev-parse", "-q", "--verify", b + "^{commit}")
-    base = r.stdout.strip()
-    if r.returncode != 0 or not base or base == head or git("merge-base", "--is-ancestor", base, head).returncode != 0:
+    base = full(b)
+    if not earlier(base, head):
         why = "its base %s is not an earlier commit of the head" % b; continue
-    if not any(rk == k and base.startswith(rs) for rk, rs in rounds):
-        why = "no round %d note covers its base %s (a fix-check never stacks on a fix-check)" % (k, b); continue
-    print("fixcheck", k, b); sys.exit()
+    if covered(k, base):
+        print("fixcheck", k, b); sys.exit()
+    # A chain: a first clean fix-check whose commit is this base, and whose own base has a round <k> note.
+    why = "no round %d note covers its base %s, and no clean fix-check of %s comes first" % (k, b, b)
+    for m1 in fixes:
+        if m1 is m or full(m1.group(2)) != base or m1.group(2)[:7] != m1.group(4)[:7]:
+            continue
+        if int(m1.group(1)) != k:
+            why = "the fix-checks of the chain name rounds %s and %d" % (m1.group(1), k); continue
+        base1 = full(m1.group(3))
+        if not earlier(base1, base) or not covered(k, base1):
+            why = "the first fix-check of the chain (%s) has no round %d note on an earlier base" % (m1.group(2)[:7], k); continue
+        print("chain", k, m1.group(3)[:7], b[:7]); sys.exit()
 print("badfix " + why if why else "none")
 ' "$sha" "${last:-2}" "$co" 2>/dev/null)"
 nv="${nv:-none}"
@@ -151,13 +209,15 @@ if [ "$nv" = unreadable ]; then
 elif [ "${nv%% *}" = unclean ]; then
   fail "a fix-check (commit ${nv#unclean }) is not clean (needs exactly one line \"Verdict: clean\"): stop, a person decides (contract, Rounds)"
 elif [ "$nv" = multi ]; then
-  fail "the MR has fix-checks of more than one commit: one fix-check per MR (contract, Rounds); a person decides"
+  fail "the MR has fix-checks of more than two commits: at most two fix-checks per MR, in a chain (contract, Rounds); a person decides"
 elif [ -n "$rev_shas" ] && covers $rev_shas; then
   ok "isolated review covers head $s7 (.podbay/review)"
 elif [ "$nv" = round ]; then
   ok "isolated review covers head $s7 (MR note)"
 elif [ "${nv%% *}" = fixcheck ]; then
   set -- $nv; ok "isolated fix-check covers head $s7 (after round $2, the last allowed, from $3)"
+elif [ "${nv%% *}" = chain ]; then
+  set -- $nv; ok "isolated fix-check chain covers head $s7 (after round $2, the last allowed: $3, then $4, then the head)"
 elif [ "${nv%% *}" = badfix ]; then
   fail "the fix-check of head $s7 does not count: ${nv#badfix }"
 else

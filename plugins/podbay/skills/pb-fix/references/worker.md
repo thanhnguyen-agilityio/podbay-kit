@@ -6,6 +6,8 @@ Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply onl
 
 ## Rules
 - Upload screenshots to GitLab with pb-upload.sh (bash ${CLAUDE_PLUGIN_ROOT}/scripts/pb-upload.sh <file>), after masking personal data (machine names, emails, user names) and saying so in the MR text; any other upload route still needs the person's yes in the session's own window, even for invented data. pb-guard asks for every other route; if nobody answers, leave the pictures out and say so in the work log.
+- Every MR shows visual evidence: a fix gets before/after screenshots, or a video or GIF; a feature gets pictures of its new screens and behaviour; only a change nobody can see (tests, CI, refactor) carries the line `no visual evidence: <reason>` instead. No pictures, no merge.
+- When your task changes (a new ticket, branch or MR), ask your orchestrator (`<session title>`, the session that briefed you) to re-describe you; do not wait for the next brief.
 - Smallest change that meets the issue's Expected section. No unrelated refactors, new dependencies, or formatting churn. **Never run `cargo fmt` or `rustfmt`**; match the surrounding style.
 - No code comments: write clear code; source is the truth. Add no code comments (the only exception: a `// SAFETY:` comment right before each `unsafe`) and no ADRs (contract, Code).
 - **Scope change** after the plan: follow `references/decisions.md` "Scope change".
@@ -59,7 +61,7 @@ Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply onl
 - Follow-ups: up to 3, each a child task of this issue by default, a new issue only when it does not belong under it (`references/decisions.md` "Follow-ups"; contract, New work items) and add `Refs #<f>`. Set the work log's **Result** to the MR link and follow-ups.
 - `## Test evidence`, only results from commands you ran:
   - each gate on the final commit with its result line (e.g. `test result: ok. 250 passed`);
-  - for a bug fix (issue labelled `bug`): at least one screenshot, video or GIF of the fixed behavior, taken by you (contract, Screenshots), uploaded and embedded;
+  - visual evidence (contract, Visual evidence), taken by you (contract, Screenshots), uploaded and embedded: for a fix (issue labelled `bug`), before/after screenshots, or a video or GIF of the fixed behavior; for a feature, pictures of its new screens and behaviour; for a change nobody can see, the line `no visual evidence: <reason>` instead;
   - new or changed tests, and the fail-on-develop proof (command and the failing assertion) in a `<details>` block;
   - "No CI configured; gates ran locally";
   - review 1 and 2 verdicts and what was fixed;
