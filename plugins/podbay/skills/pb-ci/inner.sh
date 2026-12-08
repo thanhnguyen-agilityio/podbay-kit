@@ -85,9 +85,9 @@ tests test --workspace --lib --bins --no-fail-fast
 tests smoke -p podbay-bin --test smoke
 
 # Integration tests that exist on some branches only: each runs when its file is in the checkout, in its own crate.
-[ -e "$SRC/crates/core/tests/clone_https.rs" ] && tests clone-https -p podbay-core --test clone_https
-[ -e "$SRC/crates/harness/tests/access.rs" ] && tests access -p podbay-harness --test access
-[ -e "$SRC/crates/ui/tests/design_system.rs" ] && tests design-system -p podbay-ui --test design_system
+if [ -e "$SRC/crates/core/tests/clone_https.rs" ]; then tests clone-https -p podbay-core --test clone_https; fi
+if [ -e "$SRC/crates/harness/tests/access.rs" ]; then tests access -p podbay-harness --test access; fi
+if [ -e "$SRC/crates/ui/tests/design_system.rs" ]; then tests design-system -p podbay-ui --test design_system; fi
 
 # Mesh tests: real peer processes and tmux, in podbay-cli, never with --workspace.
 if [ "${SKIP_MESH:-0}" = 1 ]; then echo "PBCI mesh skipped 0 reason=--skip-mesh"
