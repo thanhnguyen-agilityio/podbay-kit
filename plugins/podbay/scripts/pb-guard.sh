@@ -25,7 +25,8 @@
 #      endpoint, `glab release create` without files, a curl POST to an API URL built from a variable.
 #      Exception (9b): the exact command `bash <this plugin>/scripts/pb-upload.sh <file> [project]` passes quietly when
 #      the script's own --check accepts the file; any other command naming pb-upload.sh asks; any command naming the
-#      upload token file or host file is blocked.
+#      upload token file or host file is blocked. (9c) A command naming pb-upload.sh with ; && || |, a for, while or
+#      until loop, or a $ or backtick is blocked, and the message prints the one form to copy.
 # Compound commands are split on && || ; | & and newlines; each piece is checked. Parsing is loose and errs toward blocking.
 # A bare `git push` (or `git push <remote> HEAD`) is checked against the target checkout's current branch.
 # Not enforced: wrappers (bash script.sh, eval), python calls to the API, and curl to the API other than uploads.
@@ -453,6 +454,15 @@ J="${J%\\}"
 #    read only by the script: any command that names it, or the host file (a rewritten host would receive the token), is blocked. Not caught: a path built with quotes or globs
 #    (`pb-up""load-token`), or a session's own script; the real limits are the per-machine token and its file mode.
 case "$J" in *pb-upload-token*|*pb-upload-host*) block "The upload token and host files (pb-upload-token, pb-upload-host) are read only by pb-upload.sh, and only the person changes them. Do not read, copy, list or write them; run bash <plugin>/scripts/pb-upload.sh <picture in .podbay/> to upload." ;; esac
+# 9c. pb-upload.sh (as its own file name) in a compound command is blocked, not asked: ; && || |, a for, while or until
+#    loop, or any $ or backtick (variable or command substitution). The exact form has none of these, so it still passes.
+UPW='(^|[^A-Za-z0-9_-])pb-upload\.sh'
+UPLOOP='(^|[[:space:];&|(`])(for[[:space:]]+([A-Za-z_][A-Za-z0-9_]*[[:space:]]+in([[:space:]]|$)|\(\()|(while|until)[[:space:]].*[[:space:];]do([[:space:]]|$))'
+if [[ "$J" =~ $UPW ]]; then
+  case "$J" in *';'*|*'&&'*|*'|'*|*'$'*|*'`'*) UPBAD=1 ;; *) UPBAD=0 ;; esac
+  [[ "$J" =~ $UPLOOP ]] && UPBAD=1
+  [ "$UPBAD" = 1 ] && block "Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional). No loop, chain (; && ||), pipe, \$ variable or command substitution."
+fi
 if printf '%s' "$J" | grep -Fq 'pb-upload.sh'; then
   UPS="$HERE/pb-upload.sh"; LDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   UPRE='^bash ([A-Za-z0-9._/-]+) ([A-Za-z0-9._/-]+)( ([A-Za-z0-9._/-]+))?$'

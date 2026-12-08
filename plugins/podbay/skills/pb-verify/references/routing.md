@@ -42,7 +42,7 @@ Only after the first approval (step 6a). Text body comes from a file; the podbay
 
 ### GitLab
 
-1. Media: Upload screenshots to GitLab with pb-upload.sh (bash <plugin>/scripts/pb-upload.sh <file>), after masking personal data (machine names, emails, user names) and saying so in the MR text; any other upload route still needs the person's yes in the session's own window, even for invented data. Use the expanded `${CLAUDE_PLUGIN_ROOT}` path for `<plugin>`; run it once per file and take the printed markdown.
+1. Media: Upload screenshots to GitLab with pb-upload.sh (bash <plugin>/scripts/pb-upload.sh <file>), after masking personal data (machine names, emails, user names) and saying so in the MR text; any other upload route still needs the person's yes in the session's own window, even for invented data. Run pb-upload.sh alone, one file per command, with the literal path (no loop, chain, pipe or $ variable); mask emails, names and machine names before upload. Use the expanded `${CLAUDE_PLUGIN_ROOT}` path for `<plugin>`; run it once per file and take the printed markdown.
    - On any failure (or a video, or a file over 5 MB), do not retry and do not switch to curl or tokens: use Chrome for media (below), which needs the person's yes first.
 2. Put the returned markdown links into a copy of the approved draft: `<scratchpad>/mr-comment-final.md`. Rerun both scans on it.
 3. Show the final file and this command, wait for yes, then run it:
