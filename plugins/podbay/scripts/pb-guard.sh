@@ -450,20 +450,45 @@ J="${J%\\}"
 # 9b. pb-upload.sh, the plugin's own script, is the one quiet upload route. Only the exact command
 #    `bash <this plugin's scripts>/pb-upload.sh <file> [project]` passes: single spaces, unquoted plain characters, the
 #    script path equal to this plugin's own file (not a copy), no prefix, no second command, and the file accepted by the
-#    script's own `--check`. Any other command that names pb-upload goes to the prompt (ask_upload). The token file is
+#    script's own `--check`. Any other command that names pb-upload.sh (also with quotes or backslashes inside the
+#    name, e.g. pb-upload'.sh') goes to the prompt (ask_upload). The token file is
 #    read only by the script: any command that names it, or the host file (a rewritten host would receive the token), is blocked. Not caught: a path built with quotes or globs
 #    (`pb-up""load-token`), or a session's own script; the real limits are the per-machine token and its file mode.
 case "$J" in *pb-upload-token*|*pb-upload-host*) block "The upload token and host files (pb-upload-token, pb-upload-host) are read only by pb-upload.sh, and only the person changes them. Do not read, copy, list or write them; run bash <plugin>/scripts/pb-upload.sh <picture in .podbay/> to upload." ;; esac
-# 9c. pb-upload.sh (as its own file name) in a compound command is blocked, not asked: ; && || |, a for, while or until
-#    loop, or any $ or backtick (variable or command substitution). The exact form has none of these, so it still passes.
-UPW='(^|[^A-Za-z0-9_-])pb-upload\.sh'
+# 9c. pb-upload.sh RUN in a compound command is blocked, not asked: ; && || | &, a second line, a for, while or until
+#    loop, or any $ or backtick (variable or command substitution). Names are matched on a copy with quotes and
+#    backslashes removed (UN), so pb-upload'.sh', pb-upload\.sh and pb-up""load.sh count. "Run" means: bash/sh/zsh/dash/
+#    ksh (any path, any options, or `<`) then a path ending in /pb-upload.sh; that path as a command word (start, after
+#    a separator or after do, then, else, xargs, env, sudo, exec, source, ., -exec and similar); assigned to a variable;
+#    the name with a pipe into a shell, or with $( ` <( >(. When unsure, it counts as run. A command that only names
+#    the script as an argument (grep, cat ... | head, git add ... && git commit) is not blocked here; 9b asks. The exact
+#    form has none of these, so it still passes; a trailing newline on it is dropped first.
+# (bash 3.2 does not match $'..' inside ${var//pattern/}, so the newline strings are held in variables.)
+UNLC=$'\n'; UBSNL=$'\\\n'
+UJN="${J//"$UBSNL"/}"; UJN="${UJN%"$UNLC"}"
+UN="${UJN//\'/}"; UN="${UN//\"/}"; UN="${UN//\\/}"
+UNL="${UN//"$UNLC"/;}"
+UPP='([^[:space:];&|<>()`]*/)?pb-upload\.sh([[:space:];&|<>()`]|$)'
+UPRUN1="(^|[[:space:];&|(\`{])([^[:space:];&|]*/)?(ba|z|da|k)?sh([[:space:]]+-[^[:space:]]*)*[[:space:]]+(<[[:space:]]*)?$UPP"
+UPRUN2="(^|[;&|(\`{!])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*$UPP"
+UPRUN3="(^|[[:space:];&|(\`{])(do|then|else|xargs|env|sudo|doas|nice|nohup|timeout|time|exec|command|builtin|source|\.|-exec|-execdir|-ok|parallel|watch|eval)([[:space:]][^;&|]*)?[[:space:]]$UPP"
+UPRUN4="(^|[[:space:];&|(\`{])[A-Za-z_][A-Za-z0-9_]*=[^[:space:];&|]*pb-upload\.sh"
+UPPIPESH='\|[[:space:]]*([^[:space:];&|]*/)?(ba|z|da|k)?sh([[:space:]]|$)'
 UPLOOP='(^|[[:space:];&|(`])(for[[:space:]]+([A-Za-z_][A-Za-z0-9_]*[[:space:]]+in([[:space:]]|$)|\(\()|(while|until)[[:space:]].*[[:space:];]do([[:space:]]|$))'
-if [[ "$J" =~ $UPW ]]; then
-  case "$J" in *';'*|*'&&'*|*'|'*|*'$'*|*'`'*) UPBAD=1 ;; *) UPBAD=0 ;; esac
-  [[ "$J" =~ $UPLOOP ]] && UPBAD=1
-  [ "$UPBAD" = 1 ] && block "Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional). No loop, chain (; && ||), pipe, \$ variable or command substitution."
+UPW='(^|[^A-Za-z0-9_-])pb-upload\.sh'
+UPRUN=0
+if [[ "$UN" =~ $UPW ]]; then
+  if [[ "$UNL" =~ $UPRUN1 ]] || [[ "$UNL" =~ $UPRUN2 ]] || [[ "$UNL" =~ $UPRUN3 ]] || [[ "$UNL" =~ $UPRUN4 ]] ||
+     [[ "$UNL" =~ $UPPIPESH ]]; then UPRUN=1; fi
+  case "$UN" in *'$('*|*'`'*|*'<('*|*'>('*) UPRUN=1 ;; esac
 fi
-if printf '%s' "$J" | grep -Fq 'pb-upload.sh'; then
+if [ "$UPRUN" = 1 ]; then
+  UJ="${UJN//>&/}"; UJ="${UJ//<&/}"; UJ="${UJ//&>/}"
+  case "$UJ" in *';'*|*'&'*|*'|'*|*'$'*|*'`'*|*"$UNLC"*) UPBAD=1 ;; *) UPBAD=0 ;; esac
+  [[ "$J" =~ $UPLOOP ]] && UPBAD=1
+  [ "$UPBAD" = 1 ] && block "Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional). No loop, chain (; && || & or a second line), pipe, \$ variable or command substitution."
+fi
+if printf '%s' "$UN" | grep -Fq 'pb-upload.sh'; then
   UPS="$HERE/pb-upload.sh"; LDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   UPRE='^bash ([A-Za-z0-9._/-]+) ([A-Za-z0-9._/-]+)( ([A-Za-z0-9._/-]+))?$'
   UPPROJ='^([0-9]+|[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)+)$'

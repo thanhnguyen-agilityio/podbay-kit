@@ -381,8 +381,8 @@ check block "pb-upload: second command after ;" "bash $UPS .podbay/shot.png; ech
 check block "pb-upload: second command after &&" "bash $UPS .podbay/shot.png && echo done"
 check block "pb-upload: piped" "bash $UPS .podbay/shot.png | cat"
 check ask   "pb-upload: redirected" "bash $UPS .podbay/shot.png > $D/out"
-check ask   "pb-upload: background" "bash $UPS .podbay/shot.png &"
-check ask   "pb-upload: second command on a new line" "bash $UPS .podbay/shot.png
+check block "pb-upload: background" "bash $UPS .podbay/shot.png &"
+check block "pb-upload: second command on a new line" "bash $UPS .podbay/shot.png
 echo done"
 check block "pb-upload: command substitution in the file" "bash $UPS \$(echo .podbay/shot.png)"
 check block "pb-upload: variable in the file" "F=.podbay/shot.png; bash $UPS \$F"
@@ -427,6 +427,31 @@ check block "pb-upload: \$(...) substitution" "bash $UPS \$(ls .podbay/shots/a.p
 check block "pb-upload: backtick substitution" "bash $UPS \`ls .podbay/shots/a.png\`"
 check block "pb-upload: \${VAR} in the project" "bash $UPS .podbay/shots/a.png \${PROJ}"
 PERM=bypassPermissions check block "pb-upload: chain in bypass mode is blocked with the copy form" "bash $UPS .podbay/shots/a.png; echo done"
+# 0.14.7: a quoted or escaped script name, a newline or & chain, and a script run by xargs, a pipe to a shell or source
+# are blocked; a command that only names the script as an argument is not hard-blocked (it asks).
+check block "pb-upload: loop with a quoted '.sh'" "for f in .podbay/shots/*.png; do bash ${UPS%.sh}'.sh' \$f; done"
+check block "pb-upload: loop with an escaped \\.sh" "for f in .podbay/shots/*.png; do bash ${UPS%.sh}\\.sh \$f; done"
+check block "pb-upload: loop with a double-quoted name" "for f in .podbay/shots/*.png; do bash ${UPS%pb-upload.sh}\"pb-upload.sh\" \$f; done"
+check block "pb-upload: loop with an empty quote in the name" "for f in .podbay/shots/*.png; do bash ${UPS%load.sh}\"\"load.sh \$f; done"
+check ask   "pb-upload: single command with a quoted '.sh'" "bash ${UPS%.sh}'.sh' .podbay/shot.png"
+check ask   "pb-upload: single command with an escaped \\.sh" "bash ${UPS%.sh}\\.sh .podbay/shot.png"
+check ask   "pb-upload: single command with a double-quoted name" "bash ${UPS%pb-upload.sh}\"pb-upload.sh\" .podbay/shot.png"
+check ask   "pb-upload: single command with an empty quote in the name" "bash ${UPS%load.sh}\"\"load.sh .podbay/shot.png"
+check block "pb-upload: newline chain of two uploads" "bash $UPS .podbay/shots/a.png
+bash $UPS .podbay/shot.png"
+check block "pb-upload: & chain of two uploads" "bash $UPS .podbay/shots/a.png & bash $UPS .podbay/shot.png"
+check allow "pb-upload: exact form with a trailing newline" "bash $UPS .podbay/shots/a.png
+"
+check ask   "pb-upload: exact form split by a line continuation still asks" "bash $UPS \\
+.podbay/shots/a.png"
+check block "pb-upload: xargs -n1 bash" "ls .podbay/shots/*.png | xargs -n1 bash $UPS"
+check block "pb-upload: xargs runs the script directly" "ls .podbay/shots/*.png | xargs -n1 $UPS"
+check block "pb-upload: script piped to bash" "cat $UPS | bash -s .podbay/shot.png"
+check block "pb-upload: script sourced in a chain" "source $UPS; echo done"
+check block "pb-upload: script run directly after cd" "cd .podbay && $UPS shot.png"
+check ask   "pb-upload: grep for the name, piped to head" "grep -n pb-upload.sh README.md | head"
+check ask   "pb-upload: git add the script then commit" "git add plugins/podbay/scripts/pb-upload.sh && git commit -m x"
+check ask   "pb-upload: cat the script, piped to head" "cat $UPS | head"
 MSG_RE="pb-upload-token"
 check block "pb-upload: the token block still comes first in a loop" "for f in a; do cat ~/.config/pb-upload-token; bash $UPS \$f; done"
 MSG_RE=""
