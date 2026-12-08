@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.14.7 - 2026-12-08
+
+- `pb-ci` runs the integration test files it skipped and rejected with exit 3 ("new integration test file"): `crates/core/tests/clone_https.rs`, `crates/harness/tests/access.rs` and `crates/ui/tests/design_system.rs`. `inner.sh` adds the steps `clone-https`, `access` and `design-system` (`cargo test --locked -p <crate> --test <name>`, never `--workspace`), each only when its file is in the checkout, so main, develop and older branches still run. `layout.sh` allows the three paths. The cache clean-up also removes their test binaries.
+
 ## podbay 0.14.6 - 2026-12-08
 
 - `pb-guard` blocks (no longer asks) any command that names `pb-upload.sh` with `;`, `&&`, `||`, `|`, a `for`, `while` or `until` loop, or a `$` or backtick (variable or command substitution); the message prints the one form to copy: `bash <plugin>/scripts/pb-upload.sh .podbay/shots/<file>.png <group>/<project>`. The exact single form still passes quietly; other forms still ask; the token and host file block still comes first.

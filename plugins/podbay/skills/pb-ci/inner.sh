@@ -30,8 +30,11 @@ if [ "$(cat "$stamp" 2>/dev/null)" != "$now" ]; then
   # checkout: remove them all (podbay-*, their libs, the mesh and smoke test binaries), never the other crates.
   d="$TGT/debug"
   rm -rf "$d"/podbay* "$d"/deps/podbay* "$d"/deps/libpodbay* "$d"/deps/mesh-* "$d"/deps/smoke-* \
+    "$d"/deps/clone_https-* "$d"/deps/access-* "$d"/deps/design_system-* \
     "$d"/.fingerprint/podbay* "$d"/.fingerprint/mesh-* "$d"/.fingerprint/smoke-* "$d"/build/podbay* \
-    "$d"/incremental/podbay* "$d"/incremental/mesh-* "$d"/incremental/smoke-*
+    "$d"/.fingerprint/clone_https-* "$d"/.fingerprint/access-* "$d"/.fingerprint/design_system-* \
+    "$d"/incremental/podbay* "$d"/incremental/mesh-* "$d"/incremental/smoke-* \
+    "$d"/incremental/clone_https-* "$d"/incremental/access-* "$d"/incremental/design_system-*
 fi
 # The shipped program only: the default member is crates/bin (cargo build --workspace would turn on the dev apps' test switches).
 step build cargo build --locked
@@ -80,6 +83,11 @@ tests test --workspace --lib --bins --no-fail-fast
 
 # The shipped binary itself: starts, says its version, hands commands to the command line.
 tests smoke -p podbay-bin --test smoke
+
+# Integration tests that exist on some branches only: each runs when its file is in the checkout, in its own crate.
+[ -e "$SRC/crates/core/tests/clone_https.rs" ] && tests clone-https -p podbay-core --test clone_https
+[ -e "$SRC/crates/harness/tests/access.rs" ] && tests access -p podbay-harness --test access
+[ -e "$SRC/crates/ui/tests/design_system.rs" ] && tests design-system -p podbay-ui --test design_system
 
 # Mesh tests: real peer processes and tmux, in podbay-cli, never with --workspace.
 if [ "${SKIP_MESH:-0}" = 1 ]; then echo "PBCI mesh skipped 0 reason=--skip-mesh"

@@ -19,9 +19,9 @@ for f in rust-toolchain rust-toolchain.toml src/lib.rs src/main.rs; do [ -e "$c/
 has Cargo.toml '[workspace]'
 has Cargo.toml 'members = ["crates/*"]'
 has Cargo.toml 'default-members = ["crates/bin"]'
-# inner.sh runs the integration tests smoke and mesh by name and the unit tests with --lib --bins: a new tests/*.rs would never run.
+# inner.sh runs these integration tests by name and the unit tests with --lib --bins: a new tests/*.rs would never run.
 while IFS= read -r t; do
-  case "$t" in crates/bin/tests/smoke.rs|crates/cli/tests/mesh.rs) ;; *) bad+=("new integration test file $t: inner.sh does not run it; add a step") ;; esac
+  case "$t" in crates/bin/tests/smoke.rs|crates/cli/tests/mesh.rs|crates/core/tests/clone_https.rs|crates/harness/tests/access.rs|crates/ui/tests/design_system.rs) ;; *) bad+=("new integration test file $t: inner.sh does not run it; add a step") ;; esac
 done < <(cd "$c" && find crates -mindepth 3 -maxdepth 3 -path '*/tests/*.rs' 2>/dev/null | sort)
 has Cargo.toml 'edition = "2024"'
 hasnt Cargo.toml '^rust-version'
