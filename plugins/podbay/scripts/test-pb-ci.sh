@@ -67,6 +67,8 @@ mkfix "$F"; mkdir -p "$F/src"; : > "$F/src/lib.rs"; expect "layout: a root src/ 
 
 mkfix "$F"; : > "$F/crates/core/tests/new_one.rs" 2>/dev/null || { mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/new_one.rs"; }
 expect "layout: a new integration test file nobody runs" 3 "$F" 'crates/core/tests/new_one\.rs'
+mkfix "$F"; for f in core/tests/clone_https harness/tests/access ui/tests/design_system; do mkdir -p "$F/crates/${f%/*}"; : > "$F/crates/$f.rs"; done
+expect "layout: the clone_https, access and design_system test files are allowed" 0 "$F"
 mkfix "$F"; mkdir -p "$F/crates/core/tests/fixtures"; : > "$F/crates/core/tests/fixtures/x.txt"; expect "layout: test fixtures are not test files" 0 "$F"
 mkfix "$F"; rm "$F/crates/bin/build.rs";       expect "layout: bin build.rs gone" 3 "$F" 'missing crates/bin/build\.rs'
 mkfix "$F"; rm "$F/Cargo.lock";                expect "layout: Cargo.lock gone" 3 "$F" 'missing Cargo\.lock'
@@ -123,6 +125,20 @@ want_call "inner: the mesh test alone, in podbay-cli" "test --locked -p podbay-c
 ! grep -qE -- '^cargo test --locked --bins$|-p podbay( |$)|clean -p podbay ' "$D/calls" && ok "inner: no call of the old single-crate form" || bad "inner: old single-crate form still used"
 for s in build clippy clippy-app test smoke mesh; do want_line "inner: PBCI $s pass" "^PBCI $s pass"; done
 want_line "inner: clippy all-targets is info" "^PBCI clippy-all-targets info"
+
+! grep -qE -- '--test (clone_https|access|design_system)$' "$D/calls" && ok "inner: no step for an integration test file the checkout lacks" || bad "inner: ran a test file the checkout lacks"
+withint() { # withint <name...>: the fixture gets these files, in git; run_inner uses it as /src
+  rm -rf "$D/src" "$D/tgt"; SHA="$(gitfix "$D/src")"; for f in "$@"; do mkdir -p "$D/src/crates/${f%/*}"; : > "$D/src/crates/$f.rs"; done
+  git -C "$D/src" add -A; git -C "$D/src" -c user.name=t -c user.email=t@t.invalid commit -q -m ints; SHA="$(git -C "$D/src" rev-parse HEAD)"
+  mkdir -p "$D/tgt/debug/deps" "$D/tgt/debug/.fingerprint" "$D/tgt/debug/build" "$D/tgt/debug/incremental"; : > "$D/calls"
+  ( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" bash "$SK/inner.sh" ) >"$D/io" 2>&1
+}
+withint core/tests/clone_https harness/tests/access ui/tests/design_system >/dev/null 2>&1
+want_call "inner: clone_https runs in podbay-core when the file exists" "test --locked -p podbay-core --test clone_https"
+want_call "inner: access runs in podbay-harness when the file exists" "test --locked -p podbay-harness --test access"
+want_call "inner: design_system runs in podbay-ui when the file exists" "test --locked -p podbay-ui --test design_system"
+for s in clone-https access design-system; do want_line "inner: PBCI $s pass" "^PBCI $s pass"; done
+! grep -E -- '--test (clone_https|access|design_system)' "$D/calls" | grep -q -- '--workspace' && ok "inner: the new test files never run with --workspace" || bad "inner: a new test file runs with --workspace"
 
 rc="$(run_inner FAKE_FAIL='clippy' FAKE_FAIL_TEST=x)"
 [ "$rc" = 0 ] && ok "inner: a failing test name does not touch clippy" || bad "inner: clippy affected (rc=$rc)"
