@@ -2,6 +2,11 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.14.6 - 2026-12-08
+
+- `pb-guard` blocks (no longer asks) any command that names `pb-upload.sh` with `;`, `&&`, `||`, `|`, a `for`, `while` or `until` loop, or a `$` or backtick (variable or command substitution); the message prints the one form to copy: `bash <plugin>/scripts/pb-upload.sh .podbay/shots/<file>.png <group>/<project>`. The exact single form still passes quietly; other forms still ask; the token and host file block still comes first.
+- Every skill that uploads pictures (pb-mr, pb-review, pb-run, pb-verify and its routing and installed references, pb-orchestrator brief, pb-fix and its worker brief, pb-triage verified and file) says: run pb-upload.sh alone, one file per command, with the literal path; mask emails, names and machine names first. `pb-upload.sh` usage shows one correct example.
+
 ## podbay 0.14.5 - 2026-12-04
 
 - A session's description always shows its current task (pb-orchestrator step 3c): `podbay-dev describe <uuid> "<task> · <branch>"` at start, hand-over and resume, `"Idle · last: <task>"` at a stop or when done with no next task; idle-sessions and pb-kickoff follow. The worker briefs ask the worker to request a re-describe when its task changes.

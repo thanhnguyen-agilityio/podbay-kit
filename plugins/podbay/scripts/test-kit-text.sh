@@ -502,6 +502,15 @@ has   "installed.md carries the upload line" skills/pb-verify/references/install
 has   "pb-triage verified.md carries the upload line" skills/pb-triage/references/verified.md "$UPL"
 has   "pb-triage file.md carries the upload line" skills/pb-triage/references/file.md "$UPL"
 has   "contract names pb-upload.sh" reference/contract.md 'pb-upload\.sh'
+# 0.14.6: one upload per command, literal path (pb-guard blocks loops, chains, pipes and $).
+UPONE='Run pb-upload\.sh alone, one file per command, with the literal path \(no loop, chain, pipe or \$ variable\); mask emails, names and machine names before upload\.'
+for f in skills/pb-mr/SKILL.md skills/pb-review/SKILL.md skills/pb-run/SKILL.md skills/pb-verify/SKILL.md \
+         skills/pb-verify/references/routing.md skills/pb-verify/references/installed.md skills/pb-orchestrator/SKILL.md \
+         skills/pb-fix/SKILL.md skills/pb-fix/references/worker.md skills/pb-triage/references/verified.md \
+         skills/pb-triage/references/file.md; do
+  has "$f carries the one-upload-per-command line" "$f" "$UPONE"
+done
+has   "pb-orchestrator brief carries the one-upload-per-command line" skills/pb-orchestrator/SKILL.md "[Bb]rief.*$UPONE"
 lacks "no upload command with glab api or a token header file is left in skill text" reference/preflight.md 'PRIVATE-TOKEN|glab config get token'
 lacks "routing.md has no glab api uploads command" skills/pb-verify/references/routing.md 'glab api -X POST projects/<id>/uploads'
 lacks "verified.md has no glab api uploads command" skills/pb-triage/references/verified.md 'glab api -X POST projects/<id>/uploads'

@@ -2,6 +2,7 @@
 # Upload one picture from <repo>/.podbay/ to GitLab and print the markdown the API returns.
 # Usage: pb-upload.sh <file> [project]   (project: numeric id or group/name; default: from the origin remote)
 #        pb-upload.sh --check <file>     (file rules only: no token, no host, no network)
+# Example (run it alone, one file per command, literal path): bash <plugin>/scripts/pb-upload.sh .podbay/shots/login.png group/project
 # Reads the host from ~/.config/pb-upload-host and the token from ~/.config/pb-upload-token (one line each, mode 600,
 # owned by you). The token goes to curl only through its config on stdin: never argv, environment, temp files or output.
 # Every error is one line on stderr starting "pb-upload: ", exit 1, nothing on stdout.
@@ -25,7 +26,7 @@ trap 'rm -rf "$TMP"' EXIT
 trap 'exit 1' HUP INT TERM
 
 die() { printf 'pb-upload: %s\n' "$1" >&2; exit 1; }
-usage() { die "usage: pb-upload.sh <file> [project] | pb-upload.sh --check <file>"; }
+usage() { die "usage: pb-upload.sh <file> [project] | pb-upload.sh --check <file>; example, alone, one file per command: bash <plugin>/scripts/pb-upload.sh .podbay/shots/login.png group/project"; }
 
 # picture_check <file> <ext>: size, magic bytes and trailer of a .png .jpg .jpeg or .gif.
 picture_check() {
