@@ -19,10 +19,33 @@ for f in rust-toolchain rust-toolchain.toml src/lib.rs src/main.rs; do [ -e "$c/
 has Cargo.toml '[workspace]'
 has Cargo.toml 'members = ["crates/*"]'
 has Cargo.toml 'default-members = ["crates/bin"]'
-# inner.sh runs these integration tests by name and the unit tests with --lib --bins: a new tests/*.rs would never run.
+# The crates the image was checked for (main and develop on 2026-12-09). A new crate may need system libraries the
+# image lacks, and that fails deep in the build: stop here instead. Add it after checking the Dockerfile.
+KNOWN_CRATES=" bin cli console core craftpad design egui-ext gallery harness model prototype service sink ui "
+for d in "$c"/crates/*/; do
+  [ -d "$d" ] || continue
+  x="${d%/}"; x="${x##*/}"
+  case "$KNOWN_CRATES" in *" $x "*) ;; *) bad+=("new crate crates/$x: add it to KNOWN_CRATES in skills/pb-ci/layout.sh after checking that the Dockerfile has the system libraries it needs") ;; esac
+done
+# inner.sh runs every crates/<dir>/tests/<name>.rs as `-p <package> --test <name>` (smoke and mesh in their own steps),
+# with the package name read from crates/<dir>/Cargo.toml, and the unit tests with --lib --bins. Each test file must
+# have a crate with a [package] name, a name cargo accepts as a test target, and one step name of its own.
+pkg() { awk '/^\[/{p=($0=="[package]")} p&&/^name *= *"/{sub(/^name *= *"/,""); sub(/".*$/,""); print; exit}' "$1" 2>/dev/null; }
+seen=" setup volumes build clippy clippy_app clippy_all_targets test smoke mesh "
 while IFS= read -r t; do
-  case "$t" in crates/bin/tests/smoke.rs|crates/cli/tests/mesh.rs|crates/core/tests/clone_https.rs|crates/harness/tests/access.rs|crates/ui/tests/design_system.rs) ;; *) bad+=("new integration test file $t: inner.sh does not run it; add a step") ;; esac
+  case "$t" in crates/bin/tests/smoke.rs|crates/cli/tests/mesh.rs) continue ;; esac
+  dir="${t#crates/}"; dir="${dir%%/*}"; n="${t##*/}"; n="${n%.rs}"; p="$(pkg "$c/crates/$dir/Cargo.toml")"
+  if ! printf '%s' "$p" | grep -Eq '^[a-z][a-z0-9_-]*$'; then bad+=("test file $t: crates/$dir has no Cargo.toml with a [package] name (moved or missing?)")
+  elif ! printf '%s' "$n" | grep -Eq '^[a-z][a-z0-9_]*$'; then bad+=("test file $t: its name is not a cargo test target name (a-z, 0-9, _)")
+  # Its step name must not repeat another step's, and its stale-binary cleanup (<name>-<hash>) must not hit a dependency's.
+  elif printf '%s' "$seen" | grep -qF " $n "; then bad+=("test file $t: its name is a pb-ci step name or another crate's test name; rename it")
+  elif grep -Eq "^name = \"${n//_/[-_]}\"$" "$c/Cargo.lock" 2>/dev/null; then bad+=("test file $t: a Cargo.lock package has the same name, so pb-ci's cleanup would remove that crate's cache; rename it")
+  fi
+  seen+="$n "
 done < <(cd "$c" && find crates -mindepth 3 -maxdepth 3 -path '*/tests/*.rs' 2>/dev/null | sort)
+# A test as a folder (tests/<name>/main.rs) is a cargo target too, and inner.sh runs none.
+while IFS= read -r t; do bad+=("new integration test folder ${t%/main.rs}: inner.sh does not run it; add a step"); done \
+  < <(cd "$c" && find crates -mindepth 4 -maxdepth 4 -path '*/tests/*/main.rs' 2>/dev/null | sort)
 has Cargo.toml 'edition = "2024"'
 hasnt Cargo.toml '^rust-version'
 hasnt Cargo.toml '^\[\[bin\]\]'

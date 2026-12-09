@@ -28,6 +28,7 @@ eframe = { version = "0.37.0", default-features = false, features = ["glow", "de
 egui_kittest = { version = "0.37.0", features = ["wgpu", "snapshot"] }
 EOF
   : > "$d/Cargo.lock"
+  printf '[package]\nname = "podbay-core"\n' > "$d/crates/core/Cargo.toml"
   printf '[package]\nname = "podbay-bin"\n[[bin]]\nname = "podbay"\npath = "src/main.rs"\n' > "$d/crates/bin/Cargo.toml"
   printf '[package]\nname = "podbay-cli"\n' > "$d/crates/cli/Cargo.toml"
   printf 'fn main() {}\n' > "$d/crates/bin/src/main.rs"
@@ -65,9 +66,44 @@ mkfix "$F"; sed -i.bak 's/"glow", //' "$F/Cargo.toml";   expect "layout: eframe 
 mkfix "$F"; sed -i.bak 's/edition = "2024"/edition = "2021"/' "$F/Cargo.toml"; expect "layout: edition changed" 3 "$F" 'edition'
 mkfix "$F"; mkdir -p "$F/src"; : > "$F/src/lib.rs"; expect "layout: a root src/ crate comes back" 3 "$F" 'src'
 
-mkfix "$F"; : > "$F/crates/core/tests/new_one.rs" 2>/dev/null || { mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/new_one.rs"; }
-expect "layout: a new integration test file nobody runs" 3 "$F" 'crates/core/tests/new_one\.rs'
-mkfix "$F"; for f in core/tests/clone_https harness/tests/access ui/tests/design_system; do mkdir -p "$F/crates/${f%/*}"; : > "$F/crates/$f.rs"; done
+crate() { # crate <fixture> <dir> <package name>: a crate folder with its Cargo.toml
+  mkdir -p "$1/crates/$2/tests"; printf '[package]\nname = "%s"\nversion = "0.1.0"\n' "$3" > "$1/crates/$2/Cargo.toml"; }
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/new_one.rs"
+expect "layout: a new core integration test file is allowed (inner.sh runs every crates/*/tests/*.rs)" 0 "$F"
+mkfix "$F"; crate "$F" harness podbay-harness; : > "$F/crates/harness/tests/new_one.rs"
+expect "layout: a new integration test file in another crate is allowed" 0 "$F"
+mkfix "$F"; crate "$F" craftpad craftpad; : > "$F/crates/craftpad/tests/launch.rs"
+expect "layout: a new crate with its own package name and a test is allowed (develop's craftpad)" 0 "$F"
+# The known-crate list: a crate folder not on it stops pb-ci (its system libraries may be missing from the image).
+mkfix "$F"; crate "$F" newbie podbay-newbie
+expect "layout: an unknown new crate stops pb-ci" 3 "$F" 'new crate crates/newbie'
+mkfix "$F"; crate "$F" newbie podbay-newbie; : > "$F/crates/newbie/tests/t.rs"
+expect "layout: the message says to add it to the known-crate list and check the Dockerfile" 3 "$F" 'KNOWN_CRATES.*Dockerfile'
+mkfix "$F"; for c in console craftpad design egui-ext gallery harness model prototype service sink; do crate "$F" "$c" "podbay-$c"; done
+expect "layout: every crate on main and develop today is known" 0 "$F"
+mkfix "$F"; mkdir -p "$F/crates/net/tests"; : > "$F/crates/net/tests/peer.rs"
+expect "layout: a test in a crate folder with no Cargo.toml (moved or missing)" 3 "$F" 'crates/net'
+mkfix "$F"; crate "$F" net podbay-net; printf '[lib]\nname = "x"\n' > "$F/crates/net/Cargo.toml"; : > "$F/crates/net/tests/peer.rs"
+expect "layout: a test in a crate whose Cargo.toml has no [package] name" 3 "$F" 'crates/net'
+mkfix "$F"; crate "$F" harness podbay-harness; crate "$F" ui podbay-ui; : > "$F/crates/harness/tests/launch.rs"; : > "$F/crates/ui/tests/launch.rs"
+expect "layout: the same test name in two crates (one step name each)" 3 "$F" 'launch'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/bad-name.rs"
+expect "layout: a test file whose name is not a test target name" 3 "$F" 'bad-name\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/log.rs"; printf '[[package]]\nname = "log"\nversion = "0.4.0"\n' > "$F/Cargo.lock"
+expect "layout: a test named like a Cargo.lock package (its cleanup would hit that crate)" 3 "$F" 'log\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/tokio_util.rs"; printf '[[package]]\nname = "tokio-util"\n' > "$F/Cargo.lock"
+expect "layout: a test named like a hyphenated package" 3 "$F" 'tokio_util\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/smoke.rs"
+expect "layout: a test named like a pb-ci step" 3 "$F" 'smoke\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/setup.rs"
+expect "layout: a test named setup (the PBCI setup marker)" 3 "$F" 'setup\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/foo.rs"; printf '[[package]]\nname = "foo-bar"\n' > "$F/Cargo.lock"
+expect "layout: a test whose name only starts a package name is allowed (the cleanup matches exact names)" 0 "$F"
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/pull_https.rs"; printf '[[package]]\nname = "pull"\n[[package]]\nname = "https-x"\n' > "$F/Cargo.lock"
+expect "layout: other package names do not block a test" 0 "$F"
+mkfix "$F"; mkdir -p "$F/crates/core/tests/peer"; : > "$F/crates/core/tests/peer/main.rs"
+expect "layout: a directory test (tests/<name>/main.rs) nobody runs" 3 "$F" 'test folder crates/core/tests/peer'
+mkfix "$F"; crate "$F" harness podbay-harness; crate "$F" ui podbay-ui; for f in core/tests/clone_https harness/tests/access ui/tests/design_system; do mkdir -p "$F/crates/${f%/*}"; : > "$F/crates/$f.rs"; done
 expect "layout: the clone_https, access and design_system test files are allowed" 0 "$F"
 mkfix "$F"; mkdir -p "$F/crates/core/tests/fixtures"; : > "$F/crates/core/tests/fixtures/x.txt"; expect "layout: test fixtures are not test files" 0 "$F"
 mkfix "$F"; rm "$F/crates/bin/build.rs";       expect "layout: bin build.rs gone" 3 "$F" 'missing crates/bin/build\.rs'
@@ -128,13 +164,24 @@ want_line "inner: clippy all-targets is info" "^PBCI clippy-all-targets info"
 
 ! grep -qE -- '--test (clone_https|access|design_system)$' "$D/calls" && ok "inner: no step for an integration test file the checkout lacks" || bad "inner: ran a test file the checkout lacks"
 withint() { # withint <name...>: the fixture gets these files, in git; run_inner uses it as /src
-  rm -rf "$D/src" "$D/tgt"; SHA="$(gitfix "$D/src")"; for f in "$@"; do mkdir -p "$D/src/crates/${f%/*}"; : > "$D/src/crates/$f.rs"; done
+  rm -rf "$D/src" "$D/tgt"; SHA="$(gitfix "$D/src")"; for f in "$@"; do mkdir -p "$D/src/crates/${f%/*}"; : > "$D/src/crates/$f.rs"
+    c="${f%%/*}"; [ -e "$D/src/crates/$c/Cargo.toml" ] || { pk="podbay-$c"; [ "$c" = craftpad ] && pk=craftpad; printf '[package]\nname = "%s"\n' "$pk" > "$D/src/crates/$c/Cargo.toml"; }; done
   git -C "$D/src" add -A; git -C "$D/src" -c user.name=t -c user.email=t@t.invalid commit -q -m ints; SHA="$(git -C "$D/src" rev-parse HEAD)"
   mkdir -p "$D/tgt/debug/deps" "$D/tgt/debug/.fingerprint" "$D/tgt/debug/build" "$D/tgt/debug/incremental"; : > "$D/calls"
   ( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" bash "$SK/inner.sh" ) >"$D/io" 2>&1
 }
 withint core/tests/clone_https harness/tests/access ui/tests/design_system >/dev/null 2>&1
 want_call "inner: clone_https runs in podbay-core when the file exists" "test --locked -p podbay-core --test clone_https"
+withint core/tests/clone_https core/tests/pull_https >/dev/null 2>&1
+want_call "inner: every crates/core/tests/*.rs runs in podbay-core (pull_https, no kit change)" "test --locked -p podbay-core --test pull_https"
+want_call "inner: clone_https still runs next to pull_https" "test --locked -p podbay-core --test clone_https"
+want_line "inner: PBCI pull-https pass" "^PBCI pull-https pass"
+! grep -E -- '--test (clone_https|pull_https)' "$D/calls" | grep -q -- '--workspace' && ok "inner: core test files never run with --workspace" || bad "inner: a core test file runs with --workspace"
+withint craftpad/tests/launch >/dev/null 2>&1
+want_call "inner: a new crate's test runs under its own package (-p craftpad)" "test --locked -p craftpad --test launch"
+want_line "inner: PBCI launch pass" "^PBCI launch pass"
+[ "$(grep -c -- '--test smoke$' "$D/calls")" = 1 ] && [ "$(grep -c -- '--test mesh$' "$D/calls")" = 1 ] && ok "inner: smoke and mesh run once each, in their own steps" || bad "inner: smoke or mesh ran more than once"
+withint core/tests/clone_https harness/tests/access ui/tests/design_system >/dev/null 2>&1
 want_call "inner: access runs in podbay-harness when the file exists" "test --locked -p podbay-harness --test access"
 want_call "inner: design_system runs in podbay-ui when the file exists" "test --locked -p podbay-ui --test design_system"
 for s in clone-https access design-system; do want_line "inner: PBCI $s pass" "^PBCI $s pass"; done
@@ -173,6 +220,27 @@ gone=1; for f in podbay podbay.d deps/podbay_core-abc deps/libpodbay_ui-abc.rlib
 [ $gone = 1 ] && ok "inner: a new checkout or commit removes every podbay crate, the binary and the test binaries" || bad "inner: stale podbay artifacts are kept"
 { [ -e "$T/deps/serde-keep" ] && [ -e "$T/.fingerprint/serde-keep" ]; } && ok "inner: other crates' artifacts are kept" || bad "inner: other crates' artifacts were removed"
 [ "$(cat "$D/tgt/.pbci-last")" = "/co $SHA" ] && ok "inner: the last-build stamp is updated" || bad "inner: the last-build stamp is not updated"
+# Every core test file's binaries are removed too, also one the kit does not name (pull_https).
+rm -rf "$D/src" "$D/tgt"; SHA="$(gitfix "$D/src")"; mkdir -p "$D/src/crates/core/tests"; : > "$D/src/crates/core/tests/pull_https.rs"
+git -C "$D/src" add -A; git -C "$D/src" -c user.name=t -c user.email=t@t.invalid commit -q -m pull; SHA="$(git -C "$D/src" rev-parse HEAD)"
+T="$D/tgt/debug"; for f in deps/pull_https-0123456789abcdef .fingerprint/pull_https-0123456789abcdef incremental/pull_https-2; do mkdir -p "$(dirname "$T/$f")"; : > "$T/$f"; done
+mkdir -p "$T/build"; echo "/other oldsha" > "$D/tgt/.pbci-last"
+( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" SKIP_MESH=1 bash "$SK/inner.sh" ) >"$D/io" 2>&1
+gone=1; for f in deps/pull_https-0123456789abcdef .fingerprint/pull_https-0123456789abcdef incremental/pull_https-2; do [ -e "$T/$f" ] && { gone=0; echo "  still there: $f"; }; done
+[ $gone = 1 ] && ok "inner: a new checkout removes the binaries of every core test file (pull_https)" || bad "inner: stale core test binaries are kept"
+# A workspace crate without the podbay- prefix (craftpad) and its test binaries are removed too; a dependency whose name
+# only starts the same way (craftpad-x) is kept.
+rm -rf "$D/src" "$D/tgt"; SHA="$(gitfix "$D/src")"; mkdir -p "$D/src/crates/craftpad/tests"; printf '[package]\nname = "craftpad"\n' > "$D/src/crates/craftpad/Cargo.toml"; : > "$D/src/crates/craftpad/tests/launch.rs"
+git -C "$D/src" add -A; git -C "$D/src" -c user.name=t -c user.email=t@t.invalid commit -q -m craftpad; SHA="$(git -C "$D/src" rev-parse HEAD)"
+T="$D/tgt/debug"; H=0123456789abcdef
+GONE="deps/libcraftpad-$H.rlib deps/craftpad-$H deps/launch-$H .fingerprint/craftpad-$H .fingerprint/launch-$H build/craftpad-$H incremental/craftpad-x1 incremental/launch-x2"
+KEEP="deps/craftpad_x-$H deps/libcraftpad_x-$H.rlib .fingerprint/craftpad-x-$H build/craftpad-x-$H"
+for f in $GONE $KEEP; do mkdir -p "$(dirname "$T/$f")"; : > "$T/$f"; done; echo "/other oldsha" > "$D/tgt/.pbci-last"
+( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" SKIP_MESH=1 bash "$SK/inner.sh" ) >"$D/io" 2>&1
+gone=1; for f in $GONE; do [ -e "$T/$f" ] && { gone=0; echo "  still there: $f"; }; done
+[ $gone = 1 ] && ok "inner: a new checkout removes a non-podbay workspace crate (craftpad) and its test binaries" || bad "inner: stale craftpad artifacts are kept"
+kept=1; for f in $KEEP; do [ -e "$T/$f" ] || { kept=0; echo "  removed: $f"; }; done
+[ $kept = 1 ] && ok "inner: a dependency whose name starts like a workspace crate (craftpad-x) is kept" || bad "inner: a dependency's artifacts were removed"
 
 # the same checkout and commit again: nothing is removed
 : > "$T/deps/podbay_core-abc"; : > "$T/deps/mesh-abc"

@@ -22,6 +22,13 @@ if ! flock -n 9; then
   echo "=== lock: another pb-ci run is using the shared target volume; waiting up to 30 min"
   if ! flock -w 1800 9; then echo "PBCI build fail 0 locked:another-pb-ci-run-still-running"; exit 1; fi
 fi
+# pkg <Cargo.toml>: the [package] name. ws_names: every workspace crate's package name and every tests/*.rs name.
+pkg() { awk '/^\[/{p=($0=="[package]")} p&&/^name *= *"/{sub(/^name *= *"/,""); sub(/".*$/,""); print; exit}' "$1" 2>/dev/null; }
+ws_names() {
+  local m t
+  for m in "$SRC"/crates/*/Cargo.toml; do [ -e "$m" ] && pkg "$m"; done
+  for t in "$SRC"/crates/*/tests/*.rs; do [ -e "$t" ] && { t="${t##*/}"; echo "${t%.rs}"; }; done
+}
 stamp="$TGT/.pbci-last"; now="${PBCI_CHECKOUT:-?} ${PBCI_SHA:-?}"
 if [ "$(cat "$stamp" 2>/dev/null)" != "$now" ]; then
   echo "=== cache: last build was '$(cat "$stamp" 2>/dev/null || echo none)'; removing every podbay crate, its binaries and test binaries"
@@ -35,6 +42,16 @@ if [ "$(cat "$stamp" 2>/dev/null)" != "$now" ]; then
     "$d"/.fingerprint/clone_https-* "$d"/.fingerprint/access-* "$d"/.fingerprint/design_system-* \
     "$d"/incremental/podbay* "$d"/incremental/mesh-* "$d"/incremental/smoke-* \
     "$d"/incremental/clone_https-* "$d"/incremental/access-* "$d"/incremental/design_system-*
+  # Every workspace crate (also one without the podbay- prefix) and every crates/*/tests/*.rs binary, by exact name:
+  # deps and incremental use the name with _ for -, .fingerprint and build the name and a 16-hex hash. A dependency
+  # whose name only starts the same way is kept.
+  for x in $(ws_names); do
+    u="${x//-/_}"
+    rm -rf "$d"/deps/"$u"-* "$d"/deps/lib"$u"-* "$d"/incremental/"$u"-*
+    for f in "$d"/.fingerprint/"$x"-* "$d"/build/"$x"-*; do
+      [[ "${f##*/}" =~ ^${x}-[0-9a-f]{16}$ ]] && rm -rf "$f"
+    done
+  done
 fi
 # The shipped program only: the default member is crates/bin (cargo build --workspace would turn on the dev apps' test switches).
 step build cargo build --locked
@@ -85,9 +102,15 @@ tests test --workspace --lib --bins --no-fail-fast
 tests smoke -p podbay-bin --test smoke
 
 # Integration tests that exist on some branches only: each runs when its file is in the checkout, in its own crate.
-if [ -e "$SRC/crates/core/tests/clone_https.rs" ]; then tests clone-https -p podbay-core --test clone_https; fi
-if [ -e "$SRC/crates/harness/tests/access.rs" ]; then tests access -p podbay-harness --test access; fi
-if [ -e "$SRC/crates/ui/tests/design_system.rs" ]; then tests design-system -p podbay-ui --test design_system; fi
+# Every crates/<dir>/tests/<name>.rs runs on its own, in its crate's package, never with --workspace: a new test file or
+# crate needs no kit change (layout.sh checks the names). Smoke and mesh have their own steps.
+for t in "$SRC"/crates/*/tests/*.rs; do
+  [ -e "$t" ] || continue
+  case "$t" in "$SRC"/crates/bin/tests/smoke.rs|"$SRC"/crates/cli/tests/mesh.rs) continue ;; esac
+  n="${t##*/}"; n="${n%.rs}"; dir="${t%/tests/*}"; p="$(pkg "$dir/Cargo.toml")"
+  if [ -z "$p" ]; then echo "PBCI $(printf '%s' "$n" | tr _ -) fail 0 no-package-name"; fails=$((fails + 1)); continue; fi
+  tests "$(printf '%s' "$n" | tr _ -)" -p "$p" --test "$n"
+done
 
 # Mesh tests: real peer processes and tmux, in podbay-cli, never with --workspace.
 if [ "${SKIP_MESH:-0}" = 1 ]; then echo "PBCI mesh skipped 0 reason=--skip-mesh"
