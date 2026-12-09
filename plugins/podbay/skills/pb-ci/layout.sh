@@ -24,10 +24,18 @@ has Cargo.toml 'default-members = ["crates/bin"]'
 while IFS= read -r t; do
   case "$t" in
     crates/bin/tests/smoke.rs|crates/cli/tests/mesh.rs|crates/harness/tests/access.rs|crates/ui/tests/design_system.rs) ;;
-    crates/core/tests/*.rs) n="${t##*/}"; n="${n%.rs}"; printf '%s' "$n" | grep -Eq '^[a-z][a-z0-9_]*$' || bad+=("core test file $t: its name is not a cargo test target name (a-z, 0-9, _)") ;;
+    crates/core/tests/*.rs) n="${t##*/}"; n="${n%.rs}"
+      if ! printf '%s' "$n" | grep -Eq '^[a-z][a-z0-9_]*$'; then bad+=("core test file $t: its name is not a cargo test target name (a-z, 0-9, _)")
+      # Its step name must not repeat another step's, and its stale-binary cleanup (<name>-*) must not hit a dependency's.
+      elif printf '%s' " volumes build clippy clippy_app clippy_all_targets test smoke mesh access design_system " | grep -qF " $n "; then bad+=("core test file $t: its name is a pb-ci step name; rename it")
+      elif grep -Eq "^name = \"${n//_/[-_]}\"$" "$c/Cargo.lock" 2>/dev/null; then bad+=("core test file $t: a Cargo.lock package has the same name, so pb-ci's cleanup would remove that crate's cache; rename it")
+      fi ;;
     *) bad+=("new integration test file $t: inner.sh does not run it; add a step") ;;
   esac
 done < <(cd "$c" && find crates -mindepth 3 -maxdepth 3 -path '*/tests/*.rs' 2>/dev/null | sort)
+# A test as a folder (tests/<name>/main.rs) is a cargo target too, and inner.sh runs none.
+while IFS= read -r t; do bad+=("new integration test folder ${t%/main.rs}: inner.sh does not run it; add a step"); done \
+  < <(cd "$c" && find crates -mindepth 4 -maxdepth 4 -path '*/tests/*/main.rs' 2>/dev/null | sort)
 has Cargo.toml 'edition = "2024"'
 hasnt Cargo.toml '^rust-version'
 hasnt Cargo.toml '^\[\[bin\]\]'

@@ -75,6 +75,14 @@ expect "layout: a test file in a new crate nobody runs" 3 "$F" 'crates/net/tests
 mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/bad-name.rs"
 expect "layout: a core test file whose name is not a test target name" 3 "$F" 'bad-name\.rs'
 mkfix "$F"; sed -i.bak 's/podbay-core/podbay-kernel/' "$F/crates/core/Cargo.toml"; expect "layout: podbay-core renamed" 3 "$F" 'podbay-core'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/log.rs"; printf '[[package]]\nname = "log"\nversion = "0.4.0"\n' > "$F/Cargo.lock"
+expect "layout: a core test named like a Cargo.lock package (its cleanup would hit that crate)" 3 "$F" 'log\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/tokio_util.rs"; printf '[[package]]\nname = "tokio-util"\n' > "$F/Cargo.lock"
+expect "layout: a core test named like a hyphenated package" 3 "$F" 'tokio_util\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/smoke.rs"
+expect "layout: a core test named like a pb-ci step" 3 "$F" 'smoke\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests/peer"; : > "$F/crates/core/tests/peer/main.rs"
+expect "layout: a directory test (tests/<name>/main.rs) nobody runs" 3 "$F" 'test folder crates/core/tests/peer'
 mkfix "$F"; for f in core/tests/clone_https harness/tests/access ui/tests/design_system; do mkdir -p "$F/crates/${f%/*}"; : > "$F/crates/$f.rs"; done
 expect "layout: the clone_https, access and design_system test files are allowed" 0 "$F"
 mkfix "$F"; mkdir -p "$F/crates/core/tests/fixtures"; : > "$F/crates/core/tests/fixtures/x.txt"; expect "layout: test fixtures are not test files" 0 "$F"
