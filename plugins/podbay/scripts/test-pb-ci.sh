@@ -74,11 +74,18 @@ mkfix "$F"; crate "$F" harness podbay-harness; : > "$F/crates/harness/tests/new_
 expect "layout: a new integration test file in another crate is allowed" 0 "$F"
 mkfix "$F"; crate "$F" craftpad craftpad; : > "$F/crates/craftpad/tests/launch.rs"
 expect "layout: a new crate with its own package name and a test is allowed (develop's craftpad)" 0 "$F"
+# The known-crate list: a crate folder not on it stops pb-ci (its system libraries may be missing from the image).
+mkfix "$F"; crate "$F" newbie podbay-newbie
+expect "layout: an unknown new crate stops pb-ci" 3 "$F" 'new crate crates/newbie'
+mkfix "$F"; crate "$F" newbie podbay-newbie; : > "$F/crates/newbie/tests/t.rs"
+expect "layout: the message says to add it to the known-crate list and check the Dockerfile" 3 "$F" 'KNOWN_CRATES.*Dockerfile'
+mkfix "$F"; for c in console craftpad design egui-ext gallery harness model prototype service sink; do crate "$F" "$c" "podbay-$c"; done
+expect "layout: every crate on main and develop today is known" 0 "$F"
 mkfix "$F"; mkdir -p "$F/crates/net/tests"; : > "$F/crates/net/tests/peer.rs"
 expect "layout: a test in a crate folder with no Cargo.toml (moved or missing)" 3 "$F" 'crates/net'
 mkfix "$F"; crate "$F" net podbay-net; printf '[lib]\nname = "x"\n' > "$F/crates/net/Cargo.toml"; : > "$F/crates/net/tests/peer.rs"
 expect "layout: a test in a crate whose Cargo.toml has no [package] name" 3 "$F" 'crates/net'
-mkfix "$F"; crate "$F" a podbay-a; crate "$F" b podbay-b; : > "$F/crates/a/tests/launch.rs"; : > "$F/crates/b/tests/launch.rs"
+mkfix "$F"; crate "$F" harness podbay-harness; crate "$F" ui podbay-ui; : > "$F/crates/harness/tests/launch.rs"; : > "$F/crates/ui/tests/launch.rs"
 expect "layout: the same test name in two crates (one step name each)" 3 "$F" 'launch'
 mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/bad-name.rs"
 expect "layout: a test file whose name is not a test target name" 3 "$F" 'bad-name\.rs'

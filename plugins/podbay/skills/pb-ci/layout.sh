@@ -19,6 +19,14 @@ for f in rust-toolchain rust-toolchain.toml src/lib.rs src/main.rs; do [ -e "$c/
 has Cargo.toml '[workspace]'
 has Cargo.toml 'members = ["crates/*"]'
 has Cargo.toml 'default-members = ["crates/bin"]'
+# The crates the image was checked for (main and develop on 2026-12-09). A new crate may need system libraries the
+# image lacks, and that fails deep in the build: stop here instead. Add it after checking the Dockerfile.
+KNOWN_CRATES=" bin cli console core craftpad design egui-ext gallery harness model prototype service sink ui "
+for d in "$c"/crates/*/; do
+  [ -d "$d" ] || continue
+  x="${d%/}"; x="${x##*/}"
+  case "$KNOWN_CRATES" in *" $x "*) ;; *) bad+=("new crate crates/$x: add it to KNOWN_CRATES in skills/pb-ci/layout.sh after checking that the Dockerfile has the system libraries it needs") ;; esac
+done
 # inner.sh runs every crates/<dir>/tests/<name>.rs as `-p <package> --test <name>` (smoke and mesh in their own steps),
 # with the package name read from crates/<dir>/Cargo.toml, and the unit tests with --lib --bins. Each test file must
 # have a crate with a [package] name, a name cargo accepts as a test target, and one step name of its own.
