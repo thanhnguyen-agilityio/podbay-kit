@@ -19,19 +19,26 @@ for f in rust-toolchain rust-toolchain.toml src/lib.rs src/main.rs; do [ -e "$c/
 has Cargo.toml '[workspace]'
 has Cargo.toml 'members = ["crates/*"]'
 has Cargo.toml 'default-members = ["crates/bin"]'
-# inner.sh runs these integration tests by name and the unit tests with --lib --bins: a new tests/*.rs would never run.
+# inner.sh runs every crates/core/tests/*.rs (as podbay-core) and these other integration tests by name, and the unit
+# tests with --lib --bins: a new tests/*.rs anywhere else would never run.
 while IFS= read -r t; do
-  case "$t" in crates/bin/tests/smoke.rs|crates/cli/tests/mesh.rs|crates/core/tests/clone_https.rs|crates/harness/tests/access.rs|crates/ui/tests/design_system.rs) ;; *) bad+=("new integration test file $t: inner.sh does not run it; add a step") ;; esac
+  case "$t" in
+    crates/bin/tests/smoke.rs|crates/cli/tests/mesh.rs|crates/harness/tests/access.rs|crates/ui/tests/design_system.rs) ;;
+    crates/core/tests/*.rs) n="${t##*/}"; n="${n%.rs}"; printf '%s' "$n" | grep -Eq '^[a-z][a-z0-9_]*$' || bad+=("core test file $t: its name is not a cargo test target name (a-z, 0-9, _)") ;;
+    *) bad+=("new integration test file $t: inner.sh does not run it; add a step") ;;
+  esac
 done < <(cd "$c" && find crates -mindepth 3 -maxdepth 3 -path '*/tests/*.rs' 2>/dev/null | sort)
 has Cargo.toml 'edition = "2024"'
 hasnt Cargo.toml '^rust-version'
 hasnt Cargo.toml '^\[\[bin\]\]'
 has Cargo.toml 'features = ["glow", "default_fonts", "accesskit", "x11", "wayland", "clipboard", "links"]'
 has Cargo.toml 'egui_kittest = { version = "0.37.0", features = ["wgpu", "snapshot"] }'
-# inner.sh names these packages and the binary: build = the default member, smoke = podbay-bin, mesh = podbay-cli.
+# inner.sh names these packages and the binary: build = the default member, smoke = podbay-bin, mesh = podbay-cli,
+# core integration tests = podbay-core.
 has crates/bin/Cargo.toml 'name = "podbay-bin"'
 has crates/bin/Cargo.toml 'name = "podbay"'
 has crates/cli/Cargo.toml 'name = "podbay-cli"'
+has crates/core/Cargo.toml 'name = "podbay-core"'
 has crates/core/build.rs 'PODBAY_ENV'
 
 if [ ${#bad[@]} -gt 0 ]; then

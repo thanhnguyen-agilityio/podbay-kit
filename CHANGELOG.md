@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.14.8 - 2026-12-09
+
+- `pb-ci` runs every `crates/core/tests/*.rs` on its own (`-p podbay-core --test <name>`, step `<name>` with `-` for `_`) and removes their stale binaries on a new checkout, so a new core test file (such as `pull_https.rs`) no longer stops pb-ci with "build layout changed" and needs no kit change. `layout.sh` still stops on a new test file in any other crate, a core test file whose name is not a test target name, and a renamed `podbay-core`.
+
 ## podbay 0.14.7 - 2026-12-08
 
 - `pb-ci` runs the integration test files it skipped and rejected with exit 3 ("new integration test file"): `crates/core/tests/clone_https.rs`, `crates/harness/tests/access.rs` and `crates/ui/tests/design_system.rs`. `inner.sh` adds the steps `clone-https`, `access` and `design-system` (`cargo test --locked -p <crate> --test <name>`, never `--workspace`), each only when its file is in the checkout, so main, develop and older branches still run. `layout.sh` allows the three paths. The cache clean-up also removes their test binaries.

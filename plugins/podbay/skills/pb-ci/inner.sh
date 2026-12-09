@@ -35,6 +35,12 @@ if [ "$(cat "$stamp" 2>/dev/null)" != "$now" ]; then
     "$d"/.fingerprint/clone_https-* "$d"/.fingerprint/access-* "$d"/.fingerprint/design_system-* \
     "$d"/incremental/podbay* "$d"/incremental/mesh-* "$d"/incremental/smoke-* \
     "$d"/incremental/clone_https-* "$d"/incremental/access-* "$d"/incremental/design_system-*
+  # Every core test file's binaries too: inner.sh runs each crates/core/tests/*.rs, so the kit does not list their names.
+  for t in "$SRC"/crates/core/tests/*.rs; do
+    [ -e "$t" ] || continue
+    n="${t##*/}"; n="${n%.rs}"
+    rm -rf "$d"/deps/"$n"-* "$d"/.fingerprint/"$n"-* "$d"/incremental/"$n"-*
+  done
 fi
 # The shipped program only: the default member is crates/bin (cargo build --workspace would turn on the dev apps' test switches).
 step build cargo build --locked
@@ -85,7 +91,12 @@ tests test --workspace --lib --bins --no-fail-fast
 tests smoke -p podbay-bin --test smoke
 
 # Integration tests that exist on some branches only: each runs when its file is in the checkout, in its own crate.
-if [ -e "$SRC/crates/core/tests/clone_https.rs" ]; then tests clone-https -p podbay-core --test clone_https; fi
+# Every crates/core/tests/*.rs runs on its own, so a new core test file needs no kit change (layout.sh checks the names).
+for t in "$SRC"/crates/core/tests/*.rs; do
+  [ -e "$t" ] || continue
+  n="${t##*/}"; n="${n%.rs}"
+  tests "$(printf '%s' "$n" | tr _ -)" -p podbay-core --test "$n"
+done
 if [ -e "$SRC/crates/harness/tests/access.rs" ]; then tests access -p podbay-harness --test access; fi
 if [ -e "$SRC/crates/ui/tests/design_system.rs" ]; then tests design-system -p podbay-ui --test design_system; fi
 
