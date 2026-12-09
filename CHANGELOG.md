@@ -4,7 +4,7 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 
 ## podbay 0.14.8 - 2026-12-09
 
-- `pb-ci` runs every `crates/core/tests/*.rs` on its own (`-p podbay-core --test <name>`, step `<name>` with `-` for `_`) and removes their stale binaries on a new checkout, so a new core test file (such as `pull_https.rs`) no longer stops pb-ci with "build layout changed" and needs no kit change. `layout.sh` still stops on a new test file in any other crate, a core test file whose name is not a test target name, repeats a pb-ci step name, or matches or starts a `Cargo.lock` package name (its cache cleanup would hit that crate), a test folder (`tests/<name>/main.rs`), and a renamed `podbay-core`.
+- `pb-ci` runs every `crates/<dir>/tests/<name>.rs` on its own as `-p <package> --test <name>`, the package read from the crate's `Cargo.toml` (step `<name>` with `-` for `_`), so a new test file or crate (such as `core/tests/pull_https.rs`, or develop's `craftpad/tests/launch.rs`) no longer stops pb-ci with "build layout changed" and needs no kit change. On a new checkout it removes every workspace crate's artifacts by package name (also one without the `podbay-` prefix, such as `craftpad`) and every test binary, by exact name, keeping dependencies whose names only start the same way. `layout.sh` still stops on a test whose crate has no `Cargo.toml` with a `[package]` name, a test name that is not a test target name, repeats a pb-ci step or another crate's test name, or equals a `Cargo.lock` package, a test folder (`tests/<name>/main.rs`), and the earlier checks (Rust version files, workspace keys, the bin and cli crates).
 
 ## podbay 0.14.7 - 2026-12-08
 
