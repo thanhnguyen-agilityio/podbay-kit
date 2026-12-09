@@ -27,8 +27,8 @@ while IFS= read -r t; do
     crates/core/tests/*.rs) n="${t##*/}"; n="${n%.rs}"
       if ! printf '%s' "$n" | grep -Eq '^[a-z][a-z0-9_]*$'; then bad+=("core test file $t: its name is not a cargo test target name (a-z, 0-9, _)")
       # Its step name must not repeat another step's, and its stale-binary cleanup (<name>-*) must not hit a dependency's.
-      elif printf '%s' " volumes build clippy clippy_app clippy_all_targets test smoke mesh access design_system " | grep -qF " $n "; then bad+=("core test file $t: its name is a pb-ci step name; rename it")
-      elif grep -Eq "^name = \"${n//_/[-_]}\"$" "$c/Cargo.lock" 2>/dev/null; then bad+=("core test file $t: a Cargo.lock package has the same name, so pb-ci's cleanup would remove that crate's cache; rename it")
+      elif printf '%s' " setup volumes build clippy clippy_app clippy_all_targets test smoke mesh access design_system " | grep -qF " $n "; then bad+=("core test file $t: its name is a pb-ci step name; rename it")
+      elif grep -Eq "^name = \"${n//_/[-_]}(\"$|-)" "$c/Cargo.lock" 2>/dev/null; then bad+=("core test file $t: a Cargo.lock package has the same name or starts with it, so pb-ci's cleanup would remove that crate's cache; rename it")
       fi ;;
     *) bad+=("new integration test file $t: inner.sh does not run it; add a step") ;;
   esac

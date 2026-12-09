@@ -81,6 +81,12 @@ mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/tokio_uti
 expect "layout: a core test named like a hyphenated package" 3 "$F" 'tokio_util\.rs'
 mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/smoke.rs"
 expect "layout: a core test named like a pb-ci step" 3 "$F" 'smoke\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/setup.rs"
+expect "layout: a core test named setup (the PBCI setup marker)" 3 "$F" 'setup\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/foo.rs"; printf '[[package]]\nname = "foo-bar"\n' > "$F/Cargo.lock"
+expect "layout: a core test whose name starts a package name (foo, foo-bar)" 3 "$F" 'foo\.rs'
+mkfix "$F"; mkdir -p "$F/crates/core/tests"; : > "$F/crates/core/tests/pull_https.rs"; printf '[[package]]\nname = "pull"\n[[package]]\nname = "https-x"\n' > "$F/Cargo.lock"
+expect "layout: other package names do not block a core test" 0 "$F"
 mkfix "$F"; mkdir -p "$F/crates/core/tests/peer"; : > "$F/crates/core/tests/peer/main.rs"
 expect "layout: a directory test (tests/<name>/main.rs) nobody runs" 3 "$F" 'test folder crates/core/tests/peer'
 mkfix "$F"; for f in core/tests/clone_https harness/tests/access ui/tests/design_system; do mkdir -p "$F/crates/${f%/*}"; : > "$F/crates/$f.rs"; done

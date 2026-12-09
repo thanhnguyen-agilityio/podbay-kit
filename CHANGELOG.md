@@ -4,7 +4,7 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 
 ## podbay 0.14.8 - 2026-12-09
 
-- `pb-ci` runs every `crates/core/tests/*.rs` on its own (`-p podbay-core --test <name>`, step `<name>` with `-` for `_`) and removes their stale binaries on a new checkout, so a new core test file (such as `pull_https.rs`) no longer stops pb-ci with "build layout changed" and needs no kit change. `layout.sh` still stops on a new test file in any other crate, a core test file whose name is not a test target name, repeats a pb-ci step name or matches a `Cargo.lock` package (its cache cleanup would hit that crate), a test folder (`tests/<name>/main.rs`), and a renamed `podbay-core`.
+- `pb-ci` runs every `crates/core/tests/*.rs` on its own (`-p podbay-core --test <name>`, step `<name>` with `-` for `_`) and removes their stale binaries on a new checkout, so a new core test file (such as `pull_https.rs`) no longer stops pb-ci with "build layout changed" and needs no kit change. `layout.sh` still stops on a new test file in any other crate, a core test file whose name is not a test target name, repeats a pb-ci step name, or matches or starts a `Cargo.lock` package name (its cache cleanup would hit that crate), a test folder (`tests/<name>/main.rs`), and a renamed `podbay-core`.
 
 ## podbay 0.14.7 - 2026-12-08
 
