@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.15.0 - 2026-12-11
+
+- New skill `pb-status`: a read-only status report for the supervisor across all machines, in 7 fixed sections (needs the user now, changes, supervisor hand-offs, orchestrators per machine, capacity, today's tasks, report file). The layout is in `skills/pb-status/format.md`, so it changes without touching the steps. It is a skill, not a `/status` command, because Claude Code has a built-in `/status`; it also starts on "status?". It posts nothing on GitLab or Slack, and updates today's `reports/status/` file only when that file already exists.
+
 ## podbay 0.14.8 - 2026-12-09
 
 - `pb-ci` runs every `crates/<dir>/tests/<name>.rs` on its own as `-p <package> --test <name>`, the package read from the crate's `Cargo.toml` (step `<name>` with `-` for `_`), so a new test file in a known crate (such as `core/tests/pull_https.rs`, or develop's `craftpad/tests/launch.rs`) no longer stops pb-ci with "build layout changed" and needs no kit change. The known-crate list (`KNOWN_CRATES` in `layout.sh`: every crate on main and develop today, craftpad included) keeps the stop for a new crate, which may need system libraries the image lacks. On a new checkout it removes every workspace crate's artifacts by package name (also one without the `podbay-` prefix, such as `craftpad`) and every test binary, by exact name, keeping dependencies whose names only start the same way. `layout.sh` still stops on a test whose crate has no `Cargo.toml` with a `[package]` name, a test name that is not a test target name, repeats a pb-ci step or another crate's test name, or equals a `Cargo.lock` package, a test folder (`tests/<name>/main.rs`), and the earlier checks (Rust version files, workspace keys, the bin and cli crates).
