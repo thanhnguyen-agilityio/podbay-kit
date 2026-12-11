@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.15.1 - 2026-12-11
+
+- `pb-ci` image: add `python3` (the craftpad hook tests run `tools/craftpad/hook.py`) and `procps` (`kill`, for the mesh test that sends SIGINT), so develop's tests no longer fail with NotFound (podbay #272).
+
 ## podbay 0.15.0 - 2026-12-11
 
 - New skill `pb-status`: a read-only status report for the supervisor across all machines, in 7 fixed sections (needs the user now, changes, supervisor hand-offs, orchestrators per machine, capacity, today's tasks, report file). The layout is in `skills/pb-status/format.md`, so it changes without touching the steps. It is a skill, not a `/status` command, because Claude Code has a built-in `/status`; it also starts on "status?". It posts nothing on GitLab or Slack, and updates today's `reports/status/` file only when that file already exists.

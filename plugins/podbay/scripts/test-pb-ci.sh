@@ -315,5 +315,9 @@ grep -q 'volumes=info(migrated=N)' "$SK/SKILL.md" && grep -q 'setup=fail' "$SK/S
 grep -q 'bash /ci/entry.sh' "$SK/pb-ci.sh" && ! grep -q 'bash /ci/inner.sh' "$SK/pb-ci.sh" && ok "pb-ci.sh: the container starts entry.sh, not inner.sh" || bad "pb-ci.sh: the container still starts inner.sh directly"
 { grep -q 'useradd.*--uid 1000.*pbci' "$SK/Dockerfile" && grep -q "setpriv comes from util-linux" "$SK/entry.sh" && grep -q 'chown pbci:pbci /target /usr/local/cargo /usr/local/cargo/registry /usr/local/cargo/git' "$SK/Dockerfile"; } && ok "Dockerfile: user pbci (uid 1000) owns CARGO_HOME and the volume mount points, so new volumes start owned by pbci" || bad "Dockerfile: no pbci user or volume ownership"
 
+# Develop's tests run `python3 tools/craftpad/hook.py` (craftpad) and `kill -INT` (mesh): the image needs both (podbay #272).
+grep -Eq '^ +.*\bpython3\b' "$SK/Dockerfile" && ok "Dockerfile: python3 for the craftpad hook tests" || bad "Dockerfile: python3 missing"
+grep -Eq '^ +.*\bprocps\b' "$SK/Dockerfile" && ok "Dockerfile: procps (kill) for the mesh test" || bad "Dockerfile: procps missing"
+
 printf '%s pass, %s fail\n' "$pass" "$fail"
 [ "$fail" = 0 ]
