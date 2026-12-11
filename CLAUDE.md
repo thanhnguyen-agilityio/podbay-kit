@@ -4,7 +4,7 @@ Claude Code plugin marketplace (`podbay-kit`) with one plugin, `podbay`: skills,
 
 ## Commands
 - `claude plugin validate .` and `claude plugin validate plugins/podbay` : both must pass. Only the missing-icon/LICENSE warning is expected.
-- `bash plugins/podbay/scripts/test-pb-guard.sh` : the guard's tests; 355 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-pb-guard.sh` : the guard's tests; 362 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 534 pass, 0 fail (535 with `PB_PRIVATE_NAMES` set to a local list of private names).
 - `bash plugins/podbay/scripts/test-pb-upload.sh` : `scripts/pb-upload.sh` (picture upload) with a fake `curl` and a fake token and host file in a temp HOME; never a real token; 89 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-ci.sh` : pb-ci's layout check (`skills/pb-ci/layout.sh`) on a fake `crates/` workspace and its in-container steps (`inner.sh`) with a fake `cargo`, and `entry.sh` with a fake `setpriv`; no Docker; 113 pass, 0 fail.

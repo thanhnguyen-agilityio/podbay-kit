@@ -370,7 +370,7 @@ check ask   "pb-upload: relative script path" "bash scripts/pb-upload.sh .podbay
 check ask   "pb-upload: quoted script path" "bash \"$UPS\" .podbay/shot.png"
 check ask   "pb-upload: quoted picture" "bash $UPS '.podbay/shot.png'"
 check ask   "pb-upload: double space" "bash $UPS  .podbay/shot.png"
-check ask   "pb-upload: tab separator" "bash $UPS	.podbay/shot.png"
+check block "pb-upload: tab separator" "bash $UPS	.podbay/shot.png"
 check ask   "pb-upload: bash option" "bash -x $UPS .podbay/shot.png"
 check ask   "pb-upload: sh instead of bash" "sh $UPS .podbay/shot.png"
 check ask   "pb-upload: executed directly" "$UPS .podbay/shot.png"
@@ -443,6 +443,17 @@ check block "pb-upload: cd first, relative script name" "cd $UR && bash pb-uploa
 check block "pb-upload: leading blank line" "
 bash $UPS .podbay/shot.png
 echo done"
+check block "pb-upload: script name split by a line continuation" "bash ${UPS%pb-upload.sh}pb-up\\
+load.sh .podbay/shots/a.png"
+check block "pb-upload: line continuation between the script and the picture" "bash $UPS \\
+.podbay/shot.png"
+check block "pb-upload: carriage return as the separator" "bash $UPS$(printf '\r').podbay/shot.png"
+check block "pb-upload: carriage return before a second command" "bash $UPS .podbay/shot.png$(printf '\r')echo hi"
+check block "pb-upload: form feed as the separator" "bash $UPS$(printf '\f').podbay/shot.png"
+check block "pb-upload: vertical tab as the separator" "bash $UPS$(printf '\v').podbay/shot.png"
+check allow "pb-upload: two trailing newlines still pass" "bash $UPS .podbay/shot.png
+
+"
 MSG_RE="Edit or Write tool"
 check block "pb-upload: python heredoc that only writes the script name" "python3 - <<'EOF'
 open('tasks.md','a').write('run pb-upload.sh on the picture')
