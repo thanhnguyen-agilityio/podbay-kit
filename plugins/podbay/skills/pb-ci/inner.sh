@@ -70,7 +70,7 @@ echo "PBCI clippy-all-targets info $((SECONDS - t0)) warnings=$n"
 
 # Tests that fail on Linux but pass on macOS (found 2026-11-16 on fb49b28). They run and are
 # reported as known-linux-fail; they do not fail the gate. Fix them in Pod Bay, then remove them here.
-KNOWN_LINUX="the_service_waits_signed_out_and_a_sign_in_reaches_it"
+KNOWN_LINUX=""
 
 tests() { # tests <step> <cargo test args...>
   local name="$1"; shift

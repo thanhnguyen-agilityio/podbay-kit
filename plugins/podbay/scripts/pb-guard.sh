@@ -445,8 +445,10 @@ fi
 #    whole command with line continuations joined (an upload split over lines or with & in its URL is still seen),
 #    so every block above still wins; never auto-allowed. Any glab api or curl call to /uploads or
 #    /wikis/attachments asks, whatever its flags (a rare GET gets a needless prompt; a missed upload costs more).
-J="${CMD//$'\\\n'/}"
+BSNL=$'\\\n'
+J="${CMD//"$BSNL"/}"
 J="${J%\\}"
+UC="${CMD%"${CMD##*[!$'\n']}"}"
 # 9b. pb-upload.sh, the plugin's own script, is the one quiet upload route. Only the exact command
 #    `bash <this plugin's scripts>/pb-upload.sh <file> [project]` passes: single spaces, unquoted plain characters, the
 #    script path equal to this plugin's own file (not a copy), no prefix, no second command, and the file accepted by the
@@ -455,19 +457,22 @@ J="${J%\\}"
 #    (`pb-up""load-token`), or a session's own script; the real limits are the per-machine token and its file mode.
 case "$J" in *pb-upload-token*|*pb-upload-host*) block "The upload token and host files (pb-upload-token, pb-upload-host) are read only by pb-upload.sh, and only the person changes them. Do not read, copy, list or write them; run bash <plugin>/scripts/pb-upload.sh <picture in .podbay/> to upload." ;; esac
 # 9c. pb-upload.sh (as its own file name) in a compound command is blocked, not asked: ; && || |, a for, while or until
-#    loop, or any $ or backtick (variable or command substitution). The exact form has none of these, so it still passes.
+#    loop, a new line or any other control character (tab, carriage return) inside the command (trailing newlines are fine; checked on the raw text, so a line continuation counts too), or any $ or backtick (variable or command
+#    substitution). The exact form has none of these, so it still passes. A command that runs the script from a heredoc,
+#    python -c, sh -c, eval, xargs or $( ) has one of these too, so it stays blocked; the message says to use the Edit or
+#    Write tool for text that only names the script.
 UPW='(^|[^A-Za-z0-9_-])pb-upload\.sh'
 UPLOOP='(^|[[:space:];&|(`])(for[[:space:]]+([A-Za-z_][A-Za-z0-9_]*[[:space:]]+in([[:space:]]|$)|\(\()|(while|until)[[:space:]].*[[:space:];]do([[:space:]]|$))'
 if [[ "$J" =~ $UPW ]]; then
   case "$J" in *';'*|*'&&'*|*'|'*|*'$'*|*'`'*) UPBAD=1 ;; *) UPBAD=0 ;; esac
   [[ "$J" =~ $UPLOOP ]] && UPBAD=1
-  [ "$UPBAD" = 1 ] && block "Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional). No loop, chain (; && ||), pipe, \$ variable or command substitution."
+  case "$UC" in *[[:cntrl:]]*) UPBAD=1 ;; esac
+  [ "$UPBAD" = 1 ] && block "Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional), on one line, from the checkout root, with no cd first. No loop, chain (; && ||), pipe, new line, \$ variable or command substitution. To write text that only names the script (a note, a task list), use the Edit or Write tool, not a shell command or heredoc."
 fi
 if printf '%s' "$J" | grep -Fq 'pb-upload.sh'; then
   UPS="$HERE/pb-upload.sh"; LDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   UPRE='^bash ([A-Za-z0-9._/-]+) ([A-Za-z0-9._/-]+)( ([A-Za-z0-9._/-]+))?$'
   UPPROJ='^([0-9]+|[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)+)$'
-  UC="${CMD%$'\n'}"
   if [ -f "$UPS" ] && [ ! -L "$UPS" ] && [[ "$UC" =~ $UPRE ]]; then
     us="${BASH_REMATCH[1]}"; uf="${BASH_REMATCH[2]}"; up="${BASH_REMATCH[4]}"
     if { [ "$us" = "$UPS" ] || [ "$us" = "$LDIR/pb-upload.sh" ]; } &&

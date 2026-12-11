@@ -2,6 +2,11 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.15.2 - 2026-12-11
+
+- `pb-guard` blocks (no longer asks) a command that names `pb-upload.sh` and has a second line, such as a newline between the script and the picture, a second command after a newline, or a heredoc; one trailing newline still passes. The block message now also says to run it on one line from the checkout root with no `cd` first, and to use the Edit or Write tool to write text that only names the script. Not relaxed: a heredoc, `python -c`, `sh -c`, `eval`, `xargs` or `$( )` can run the script, so they stay blocked. `cd <checkout> && bash <script> <picture>` was already blocked by the chain rule on 0.15.1 source; a prompt for it points to an older installed plugin. Also fixed: on macOS bash 3.2 the join of a backslash-newline line continuation did not work, so a command that split the script name over two lines (`pb-up\` newline `load.sh`) skipped every upload rule and ran without a prompt; the join now works, and the newline, tab, carriage return and other control-character check runs on the raw command, so a continuation counts as a second line.
+- `pb-ci`: the test `the_service_waits_signed_out_and_a_sign_in_reaches_it` passes on Linux now, so it leaves the known-Linux-failure list in `inner.sh` (the list is empty); a failure of it now fails the gate.
+
 ## podbay 0.15.1 - 2026-12-11
 
 - `pb-ci` image: add `python3` (the craftpad hook tests run `tools/craftpad/hook.py`) and `procps` (`kill`, for the mesh test that sends SIGINT), so develop's tests no longer fail with NotFound (podbay #272).

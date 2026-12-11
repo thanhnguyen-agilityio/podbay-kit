@@ -196,7 +196,7 @@ rc="$(run_inner FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST=ui::tests::broken)"
 { [ "$rc" != 0 ] && grep -q '^PBCI test fail' "$D/io"; } && ok "inner: a failing unit test fails the gate" || bad "inner: a failing unit test fails the gate (rc=$rc)"
 
 rc="$(run_inner FAKE_FAIL='--test mesh' FAKE_FAIL_TEST=the_service_waits_signed_out_and_a_sign_in_reaches_it)"
-{ [ "$rc" = 0 ] && grep -Eq '^PBCI mesh pass [0-9]+ known-linux-fail=1' "$D/io"; } && ok "inner: the known Linux mesh failure is reported, not fatal" || bad "inner: known Linux failure (rc=$rc; $(grep '^PBCI mesh' "$D/io"))"
+{ [ "$rc" != 0 ] && grep -q '^PBCI mesh fail' "$D/io" && ! grep -q 'known-linux' "$D/io"; } && ok "inner: the sign-in mesh test passes on Linux now, so its failure fails the gate" || bad "inner: sign-in mesh test failure (rc=$rc; $(grep '^PBCI mesh' "$D/io"))"
 
 rc="$(run_inner FAKE_FAIL='--test mesh' FAKE_FAIL_TEST=some_other_mesh_test)"
 { [ "$rc" != 0 ] && grep -q '^PBCI mesh fail' "$D/io"; } && ok "inner: another mesh failure fails the gate" || bad "inner: another mesh failure (rc=$rc)"
