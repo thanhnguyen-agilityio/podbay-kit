@@ -17,6 +17,6 @@ First line: `Status lúc HH:MM · <machine> 🟢 · <machine> 🟢` (🔴 for a 
 6. ✅ Việc hôm nay
    Today's tasks from `tasks.md` with their state. X% done, Y% left, by count; say so when task sizes differ a lot. Say whether today's report file exists and whether this status updated it.
 7. 📝 Cập nhật report
-   File exists: `Đã cập nhật <path>`. File missing: `Hôm nay chưa có file report, chị muốn em tạo không?`
+   File exists: `Đã cập nhật <path>`. The address "chị" and "em" is the team's choice; change it here. File missing: `Hôm nay chưa có file report, chị muốn em tạo không?`
 
 Anything not confirmed: `❓ chưa xác nhận được` plus the reason.
