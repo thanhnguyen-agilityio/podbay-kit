@@ -382,7 +382,7 @@ check block "pb-upload: second command after &&" "bash $UPS .podbay/shot.png && 
 check block "pb-upload: piped" "bash $UPS .podbay/shot.png | cat"
 check ask   "pb-upload: redirected" "bash $UPS .podbay/shot.png > $D/out"
 check ask   "pb-upload: background" "bash $UPS .podbay/shot.png &"
-check ask   "pb-upload: second command on a new line" "bash $UPS .podbay/shot.png
+check block "pb-upload: second command on a new line" "bash $UPS .podbay/shot.png
 echo done"
 check block "pb-upload: command substitution in the file" "bash $UPS \$(echo .podbay/shot.png)"
 check block "pb-upload: variable in the file" "F=.podbay/shot.png; bash $UPS \$F"
@@ -427,6 +427,41 @@ check block "pb-upload: \$(...) substitution" "bash $UPS \$(ls .podbay/shots/a.p
 check block "pb-upload: backtick substitution" "bash $UPS \`ls .podbay/shots/a.png\`"
 check block "pb-upload: \${VAR} in the project" "bash $UPS .podbay/shots/a.png \${PROJ}"
 PERM=bypassPermissions check block "pb-upload: chain in bypass mode is blocked with the copy form" "bash $UPS .podbay/shots/a.png; echo done"
+# 0.15.2: a command that names the script is never asked about when it has a second line or a cd first; it is blocked
+# with the one form to copy, and with the way to write text that only names the script.
+MSG_RE="Run pb-upload\.sh alone, one file per command, literal path: bash $UPS \.podbay/shots/"
+check block "pb-upload: newline between the script and the picture" "bash $UPS
+.podbay/shot.png"
+check block "pb-upload: newline before the project" "bash $UPS .podbay/shot.png
+42"
+check block "pb-upload: a second command after a newline" "bash $UPS .podbay/shot.png
+rm -rf $D/nothing"
+check block "pb-upload: a second command that looks like a project after a newline" "bash $UPS .podbay/shot.png
+group/project"
+check block "pb-upload: cd to the checkout first, absolute picture" "cd $UR && bash $UPS $UR/.podbay/shot.png"
+check block "pb-upload: cd first, relative script name" "cd $UR && bash pb-upload.sh $UR/.podbay/shot.png"
+check block "pb-upload: leading blank line" "
+bash $UPS .podbay/shot.png
+echo done"
+MSG_RE="Edit or Write tool"
+check block "pb-upload: python heredoc that only writes the script name" "python3 - <<'EOF'
+open('tasks.md','a').write('run pb-upload.sh on the picture')
+EOF"
+check block "pb-upload: python heredoc that runs the script" "python3 - <<'EOF'
+import subprocess
+subprocess.run(['bash','$UPS','.podbay/shot.png'])
+EOF"
+check block "pb-upload: bash heredoc that runs the script" "bash <<'EOF'
+bash $UPS .podbay/shot.png
+EOF"
+check block "pb-upload: python -c that runs the script" "python3 -c \"import subprocess; subprocess.run(['bash','$UPS','.podbay/shot.png'])\""
+check block "pb-upload: sh -c with a chain" "sh -c 'bash $UPS .podbay/shot.png; echo done'"
+check block "pb-upload: eval with a substitution" "eval \"\$(echo bash $UPS .podbay/shot.png)\""
+check block "pb-upload: xargs from a pipe" "echo .podbay/shot.png | xargs bash $UPS"
+check block "pb-upload: command substitution runs the script" "echo \$(bash $UPS .podbay/shot.png)"
+MSG_RE=""
+check allow "pb-upload: the exact form with one trailing newline still passes" "bash $UPS .podbay/shot.png
+"
 MSG_RE="pb-upload-token"
 check block "pb-upload: the token block still comes first in a loop" "for f in a; do cat ~/.config/pb-upload-token; bash $UPS \$f; done"
 MSG_RE=""
