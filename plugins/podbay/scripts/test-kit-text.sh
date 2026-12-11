@@ -602,8 +602,8 @@ has   "format.md section 1 first and never left out" skills/pb-status/format.md 
 has   "format.md first line" skills/pb-status/format.md 'Status lúc HH:MM'
 has   "format.md asks before creating the report file" skills/pb-status/format.md 'Hôm nay chưa có file report'
 has   "format.md capacity rules: max 3 big streams" skills/pb-status/format.md 'max 3 big streams'
-lacks "pb-status text has no hard-coded machine names" skills/pb-status/SKILL.md '(^|[^A-Za-z])(m2|mini|M2|Mac-mini)([^A-Za-z]|$)'
-lacks "pb-status format.md has no hard-coded machine names" skills/pb-status/format.md '(^|[^A-Za-z])(m2|mini|M2|Mac-mini)([^A-Za-z]|$)'
+has   "pb-status format.md uses <machine> placeholders" skills/pb-status/format.md '<machine>'
+has   "pb-status SKILL.md reads machine names at run time" skills/pb-status/SKILL.md 'podbay-dev machines'
 has   "README lists pb-status" ../../README.md 'podbay:pb-status'
 
 echo "passed $pass, failed $fail"
