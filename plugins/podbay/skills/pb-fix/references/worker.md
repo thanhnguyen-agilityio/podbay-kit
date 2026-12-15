@@ -53,7 +53,7 @@ Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply onl
 
 ## 6. Ship (only when told "do step 6")
 - Scope: the diff touches only planned files, or the MR description explains why.
-- A user-visible change (mr-checklist.md, item 8) adds one plain line for users under `## [Unreleased]` in `CHANGELOG.md`, in the right group, in its own commit.
+- A user-visible change (mr-checklist.md, item 8) adds one plain line for users under `## [Unreleased]` in `CHANGELOG.md`, in the right group, in its own commit; with a `changelog.d/` folder, the fragment `changelog.d/<ticket>.md` instead (mr-checklist.md, item 8).
 - Push. Call the `podbay:pb-explain-mr` skill with the Skill tool on `git diff origin/develop...HEAD` and keep its `## Rust in this diff` section.
 - Write the description to a file per the contract's Writing section (plain, factual, short) and run `${CLAUDE_PLUGIN_ROOT}/scripts/publish-check.sh <file>`; on MATCH, open nothing, reply `draft` with the `file:line`. The same check runs on the work log and every comment file before posting.
 - Create the MR with `glab mr create -R <repo> --source-branch <branch> --target-branch develop --title "<plain sentence> (#<n>)" --description-file <file> --draft --remove-source-branch --squash-before-merge --yes`. Sections per contract (template in `${CLAUDE_PLUGIN_ROOT}/reference/mr-checklist.md`): `## What`, `## Why` (`Closes #<n>`), `## How` (Decisions table and work log link), `## Test evidence`, `## Impact`, `## Rust in this diff`, `## Checklist`. Never a one-line description.

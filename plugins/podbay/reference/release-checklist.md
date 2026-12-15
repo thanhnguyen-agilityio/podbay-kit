@@ -88,7 +88,7 @@ Every release, before the page is made (step 3). Results go to `.podbay/release/
 
 Keep a Changelog 1.1.0 and SemVer 2.0.0.
 
-- Between releases, `## [Unreleased]` at the top collects one line per user-visible MR into `develop` (mr-checklist.md, item 8). The release-prep MR turns it into `## [x.y.z] - yyyy-mm-dd` (release date) and adds a new empty `## [Unreleased]` above it.
+- Between releases, `## [Unreleased]` at the top collects one line per user-visible MR into `develop` (mr-checklist.md, item 8); in a repo with a `changelog.d/` folder, each MR adds the fragment `changelog.d/<ticket>.md` instead, and the release-prep MR joins them with `pb-changelog-join.py` and deletes them. The release-prep MR turns it into `## [x.y.z] - yyyy-mm-dd` (release date) and adds a new empty `## [Unreleased]` above it.
 - Only the groups that have items, in this order: Added, Changed, Deprecated, Removed, Fixed, Security. Then `### Upgrade notes`, `### Known issues`, `### Known limits` when they have items.
 - Describe the release as shipped: no branch, merge or fix-route wording, no commit shas.
 - Compare link at the bottom: `[x.y.z]: <project url>/-/compare/v<prev>...v<x.y.z>`.
