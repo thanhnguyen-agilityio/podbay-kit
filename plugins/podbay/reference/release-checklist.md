@@ -20,6 +20,7 @@ Repo values are here. Team values (people, hosts, channels, links) live only in 
 | Credits | here | `python3 tools/licenses/make_credits.py` writes `assets/credits.json` |
 | Release playbook (human reference; wins over this skill) | `.podbay/release.md` | `playbook: <path or link>` |
 | Release host | `.podbay/release.md` | `host: @<gitlab user>` (runs this week's release) |
+| Feature data file | `.podbay/release.md` | `features: <path>`, the absolute path of the project's feature data file (every Feature Map row; format in `feature-map-rows.md`) |
 | Tagger (creates the tag and the GitLab Release) | `.podbay/release.md` | `tagger: @<gitlab user>` |
 | Deploy holder (server, signing key, build Mac) | `.podbay/release.md` | `deployer: @<gitlab user>` |
 | Slack channel | `.podbay/release.md` | `channel: #<name>` |
