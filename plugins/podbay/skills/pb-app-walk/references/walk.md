@@ -36,7 +36,8 @@ Every report ends with this list, as rows a person checks:
 
 What the walk cannot show, besides the list above:
 
-- How real Claude Code behaves: the stand-in answers with fixed text and fixed delays.
+- How real Claude Code behaves: the stand-in answers with fixed text and fixed delays. A message between accounts that is held at the receiver may be held because of the stand-in, not the app.
+- The real update server and release key, and **Restart to update** (it could reopen the copy with the real home folder; do not press it).
 - Real GitHub and real networks: `gh` is a stand-in, and the machines meet over this Mac's own address.
 - More than two machines, and machines on different Macs.
 - Rows the notes README marks as not covered or still being tested.

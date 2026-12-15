@@ -18,6 +18,7 @@ The setup script and the stand-ins live in the team's notes repo, at `<notes>/au
 ## Walk
 
 6. Go area by area through the README's table, in order. For each row set the start state with the machines' CLI, then look and press in the app. Take a screenshot between clicks that change the page (walk.md, Traps). When something looks broken, check the stand-in first, then press Refresh, then call it a bug.
+   - **Update rows** (updating another machine) need a second build that the app will take: make a throw-away signing key for this walk, build the old and a newer version with it, and serve them from a local update server on a free port, as the notes README's "Update test" says: never the team's signing key or the real update server, and never press **Restart to update** (walk.md, Not covered). Delete the key, the clone and the builds when done.
 7. Record each row as you go: the row, what you did, pass / fail / not run (with the reason), and the screenshot file (under `.podbay/app-walk/<date>/`; mask private data as the contract says).
 
 ## After

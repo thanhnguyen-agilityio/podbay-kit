@@ -241,6 +241,12 @@ has   "walk.md: needs a person: finding machines on the LAN" $AW 'machines on th
 has   "walk.md: needs a person: the Stop and Start service buttons" $AW 'Stop service.*Start service'
 has   "walk.md: needs a person: the upgrade test with real accounts" $AW 'upgrade .*previous version.*real accounts'
 has   "walk.md: lists what is not covered" $AW '^## Not covered'
+has   "pb-app-walk: the update rows use a throw-away key and a local update server" $A 'throw-away signing key.*local update server'
+has   "pb-app-walk: never the team's key or the real update server" $A "never the team's signing key or the real update server"
+lacks "pb-app-walk: no key-making or key-setting detail in the kit" $A 'keygen|UPDATES_KEY|environment\.rs|dist publish'
+lacks "walk.md: no key-making or key-setting detail in the kit" $AW 'keygen|UPDATES_KEY|environment\.rs|dist publish'
+has   "walk.md: not covered: the real update server and release key, and Restart to update" $AW 'real update server and release key.*Restart to update'
+has   "walk.md: the message hold may come from the stand-in" $AW 'held at the receiver.*stand-in'
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'
 for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done
