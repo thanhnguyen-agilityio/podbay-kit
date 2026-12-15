@@ -254,6 +254,11 @@ step  "pb-app-walk: the safety check runs after each area" $A 6 'pb-walk-safety\
 has   "pb-app-walk: a fail wins over an earlier pass in verify.md" $A 'fail wins'
 lacks "pb-app-walk: no peer-port environment name in the kit" $AW 'PODBAY_PEER_PORT'
 has   "pb-app-walk: writes no CHANGELOG or release-notes text (fragments rule)" $A 'no CHANGELOG or release-notes text'
+has   "pb-app-walk: the throw-away-key update walk runs in full mode only" $A 'full. mode only'
+lacks "pb-app-walk: the Local build is pb-release step 3b, not 3a" $A 'step 3a\) does not run Update'
+step  "pb-app-walk: release mode takes only the regression rows that need clicks" $A 2 'regression rows that need clicks'
+has   "eval: release walk takes only the regression rows that need clicks" evals/app-walk-release/graders/criteria.md 'regression rows that need clicks'
+has   "pb-app-walk: cleanup deletes the saved clipboard file too" $A '<work>\.safety\.clip'
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'
 for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done

@@ -260,6 +260,11 @@ ws snapshot "$W/state-ln" "$W/link" 7881; ln -sfn "$W/build-b" "$W/link"; ws che
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'relinked' && ok "walk safety: a relink to a build with the same bytes fails the check" || bad "walk safety: relink (rc $rc, $out)"
 printf 'secret' > "$W/clip"; ws snapshot "$W/state-c" "$W/podbay-local" 7881; ws restore-clipboard "$W/state-c"
 [ "$rc" = 0 ] && [ ! -e "$W/state-c.clip" ] && ok "walk safety: restore deletes the saved clipboard file" || bad "walk safety: clipboard file left (rc $rc)"
+rm -f "$W/pid"; ws snapshot "$W/state-np" "$W/podbay-local" 7881
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'WARNING: nothing listens on port 7881' && ok "walk safety: snapshot warns when nothing listens on the real port" || bad "walk safety: no-listener warning (rc $rc, $out)"
+echo 4242 > "$W/pid"; ws snapshot "$W/state-st" "$W/podbay-local" 7881; rm -f "$W/pid"; ws check "$W/state-st"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'pid 4242 -> none' && ok "walk safety: a stopped real service fails the check" || bad "walk safety: stopped service (rc $rc, $out)"
+ws check "$W/no-such-state"; [ "$rc" = 2 ] && ok "walk safety: check without a snapshot is a usage error" || bad "walk safety: missing state (rc $rc)"
 ws bogus; [ "$rc" = 2 ] && ok "walk safety: an unknown command is a usage error" || bad "walk safety: unknown command (rc $rc)"
 
 echo "passed $pass, failed $fail"

@@ -1,12 +1,12 @@
 #!/bin/bash
 # Proves an app walk left the real installed app alone: the hash and link target of its binary, the PID on its port, and the clipboard (text only).
-# Usage: pb-walk-safety.sh snapshot <state file> <real binary> <real port>   (before the walk; never overwrites)
+# Usage: pb-walk-safety.sh snapshot <absolute state file> <real binary> <real port>   (before the walk; never overwrites)
 #        pb-walk-safety.sh check <state file>                              (during and after the walk; exit 1 on any change)
 #        pb-walk-safety.sh restore-clipboard <state file>                  (puts the saved clipboard back and deletes the saved copy)
 # Exit: 0 unchanged or done, 1 something changed or the state file exists, 2 usage.
 set -u
 usage() { sed -n 3,6p "$0" | sed 's/^# //'; exit 2; }
-hash_of() { [ -f "$1" ] && shasum -a 256 "$1" | cut -d' ' -f1 || echo missing; }
+hash_of() { local h; [ -f "$1" ] && h="$(shasum -a 256 "$1" 2>/dev/null)" && echo "${h%% *}" || echo missing; }
 link_of() { [ -L "$1" ] && readlink "$1" || echo none; }
 pid_on() { local p; p="$(lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $2; exit}')"; echo "${p:-none}"; }
 cmd="${1:-}"; state="${2:-}"
@@ -18,7 +18,9 @@ case "$cmd" in
     [ ! -e "$state" ] || { echo "walk-safety: $state exists; use a new file for each walk"; exit 1; }
     ( umask 077; printf 'binary %s %s\nlink %s\nport %s pid %s\n' "$(hash_of "$bin")" "$bin" "$(link_of "$bin")" "$port" "$(pid_on "$port")" > "$state"
       pbpaste > "$state.clip" 2>/dev/null || : > "$state.clip" )
-    cat "$state" ;;
+    cat "$state"
+    grep -q ' pid none$' "$state" && echo "walk-safety: WARNING: nothing listens on port $port; confirm the real service is not running, or give its real port"
+    : ;;
   check)
     [ -f "$state" ] || { echo "walk-safety: no snapshot at $state"; exit 2; }
     l="$(grep '^binary ' "$state")"; l="${l#binary }"; h0="${l%% *}"; bin="${l#* }"
