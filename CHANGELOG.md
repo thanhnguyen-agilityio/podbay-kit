@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.18.0 - 2026-12-15
+
+- New skill `pb-app-walk`: walks the real app with computer use on two throw-away machines on one Mac, built on `pb-run`'s Local build. `full` writes a Feature Map app-walk report; `release <x.y.z>` walks this release's Feature Map rows and the regression set into the release verify report, and `pb-release` step 3 calls it as the manual tier. Both end with a Needs a person list and what is not covered. Safety rules, traps and limits in `skills/pb-app-walk/references/walk.md`; new `scripts/pb-walk-safety.sh` snapshots the real binary, the PID on the real port and the clipboard before the walk and checks them after. The setup script and stand-ins stay in the notes repo. Update rows use a throw-away signing key and a local update server, never the team's key. One eval (`app-walk-release`), written and not run.
+
 ## podbay 0.17.0 - 2026-12-15
 
 - CHANGELOG fragments: in a repo with a `changelog.d/` folder, a user-visible MR adds its own `changelog.d/<ticket>.md` (a `### <group>` heading and `- ` lines) instead of a line in `CHANGELOG.md`, so parallel MRs stop meeting in one file. New `scripts/pb-changelog-join.py` checks fragments (`--check`, run by pb-mr) and joins them in Keep a Changelog order (`--trace` for the release state); pb-release step 4 puts them in the version section and removes them with `git rm`. A repo without the folder keeps the `[Unreleased]` line. pb-fix, its worker, the MR checklist and the release checklist say the same. New test suite `test-pb-changelog.sh`; 2 new evals (`changelog-fragment-mr`, `changelog-fragment-release`), written and not yet run.
