@@ -344,9 +344,9 @@ hits="$(grep -rnE 'tell the user to start Docker|Start Docker Desktop|only the u
 [ -z "$hits" ] && ok "no text leaves starting Docker to the user" || bad "no text leaves starting Docker to the user ($(printf '%s' "$hits" | head -1 | cut -c1-120))"
 has   "pb-ci starts Docker through docker-up.sh" skills/pb-ci/pb-ci.sh 'docker-up\.sh'
 has   "pb-ci skill: the mesh test runs in podbay-cli, alone" skills/pb-ci/SKILL.md 'podbay-cli --test mesh.*(never|not|without|alone)'
-has   "pb-ci skill: the clippy gate covers the whole workspace" skills/pb-ci/SKILL.md 'cargo clippy --locked --workspace -- -D warnings'
-has   "pb-ci skill: the unit tests cover the whole workspace" skills/pb-ci/SKILL.md 'cargo test --locked --workspace --lib --bins'
-has   "pb-ci skill: the shipped program is linted with its own features" skills/pb-ci/SKILL.md 'cargo clippy --locked -- -D warnings'
+has   "pb-ci skill: one clippy gate over the whole workspace and all targets" skills/pb-ci/SKILL.md 'cargo clippy --locked --workspace --all-targets -- -D warnings'
+has   "pb-ci skill: the unit tests cover the whole workspace, with cargo-nextest" skills/pb-ci/SKILL.md 'cargo nextest run --workspace --lib --bins'
+lacks "pb-ci skill: no second clippy pass of the shipped program" skills/pb-ci/SKILL.md 'cargo clippy --locked -- -D warnings'
 has   "pb-ci skill: a crashed test binary fails the gate" skills/pb-ci/SKILL.md 'crash'
 has   "pb-ci skill: main and hotfix branches with the old layout are said to be out" skills/pb-ci/SKILL.md 'old single-crate layout.*not supported'
 has   "pb-ci skill: the smoke test of the shipped binary" skills/pb-ci/SKILL.md 'podbay-bin --test smoke'
@@ -611,6 +611,44 @@ has   "format.md offline line" skills/pb-status/format.md '⚪ <machine>: offlin
 lacks "pb-status SKILL.md and format.md have no people or channel names" skills/pb-status/SKILL.md 'Thanh|#M2|Mac-mini'
 lacks "format.md has no people or channel names" skills/pb-status/format.md 'Thanh|#M2|Mac-mini'
 has   "README lists pb-status" ../../README.md 'podbay:pb-status'
+
+# Lean pb-ci and test stability.
+has   "reviewer prompt: new sleeps and wall-clock asserts in tests are findings" reference/reviewer-prompt.md 'sleep.*wall-clock'
+has   "pb-ci SKILL: mesh runs as one cargo test process, and why" skills/pb-ci/SKILL.md 'mesh.*one .cargo test. process'
+has   "pb-ci SKILL: a change only in a network file's test module skips mesh" skills/pb-ci/SKILL.md 'reason=network-tests-only'
+has   "pb-ci SKILL: a test file with no tests on Linux is skipped" skills/pb-ci/SKILL.md 'reason=no-tests'
+has   "pb-ci SKILL: steps show their test count" skills/pb-ci/SKILL.md 'tests=<n>'
+has   "pb-ci SKILL: a sleep inside a polling loop is allowed" skills/pb-ci/SKILL.md 'polling=<n>'
+has   "rust checklist: a sleep inside a polling loop is allowed" reference/review-checklist-rust.md 'polling'
+has   "reviewer prompt: the report says whether new tests looped under load" reference/reviewer-prompt.md 'looped 10 times under load'
+has   "reviewer prompt: a new quarantine entry needs an owner, a ticket and an expiry" reference/reviewer-prompt.md 'pb-ci-quarantine\.txt'
+has   "reviewer prompt: a fix-check with findings lists them under Open findings" reference/reviewer-prompt.md 'Open findings:'
+has   "review checklist (Rust): no new sleeps or wall-clock asserts in tests" reference/review-checklist-rust.md 'thread::sleep'
+has   "review checklist (Rust): an allowed wait goes in the allow list, not a comment" reference/review-checklist-rust.md 'pb-ci-allow-wait\.txt'
+has   "mr-checklist: mesh may skip for a change without network code" reference/mr-checklist.md 'no-network-change'
+lacks "pb-ci SKILL: no known-Linux-failure mask" skills/pb-ci/SKILL.md 'KNOWN_LINUX|known-linux'
+lacks "pb-ci SKILL: no inline allow-wait comment" skills/pb-ci/SKILL.md 'pb-ci: allow-wait'
+has   "pb-ci SKILL: --full once a day on a group MR" skills/pb-ci/SKILL.md '--full.*group MR.*once a day'
+has   "pb-mr: pb-ci against the MR's target (--base)" skills/pb-mr/SKILL.md '--base origin/<target>'
+# Task-group integration branches (int/*).
+has   "contract Gate 2: a skill may merge into int/* task-group branches" reference/contract.md 'int/<group>'
+has   "contract Rounds: on int/*, only low and nit fix-check findings carry" reference/contract.md 'only low or nit'
+has   "contract Rounds: a chain of 2 or more fix-checks on int/* does not stop the merge" reference/contract.md 'chain of two or more fix-checks'
+has   "contract Rounds: the group MR gate is pb-group-check.sh" reference/contract.md 'pb-group-check\.sh'
+has   "contract: a follow-up MR names the child it fixes" reference/contract.md 'Follow-up for !<n>'
+has   "pb-orchestrator: merges into int/* need pb-merge-check and carry its findings" skills/pb-orchestrator/SKILL.md 'int/<group>.*carry'
+has   "pb-orchestrator: one group MR into develop per group per day" skills/pb-orchestrator/SKILL.md 'group MR.*per day'
+has   "pb-mr: an int/<group> branch targets develop as a group MR" skills/pb-mr/SKILL.md 'int/<group>.*group MR'
+has   "reviewer prompt: a later fix-check gets the earlier fix-check's report" reference/reviewer-prompt.md "also the earlier fix-check's report"
+has   "contract item 7: an int/* chain is checked as on other targets" reference/contract.md 'The chain is checked as on other targets'
+has   "contract item 7: a findings verdict without a readable list stops the merge" reference/contract.md 'without a readable list stops the merge'
+has   "pb-mr: the group check runs when the group MR target is set" skills/pb-mr/SKILL.md 'group MR.*pb-group-check.sh <b> -R <repo>. now'
+has   "pb-mr: only a forced full pb-ci log counts for a group MR" skills/pb-mr/SKILL.md 'run=full:forced'
+has   "pb-mr: the group MR runs pb-group-check.sh and puts the findings at the top" skills/pb-mr/SKILL.md 'pb-group-check\.sh.*top'
+has   "pb-mr: no group MR while a blocker or should-fix has no follow-up" skills/pb-mr/SKILL.md 'follow-up MR'
+has   "mr-checklist: the group MR template lists tickets, pb-ci, reviews and carried findings" reference/mr-checklist.md 'Group MR'
+lacks "pb-guard header no longer says feat/* and feature/* only" scripts/pb-guard.sh 'PB_MERGE_OK \(pb-targets\.sh: feat/\*, feature/\*\)'
+for f in skills/pb-ci/SKILL.md reference/contract.md skills/pb-orchestrator/SKILL.md skills/pb-mr/SKILL.md reference/mr-checklist.md scripts/pb-group-check.sh skills/pb-ci/mesh-paths.txt; do lacks "no project ticket numbers in $f" "$f" '#3[0-9]{2}\b|!5[0-9]{2}\b'; done
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

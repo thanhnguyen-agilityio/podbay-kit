@@ -7,7 +7,8 @@
 PB_PERSON_MERGES="main master develop"
 # A skill merges only into these: epic and feature integration branches, and only pinned with --sha <head> from
 # pb-merge-check.sh. The other conditions (a clean review within review.max_rounds, passing checks) are in the docs.
-PB_MERGE_OK="feat/* feature/*"
+PB_MERGE_OK="feat/* feature/* int/*"
+PB_INTEGRATION="int/*"
 # Ticket branches (<fix|feat>/issue-<n>-<slug>, mr-checklist.md) look like feat/* but are never an epic: no merge into them.
 PB_MERGE_DENY="*/issue-*"
 
