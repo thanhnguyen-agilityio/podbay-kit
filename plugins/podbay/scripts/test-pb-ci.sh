@@ -274,37 +274,37 @@ for f in mesh-paths.txt scope.sh; do [ -f "$SK/$f" ] && ok "pb-ci: $f exists" ||
 
 # ---- flaky quarantine: .config/pb-ci-quarantine.txt in the checkout, 1 retry, owner, ticket, 14-day expiry ---
 Q='mkdir -p .config && printf "%s\n" "# expires owner ticket binary-id test" "" '
-rc="$(run_ci "$Q '2026-12-20 test-owner #355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky' FAKE_FLAKY=1)"
+rc="$(run_ci "$Q '2026-12-20 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky' FAKE_FLAKY=1)"
 rc_is "quarantine: a listed test that passes on its one retry passes the gate" "$rc" 0
 want_line "quarantine: the entry is counted" '^PBCI quarantine pass 0 entries=1$'
 want_call "quarantine: the retry runs only that test, in the same step" "$NX --workspace --lib --bins -E binary_id(=podbay-ui) & test(=ui::tests::flaky)"
 want_line "quarantine: the step notes the quarantined pass" '^PBCI test pass [0-9]+ quarantined-pass=1$'
 want_line "quarantine: a quarantined pass is its own result" '^PBCI quarantined pass-on-retry 0 n=1,tests=podbay-ui:ui::tests::flaky$'
 [ "$(grep -c -- '-E binary_id' "$D/calls")" = 1 ] && ok "quarantine: exactly 1 retry" || bad "quarantine: $(grep -c -- '-E binary_id' "$D/calls") retries"
-rc="$(run_ci "$Q '2026-12-20 test-owner #355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky')"
+rc="$(run_ci "$Q '2026-12-20 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky')"
 rc_not0 "quarantine: a listed test that fails its retry too fails the gate" "$rc"
 want_line "quarantine: ... and the step says fail" '^PBCI test fail'
 [ "$(grep -c -- '-E binary_id' "$D/calls")" = 1 ] && ok "quarantine: still only 1 retry" || bad "quarantine: $(grep -c -- '-E binary_id' "$D/calls") retries after a second fail"
-rc="$(run_ci "$Q '2026-12-20 test-owner #355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::other' FAKE_FLAKY=1)"
+rc="$(run_ci "$Q '2026-12-20 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::other' FAKE_FLAKY=1)"
 rc_not0 "quarantine: a failing test that is not listed fails the gate" "$rc"
 ! grep -q -- '-E binary_id' "$D/calls" && ok "quarantine: a test that is not listed gets no retry" || bad "quarantine: an unlisted test was retried"
-rc="$(run_ci "$Q '2026-12-20 test-owner #355 podbay-core ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky' FAKE_FLAKY=1)"
+rc="$(run_ci "$Q '2026-12-20 test-owner #9001 podbay-core ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky' FAKE_FLAKY=1)"
 rc_not0 "quarantine: the same test name in another binary is not quarantined" "$rc"
-rc="$(run_ci "$Q '2026-12-14 test-owner #355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt")"
+rc="$(run_ci "$Q '2026-12-14 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt")"
 rc_not0 "quarantine: an expired entry fails pb-ci" "$rc"
 want_line "quarantine: ... and names it" '^PBCI quarantine fail 0 expired=podbay-ui:ui::tests::flaky$'
-rc="$(run_ci "$Q '2026-12-14 test-owner #355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky' FAKE_FLAKY=1)"
+rc="$(run_ci "$Q '2026-12-14 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky' FAKE_FLAKY=1)"
 ! grep -q -- '-E binary_id' "$D/calls" && ok "quarantine: an expired entry gives no retry" || bad "quarantine: an expired entry was retried"
-rc="$(run_ci "$Q '2026-12-15 test-owner podbay#355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt")"
+rc="$(run_ci "$Q '2026-12-15 test-owner podbay#9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt")"
 rc_is "quarantine: an entry that expires today still holds (and podbay#N is a ticket)" "$rc" 0
-rc="$(run_ci "$Q '2026-12-29 test-owner #355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt")"
+rc="$(run_ci "$Q '2026-12-29 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt")"
 rc_is "quarantine: an expiry 14 days ahead is allowed" "$rc" 0
-rc="$(run_ci "$Q '2026-12-30 test-owner #355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt")"
+rc="$(run_ci "$Q '2026-12-30 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt")"
 rc_not0 "quarantine: an expiry more than 14 days ahead fails pb-ci" "$rc"
 want_line "quarantine: ... and names it" '^PBCI quarantine fail 0 too-long=podbay-ui:ui::tests::flaky$'
-rc="$(run_ci "$Q '2027-01-02 test-owner #355 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" PBCI_TODAY=2026-12-20)"
+rc="$(run_ci "$Q '2027-01-02 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" PBCI_TODAY=2026-12-20)"
 rc_is "quarantine: the 14 days count across a year end" "$rc" 0
-for l in '2026-12-20 test-owner podbay-ui ui::tests::flaky' '2026-12-20 test-owner 355 podbay-ui ui::tests::flaky' '20-12-2026 test-owner #355 podbay-ui ui::tests::flaky' '2026-12-20 test-owner #355 podbay-ui ui::tests::flaky extra'; do
+for l in '2026-12-20 test-owner podbay-ui ui::tests::flaky' '2026-12-20 test-owner 355 podbay-ui ui::tests::flaky' '20-12-2026 test-owner #9001 podbay-ui ui::tests::flaky' '2026-12-20 test-owner #9001 podbay-ui ui::tests::flaky extra'; do
   rc="$(run_ci "$Q '$l' > .config/pb-ci-quarantine.txt")"
   { [ "$rc" != 0 ] && grep -q '^PBCI quarantine fail 0 bad-line=3$' "$D/io"; } && ok "quarantine: a malformed entry fails pb-ci: $l" || bad "quarantine: malformed entry passes: $l ($(grep '^PBCI quarantine' "$D/io"))"
 done
@@ -317,6 +317,8 @@ want_line "waits: ... the step says how many" '^PBCI waits fail 0 added=1$'
 want_line "waits: ... and the log names the file and line" '^crates/cli/tests/mesh\.rs:2: sleep: '
 rc="$(run_ci "mkdir -p crates/core/src && printf 'pub fn f() { std::thread::sleep(std::time::Duration::from_millis(5)); }\n' > crates/core/src/pace.rs")"
 want_line "waits: a sleep in product code (no cfg(test) above it) is not flagged" '^PBCI waits pass 0 added=0$'
+rc="$(run_ci "mkdir -p crates/core/src && printf 'pub fn g() {}\n\n#[cfg(test)]\n#[allow(clippy::unwrap_used)]\n/// helpers\nmod tests {\n    #[test]\n    fn t() {\n        std::thread::sleep(std::time::Duration::from_millis(5));\n    }\n}\n' > crates/core/src/attr.rs")"
+want_line "waits: a test module with an attribute between cfg(test) and mod is still checked" '^PBCI waits fail 0 added=1'
 rc="$(run_ci "mkdir -p crates/core/src && printf '#[cfg(test)]\nuse std::time::Instant;\n\npub fn retry() {\n    std::thread::sleep(std::time::Duration::from_millis(5));\n}\n\n#[cfg(test)]\nmod tests {\n}\n' > crates/core/src/pace.rs")"
 want_line "waits: a #[cfg(test)] use at the top does not make product code count as test code" '^PBCI waits pass 0 added=0$'
 rc="$(PRE="$TESTS_RS" run_ci "sed -i.bak 's/assert_eq!(1, 1);/tokio::time::sleep(Duration::from_secs(1)).await;/' crates/ui/src/ui/tests.rs && rm crates/ui/src/ui/tests.rs.bak")"

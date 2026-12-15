@@ -52,16 +52,21 @@ def open_list(b):
     i = next((k for k, l in enumerate(lines) if OPENH.match(l)), None)
     if i is None:
         return [], False
-    items = []
-    for l in lines[i + 1:]:
+    items, end = [], len(lines)
+    for k in range(i + 1, len(lines)):
+        l = lines[k]
         if not l.strip():
-            if items: break
+            if items:
+                end = k; break
             continue
-        if re.match(r"^\s*#", l): break
+        if re.match(r"^\s*#", l):
+            end = k; break
         m = SEV.match(l)
         if not m:
             return items, False
         items.append((m.group(1).lower().replace("-", " "), m.group(2)))
+    if any(SEV.match(l) or OPENH.match(l) for l in lines[end:]):
+        return items, False
     return items, bool(items)
 def pages(name):
     out = []
@@ -74,7 +79,7 @@ try:
 except Exception:
     print("pb-group-check: cannot read the MRs merged into %s (not JSON)" % branch); sys.exit(2)
 since = max([g.get("merged_at") or "" for g in groups] or [""])
-mrs = [m for m in mrs if (m.get("merged_at") or "") > since]
+mrs = [m for m in mrs if not since or not m.get("merged_at") or m["merged_at"] > since]
 follow = {}
 for m in mrs:
     for n in re.findall(r"(?i)\bfollow-up for !(\d+)\b", m.get("description") or ""):

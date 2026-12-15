@@ -174,16 +174,21 @@ def open_list(b):
     i = next((k for k, l in enumerate(lines) if OPENH.match(l)), None)
     if i is None:
         return [], False
-    items = []
-    for l in lines[i + 1:]:
+    items, end = [], len(lines)
+    for k in range(i + 1, len(lines)):
+        l = lines[k]
         if not l.strip():
-            if items: break
+            if items:
+                end = k; break
             continue
-        if re.match(r"^\s*#", l): break
+        if re.match(r"^\s*#", l):
+            end = k; break
         m = SEV.match(l)
         if not m:
             return items, False
         items.append((m.group(1).lower().replace("-", " "), m.group(2)))
+    if any(SEV.match(l) or OPENH.match(l) for l in lines[end:]):
+        return items, False
     return items, bool(items)
 def gitfull(x):
     r = subprocess.run(["git", "-C", co, "rev-parse", "-q", "--verify", x + "^{commit}"], capture_output=True, text=True)
@@ -200,7 +205,7 @@ def int_chain():
     chain = [top[0]]
     while True:
         base = gitfull(chain[-1][0].group(3))
-        prev = [x for x in allfc if x not in chain and base and gitfull(x[0].group(2)) == base]
+        prev = [x for x in allfc if x not in chain and base and gitfull(x[0].group(2)) == base and gitearlier(base, gitfull(chain[-1][0].group(2)))]
         if len(prev) != 1:
             break
         chain.append(prev[0])
@@ -212,7 +217,7 @@ def int_chain():
         return "it is after round %s, but the last allowed round is %d" % ("/".join(str(k) for k in sorted(ks)), last)
     first = chain[0][0]
     b1, c1 = gitfull(first.group(3)), gitfull(first.group(2))
-    if not c1 or not gitearlier(b1, c1) or not any(rk == last and b1.startswith(rs) for rk, rs in rounds):
+    if not c1 or not gitearlier(b1, c1) or not gitearlier(b1, head) or not any(rk == last and b1.startswith(rs) for rk, rs in rounds):
         return "the first fix-check of the chain (%s) has no round %d note on an earlier base" % (first.group(2)[:7], last)
     return chain
 if intmode and rounds and not odd and allfc:
