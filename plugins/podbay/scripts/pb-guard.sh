@@ -7,7 +7,7 @@
 #   1. cargo fmt / rustfmt anywhere in the command (the code is not rustfmt-formatted).
 #   2. git push with --force, -f, --force-with-lease, +refspec, --all or --mirror.
 #   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop). A push to main or master is allowed only when env PB_KIT_REPO is set to an existing repo path and the push targets a checkout inside it or one whose origin URL equals its origin URL (git -C <path>, or cd into it first). A repo named podbay, podbay-kit or podbay-claude-kit is never allowed. Unset: never allowed.
-#   4. glab mr merge, glab mr approve, glab api calls to /merge or /approve endpoints. Merge is allowed only into a target in PB_MERGE_OK (pb-targets.sh: feat/*, feature/*), never into PB_PERSON_MERGES (main, master, develop), and only with --sha <head>, read from glab mr view; unsure -> block (Gate 2).
+#   4. glab mr merge, glab mr approve, glab api calls to /merge or /approve endpoints. Merge is allowed only into a target in PB_MERGE_OK (pb-targets.sh: feat/*, feature/*, int/*), never into PB_PERSON_MERGES (main, master, develop), and only with --sha <head>, read from glab mr view; unsure -> block (Gate 2).
 #   5. Publishing to GitLab without a secret scan (also the file in -m "$(cat <file>)"): glab issue|mr create|note|update and glab api with a non-GET method or
 #      field flags. Runs scripts/publish-check.sh on each --description-file / -F key=@file / --input file, and on the whole
 #      command text (inline -m / --description). Match, missing file, unresolvable path or scanner error -> block.
@@ -269,7 +269,7 @@ while IFS= read -r seg; do
   if printf '%s' "$seg" | grep -Eq '(^|[[:space:]])glab[[:space:]]([^;&|]*[[:space:]])?mr[[:space:]]+approve([[:space:]]|$)'; then
     block "glab mr approve is never allowed (Gate 2: a person approves every MR). Leave the MR open and report its URL."
   fi
-  # Merge is allowed only into a branch in PB_MERGE_OK (feat/*, feature/*), never one in PB_PERSON_MERGES (main, master,
+  # Merge is allowed only into a branch in PB_MERGE_OK (feat/*, feature/*, int/*), never one in PB_PERSON_MERGES (main, master,
   # develop), and only pinned with --sha <head> from pb-merge-check.sh. The target comes from `glab mr view <n> --output json`; unsure -> block.
   if printf '%s' "$seg" | grep -Eq '(^|[[:space:]])glab[[:space:]]([^;&|]*[[:space:]])?mr[[:space:]]+merge([[:space:]]|$)'; then
     margs="${seg#*mr merge}"; margs="${margs//\"/}"; margs="${margs//\'/}"
