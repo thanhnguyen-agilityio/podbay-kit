@@ -14,20 +14,23 @@ These kept the real apps safe on the first walk. Keep them as they are.
 
 ## Starting the walk session
 
-The orchestrator does this itself. The user only approves the prompts: Automation for iTerm or Terminal, Screen Recording, Accessibility, and computer use. Never answer a permission prompt in that window for the user. `<checkout>` is the absolute path of the checkout, quoted.
+The orchestrator does this itself. The user only approves the prompts: Automation for iTerm or Terminal, Screen Recording, Accessibility, and computer use. Never answer a permission prompt in that window for the user. Each call is `osascript - <args> <<'OSA'` with the script below as the heredoc, so the path and the text go in as arguments and need no quoting of their own. Use iTerm's scripts or Terminal's, not both.
 
-1. Open a window and start Claude Code in the checkout.
-   - iTerm: `osascript -e 'tell application "iTerm" to tell (create window with default profile) to tell current session to write text "cd <checkout> && claude"'`
-   - Terminal: `osascript -e 'tell application "Terminal" to do script "cd <checkout> && claude"'`
-2. Wait for the Claude prompt by reading the window's text. If a trust or permission question shows, tell the user and wait.
-   - iTerm: `osascript -e 'tell application "iTerm" to get contents of current session of current window'`
-   - Terminal: `osascript -e 'tell application "Terminal" to get contents of selected tab of front window'`
-3. Type the walk command, `/podbay:pb-app-walk full` or `/podbay:pb-app-walk release <x.y.z>`.
-   - iTerm: `osascript -e 'tell application "iTerm" to tell current session of current window to write text "/podbay:pb-app-walk <mode>"'`
-   - Terminal: `osascript -e 'tell application "Terminal" to do script "/podbay:pb-app-walk <mode>" in selected tab of front window'`
-4. Watch the walk by reading the window's text, as in step 2, and report from the files it writes. When it ends, type `/exit` and close the window.
+1. **Open** a window, start Claude Code in the checkout (`<checkout>`, an absolute path), and keep the window id the call prints. Every later call names that window, never the current or front one: the user may click into another window, or the app may already have one open.
+   - iTerm, args `<checkout>`:
+     `on run argv` / `tell application "iTerm"` / `set w to (create window with default profile)` / `tell current session of w to write text "cd " & quoted form of (item 1 of argv) & " && claude"` / `return id of w` / `end tell` / `end run`
+   - Terminal, args `<checkout>`:
+     `on run argv` / `tell application "Terminal"` / `set t to do script "cd " & quoted form of (item 1 of argv) & " && claude"` / `delay 1` / `return id of (first window whose selected tab is t)` / `end tell` / `end run`
+2. **Wait for the Claude prompt** by reading the window's text (args `<id>`). If a trust or permission question shows, tell the user and wait; never type an answer.
+   - iTerm: `on run argv` / `tell application "iTerm" to get contents of current session of window id ((item 1 of argv) as integer)` / `end run`
+   - Terminal: `on run argv` / `tell application "Terminal" to get contents of selected tab of window id ((item 1 of argv) as integer)` / `end run`
+3. **Type the walk command**, `/podbay:pb-app-walk full` or `/podbay:pb-app-walk release <x.y.z>` (args `<id> "<command>"`).
+   - iTerm: `on run argv` / `tell application "iTerm" to tell current session of window id ((item 1 of argv) as integer) to write text (item 2 of argv)` / `end run`
+   - Terminal: `on run argv` / `tell application "Terminal" to do script (item 2 of argv) in selected tab of window id ((item 1 of argv) as integer)` / `end run`
+   Then read the window again (step 2). If the command still sits on the input line, or a suggestion menu shows, press Return once more: the same call with an empty text (`""`). Go on only when the walk has started.
+4. **Watch** by reading the window, as in step 2, and report from the files the walk writes. If the window shows a prompt, or shows no change for 10 minutes, tell the user and wait; never type an answer. When the walk ends, type `/exit` (step 3) and close that window only.
 
-If the user may click into another window, "current" or "front" window then names that one. Keep the id the first call returns (`id of window 1`) and address `window id <n>`.
+Write the lines of a script one per line in the heredoc; the ` / ` above marks a new line.
 
 ## Traps
 
