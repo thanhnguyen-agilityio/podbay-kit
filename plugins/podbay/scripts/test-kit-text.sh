@@ -274,7 +274,6 @@ has   "walk.md: a stalled walk window goes to the user, never answered" $AW 'tel
 has   "walk.md: Return or /exit only when no question shows" $AW 'only when no question or list of choices shows'
 has   "walk.md: poll every 5 s for up to 60 s, then tell the user" $AW 'every 5 seconds, for up to 60 seconds'
 has   "walk.md: type the walk command only at the Claude prompt, never a shell prompt" $AW 'never at a shell prompt'
-has   "walk.md: iTerm is preferred; the Terminal scripts are marked untested" $AW 'not yet run on a real window'
 has   "walk.md: the scripts are real code blocks" $AW '^ *```applescript'
 if command -v osacompile >/dev/null; then
   osa="$(mktemp -d)"; n=0; okc=0
@@ -333,6 +332,14 @@ lacks "release-checklist: no release walk command without the folder" reference/
 step  "pb-release step 2: pb-ci --full gets --base <prev>" skills/pb-release/SKILL.md 2 'pb-ci --full --base <prev>'
 step  "pb-release step 2: a rerun means step 3a runs again" skills/pb-release/SKILL.md 2 'step 3a runs again'
 for f in templates/CLAUDE.md skills/pb-fix/references/worker.md; do lacks "$f: no removed screenshot writer command" $f 'cargo test (--locked )?screenshots'; done
+has   "feature-map-rows.md: the walk takes the Walk table; the host adds file matches" $FR 'host adds rows from .File matches only.'
+step  "pb-app-walk: release mode walks the Walk table" $A 2 '## Walk'
+lacks "walk.md: both window paths are tested now, nothing marked untested" $AW 'untested|not yet run on a real window'
+has   "walk.md: iTerm sends an extra empty write text to submit a long command" $AW 'write text ""'
+has   "walk.md: go on only when the session shows esc to interrupt" $AW 'esc to interrupt'
+has   "walk.md: close the window by its id (iTerm)" $AW 'tell application "iTerm" to close window id'
+has   "walk.md: close the window by its id (Terminal)" $AW 'tell application "Terminal" to close window id'
+has   "walk.md: Terminal reads back with get contents" $AW 'tell application "Terminal" to get contents'
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'
 for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done

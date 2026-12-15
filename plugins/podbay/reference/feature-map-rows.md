@@ -21,7 +21,7 @@ A row is in the release when one of these holds between the previous release tag
 2. **String:** a quoted string of 8 or more characters with a space was added outside test files, was not there before, and appears in the row's text. A string that appears in more than 5 rows is too common and is left out (`--max-rows-per-string` changes the limit).
 3. **MR:** the row's `mr` list names an MR in `--mrs` (the MRs merged since the tag, from `pb-release` step 1).
 
-Each row in the file says which of these matched, so the release host can check it. The list is a mechanical starting point: the host may remove a row, with a reason in `verify.md`, or add one.
+Each row in the file says which of these matched, so the release host can check it. The file has two tables. `## Walk` holds the rows matched by a string or an MR: the walk takes these by default. `## File matches only` holds the rows matched only by a changed file: the host adds rows from `File matches only` to `## Walk` when the reason shows a user-visible change. The host may also remove a row, with a reason in `verify.md`.
 
 ## feature-map.md format
 
@@ -34,11 +34,19 @@ release: <x.y.z>
 head: <full sha of the release head>
 tag: <previous release tag>
 source: <data file> (<its base>)
-rows: <found> of <all>
+rows: <found> of <all> (walk <n>, file matches only <n>)
+
+## Walk
 
 | id | area | title | why |
 |---|---|---|---|
-| <id> | <area> | <title> | file <path>; string "<text>"; mr !<n> |
+| <id> | <area> | <title> | string "<text>"; mr !<n>; file <path> |
+
+## File matches only
+
+| id | area | title | why |
+|---|---|---|---|
+| <id> | <area> | <title> | file <path> |
 ```
 
 ## One release folder

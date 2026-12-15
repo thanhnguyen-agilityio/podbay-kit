@@ -16,7 +16,7 @@ These kept the real apps safe on the first walk. Keep them as they are.
 
 The orchestrator does this itself. The user only approves the prompts: Automation for iTerm or Terminal, Screen Recording, Accessibility, and computer use. Never answer a permission prompt in that window for the user. Do not copy the window's text into the repo, the report or an MR.
 
-Use iTerm. The Terminal scripts compile but were not yet run on a real window, so test each one once on a throw-away window before you rely on it.
+iTerm and Terminal both work; both were tried on a real window. Use whichever is installed, and the same app for every call.
 
 Each call runs one script below as `osascript - <args> <<'OSA'`, then the script, then `OSA`. The path and the text go in as arguments (`argv`), so they need no quoting of their own. Example, step 1 in iTerm:
 
@@ -66,8 +66,16 @@ OSA
 
    Terminal: `tell application "Terminal" to do script (item 2 of argv) in selected tab of window id ((item 1 of argv) as integer)` in the same frame.
 
-   Then read the window again, as in step 2. If the command still sits on the input line and nothing else shows, press Return once more: the same call with an empty text (`""`). Send that Return, and any later `/exit`, only when no question or list of choices shows (Yes/No, a numbered list): on a question, Return gives the default answer. Go on only when the walk has started.
-4. **Watch** by reading the window, as in step 2, and report from the files the walk writes. If the window shows a prompt, or shows no change for 10 minutes, tell the user and wait; never type an answer. When the walk ends, type `/exit` (step 3, with no question on screen) and close that window only.
+   In iTerm a long `write text` lands as "[Pasted text]" and is not submitted: always send one more `write text ""` (the same call with an empty text) to press Enter. Then read the window again, as in step 2. If the command still sits on the input line and nothing else shows, press Return once more: the same call with an empty text (`""`). Send that Return, and any later `/exit`, only when no question or list of choices shows (Yes/No, a numbered list): on a question, Return gives the default answer. Go on only when the walk has started: the window shows "esc to interrupt".
+4. **Watch** by reading the window, as in step 2, and report from the files the walk writes. If the window shows a prompt, or shows no change for 10 minutes, tell the user and wait; never type an answer. When the walk ends, type `/exit` (step 3, with no question on screen) and close that window only, by its id (args `<id>`):
+
+   ```applescript
+   on run argv
+     tell application "iTerm" to close window id ((item 1 of argv) as integer)
+   end run
+   ```
+
+   Terminal: `tell application "Terminal" to close window id ((item 1 of argv) as integer)` in the same frame.
 
 ## Traps
 

@@ -45,6 +45,9 @@ run rows "$D/features.json" "$R" v1.0.0 "$HEAD" --release 1.1.0
 printf '%s\n' "$out" > "$D/fm.md"
 grep -q '^release: 1.1.0$' "$D/fm.md" && grep -q "^head: $HEAD$" "$D/fm.md" && grep -q '^tag: v1.0.0$' "$D/fm.md" && ok "rows: header names the release, the head and the tag" || bad "rows: header ($(head -6 "$D/fm.md"))"
 grep -q '^| A-01 |.*file app/src/alpha.rs' "$D/fm.md" && ok "rows: a row whose source file changed is in, with the reason" || bad "rows: file match"
+awk '/^## Walk/{w=1} /^## File matches only/{w=0} w' "$D/fm.md" > "$D/walk.md"; awk '/^## File matches only/{f=1} f' "$D/fm.md" > "$D/files.md"
+grep -q '^| B-01 ' "$D/walk.md" && ! grep -q '^| A-01 ' "$D/walk.md" && ok "rows: the walk table holds the string matches, not the file-only ones" || bad "rows: walk table"
+grep -q '^| A-01 ' "$D/files.md" && ! grep -q '^| B-01 ' "$D/files.md" && ok "rows: file-only matches go to their own table for the host" || bad "rows: file-only table"
 grep -q '^| B-01 |.*string "Export the whole list"' "$D/fm.md" && ok "rows: a UI string added since the tag maps to the row that shows it" || bad "rows: string match"
 python3 - "$D/features.json" > "$D/many.json" <<'PY'
 import json,sys
@@ -63,7 +66,7 @@ printf '%s\n' "$out" | grep -q '^| M-05 |.*string' && ok "rows: --max-rows-per-s
 grep -q '^| G-01 |.*file app/src/alpha.rs' "$D/fm.md" && ok "rows: a path-style symbol matches on its last part" || bad "rows: path symbol"
 grep -q '^| H-01 |.*string' "$D/fm.md" && ok "rows: a string with escaped quotes matches the plain text" || bad "rows: escaped quotes"
 ! grep -q 'Press the old button' "$D/fm.md" && ok "rows: quoted prose in docs is not a UI string" || bad "rows: docs prose matched"
-grep -q '^rows: 4 of 9$' "$D/fm.md" && ok "rows: counts the rows found and the rows in the data file" || bad "rows: count line ($(grep '^rows:' "$D/fm.md"))"
+grep -q '^rows: 4 of 9 (walk 2, file matches only 2)$' "$D/fm.md" && ok "rows: counts the rows found and the rows in the data file" || bad "rows: count line ($(grep '^rows:' "$D/fm.md"))"
 grep -q '^source: .*features.json (develop abc, 2026-01-01)$' "$D/fm.md" && ok "rows: names the data file and its base" || bad "rows: source line"
 run rows "$D/features.json" "$R" v1.0.0 "$HEAD" --release 1.1.0 --mrs 42,7
 printf '%s\n' "$out" | grep -q '^| D-01 |.*mr !42' && ok "rows: the optional mr column matches an MR in --mrs" || bad "rows: mr column"

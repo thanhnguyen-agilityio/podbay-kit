@@ -178,12 +178,18 @@ def rows_cmd(argv):
     print("head: %s" % head_sha)
     print("tag: %s" % tag)
     print("source: %s (%s)" % (os.path.abspath(data_path), data.get("base", "no base")))
-    print("rows: %d of %d" % (len(found), len(rows)))
+    print("rows: %d of %d (walk %d, file matches only %d)" % (len(found), len(rows), sum(1 for _, w in found if any(not x.startswith("file ") for x in w)), sum(1 for _, w in found if all(x.startswith("file ") for x in w))))
     print()
-    print("| id | area | title | why |")
-    print("|---|---|---|---|")
-    for r, why in found:
-        print("| %s | %s | %s | %s |" % (cell(r["id"]), cell(r["area"]), cell(r["title"]), cell("; ".join(why))))
+    walk = [(r, w) for r, w in found if any(not x.startswith("file ") for x in w)]
+    files = [(r, w) for r, w in found if all(x.startswith("file ") for x in w)]
+    for title, part in (("Walk", walk), ("File matches only", files)):
+        print("## %s" % title)
+        print()
+        print("| id | area | title | why |")
+        print("|---|---|---|---|")
+        for r, why in part:
+            print("| %s | %s | %s | %s |" % (cell(r["id"]), cell(r["area"]), cell(r["title"]), cell("; ".join(why))))
+        print()
     by = lambda k: sum(1 for _, w in found if any(x.startswith(k) for x in w))
     print("feature-rows: %d of %d rows; by file %d, by string %d, by mr %d" % (len(found), len(rows), by("file "), by("string "), by("mr ")), file=sys.stderr)
 
