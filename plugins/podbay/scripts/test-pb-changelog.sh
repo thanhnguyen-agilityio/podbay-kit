@@ -82,6 +82,8 @@ run; [ "$(printf '%s\n' "$out" | grep '^- ' | tr '\n' '|')" = "- Sixth.|- First.
 fresh; rm "$D/co/changelog.d/README.md"; frag 41.md '### Fixed\n- One line.\n'
 run --check; want "--check fails without changelog.d/README.md (the folder must survive the release)" 1 'README\.md'
 run; want "... but joining still works" 0 '^- One line\.$'
+fresh; frag 41.md '### Added\n- The merge request list shows drafts.\n'
+run --check; want "a user-facing 'merge request' passes" 0 'ok: 1 fragment'
 fresh; touch "$D/co/changelog.d/.gitkeep"; frag 41.md '### Fixed\n- One line.\n'
 run --check; want "a .gitkeep is not a fragment" 0 'ok: 1 fragment'
 

@@ -11,7 +11,7 @@ import sys
 
 GROUPS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security",
           "Upgrade notes", "Known issues", "Known limits"]
-ROUTE = re.compile(r"(![0-9]+|\bmerge request\b|merge_requests/[0-9]+|\bMR\s*#?[0-9]+|\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b)", re.I)
+ROUTE = re.compile(r"(![0-9]+|merge_requests/[0-9]+|\bMR\s*#?[0-9]+|\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b)", re.I)
 
 
 def usage():

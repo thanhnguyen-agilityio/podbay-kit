@@ -235,6 +235,10 @@ has   "mr-checklist: a second MR for a ticket adds <ticket>-2.md" reference/mr-c
 has   "mr-checklist: the folder keeps README.md and a skill never creates the folder" reference/mr-checklist.md 'never creates the folder'
 step  "pb-mr: a failing check on the MR's own fragment stops the MR" skills/pb-mr/SKILL.md 7 'own fragment.*stop'
 step  "pb-release keeps changelog.d/README.md" skills/pb-release/SKILL.md 4 'keep .changelog\.d/README\.md.'
+step  "pb-release step 5: the release-prep diff may remove fragments" skills/pb-release/SKILL.md 5 'changelog\.d/'
+step  "pb-mr: a missing changelog.d/README.md does not stop an MR" skills/pb-mr/SKILL.md 7 'missing .changelog\.d/README\.md.'
+step  "pb-mr: a release-prep branch needs no CHANGELOG line" skills/pb-mr/SKILL.md 7 'release-prep/\*'
+has   "mr-checklist: on a fragment name conflict the later MR renames its file" reference/mr-checklist.md 'renames its file'
 has   "kit CLAUDE.md lists the changelog test" ../../CLAUDE.md 'test-pb-changelog\.sh'
 lacks "pb-fix has no hotfix cherry-pick step" skills/pb-fix/SKILL.md 'cherry-pick'
 for f in skills/pb-fix/references/worker.md skills/pb-fix/references/batch.md skills/pb-fix/references/review-3.md skills/pb-triage/SKILL.md reference/preflight.md reference/review-checklist-rust.md; do
