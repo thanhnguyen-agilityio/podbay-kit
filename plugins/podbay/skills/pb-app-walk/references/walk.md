@@ -79,13 +79,25 @@ OSA
 
 ## Traps
 
-- Screenshots come back at half size: multiply coordinates by 2.
+- Screenshots can come back smaller than the screen (about half, less on a wide screen): measure the scale (screen width / picture width) once and use it, and zoom for small text.
 - Escape may not close a menu until the next input. Click an empty spot, look, then click the next thing. A batched click once opened a delete dialog.
 - Lists move when a row appears: a second click hit Cancel. Take a screenshot between clicks that change the page.
 - Text fields keep their old value: select all before typing.
 - The window can lag behind the CLI by about a minute: press Refresh before calling something a bug.
 - When something looks broken, check the stand-in first. On the first walk it was the stand-in three times.
-- Both windows open in the same spot. A drag must start and end on your own windows, or it is refused.
+- Both windows open in the same spot, and a drag onto the desktop is refused. Place them with System Events from the walking session's terminal (args: process name, x, y, width, height):
+
+  ```applescript
+  on run argv
+    tell application "System Events" to tell process (item 1 of argv)
+      set position of window 1 to {(item 2 of argv) as integer, (item 3 of argv) as integer}
+      set size of window 1 to {(item 4 of argv) as integer, (item 5 of argv) as integer}
+    end tell
+  end run
+  ```
+- The terminal window can cover the walk windows, and clicks on a covered window are refused: bring the app to the front (computer use's open-app action) before clicking.
+- A row with two paths is two rows: walk each path, or mark the one not walked `not run`.
+- The README and a stand-in can disagree (a code format, a status line). The stand-in decides what the app sees: walk with the stand-in's form, and report the difference for the notes repo.
 
 ## Needs a person
 
@@ -107,3 +119,6 @@ What the walk cannot show, besides the list above:
 - More than two machines, and machines on different Macs.
 - Rows the notes README marks as not covered or still being tested.
 - Any row the walk marked not run.
+- Remote Control: the stand-ins cannot show it.
+- The usage limits and a full account: the `claude` stand-in has no status line, so a limits reading needs a hand-made usage file.
+- Pictures of a machine that reached a real service hold real names and addresses: keep them local, never commit an unmasked picture, and mask before any upload.

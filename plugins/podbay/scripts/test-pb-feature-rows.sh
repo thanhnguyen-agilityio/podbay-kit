@@ -68,8 +68,6 @@ grep -q '^| H-01 |.*string' "$D/fm.md" && ok "rows: a string with escaped quotes
 ! grep -q 'Press the old button' "$D/fm.md" && ok "rows: quoted prose in docs is not a UI string" || bad "rows: docs prose matched"
 grep -q '^rows: 4 of 9 (walk 2, file matches only 2)$' "$D/fm.md" && ok "rows: counts the rows found and the rows in the data file" || bad "rows: count line ($(grep '^rows:' "$D/fm.md"))"
 grep -q '^source: .*features.json (develop abc, 2026-01-01)$' "$D/fm.md" && ok "rows: names the data file and its base" || bad "rows: source line"
-run rows "$D/features.json" "$R" v1.0.0 "$HEAD" --release 1.1.0 --mrs 42,7
-printf '%s\n' "$out" | grep -q '^| D-01 |.*mr !42' && ok "rows: the optional mr column matches an MR in --mrs" || bad "rows: mr column"
 T2="$D/tonly"; mkdir -p "$T2/app/tests" "$T2/app/src"; git -C "$T2" init -q -b develop
 printf 'fn a() {}\n' > "$T2/app/src/alpha.rs"; git -C "$T2" add . ; git -C "$T2" -c user.name=t -c user.email=t@example.com commit -qm a; git -C "$T2" tag v1.0.0
 printf 'fn t() { s("Export the whole list"); }\n' > "$T2/app/tests/t.rs"; git -C "$T2" add . ; git -C "$T2" -c user.name=t -c user.email=t@example.com commit -qm t
@@ -84,6 +82,29 @@ printf '{"rows": [{"id": "X"}]}' > "$D/bad.json"; run rows "$D/bad.json" "$R" v1
 [ "$rc" = 2 ] && grep -q 'src' "$D/err" && ok "rows: a data file without the needed fields is refused" || bad "rows: bad data file (rc $rc)"
 run rows "$D/none.json" "$R" v1.0.0 "$HEAD" --release 1.1.0; [ "$rc" = 2 ] && ok "rows: a missing data file is an error" || bad "rows: missing data (rc $rc)"
 
+# --mrs keeps only the changes of those MRs (their merge commits), not the whole range.
+M="$D/mrs"; mkdir -p "$M/app/src"; mg() { git -C "$M" -c user.name=t -c user.email=t@example.com "$@"; }
+mg init -q -b develop; printf 'fn a() {}\n' > "$M/app/src/alpha.rs"; printf 'fn b() {}\n' > "$M/app/src/beta.rs"; mg add .; mg commit -qm base; mg tag v1.0.0
+mg switch -q -c f1; printf 'fn a() { let y = 2; }\n' > "$M/app/src/alpha.rs"; mg commit -qam a; mg switch -q develop
+mg merge -q --no-ff f1 -m "Merge branch 'f1' into 'develop'
+
+See merge request group/repo!41"
+mg switch -q -c f2; printf 'fn b() { label("Export the whole list"); }\n' > "$M/app/src/beta.rs"; mg commit -qam b; mg switch -q develop
+mg merge -q --no-ff f2 -m "Merge branch 'f2' into 'develop'
+
+See merge request group/repo!42"
+run rows "$D/features.json" "$M" v1.0.0 develop --release 1.1.0 --mrs 42
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^| B-01 ' && ! printf '%s\n' "$out" | grep -q '^| A-01 ' && printf '%s\n' "$out" | grep -q '^| D-01 |.*mr !42' && ok "rows: --mrs keeps only the changes of those MRs (and the mr column matches)" || bad "rows: --mrs did not narrow (rc $rc, $(printf '%s\n' "$out" | grep '^rows:'))"
+run rows "$D/features.json" "$M" v1.0.0 develop --release 1.1.0 --mrs 42,77
+[ "$rc" = 2 ] && grep -q '!77' "$D/err" && ok "rows: an MR in --mrs with no merge commit in the range is an error" || bad "rows: unknown MR (rc $rc, $(cat "$D/err"))"
+# --since-verify: a re-run walks only what changed since the last verified head.
+V="$D/rel-v/1.1.0"; mkdir -p "$V"; mid="$(mg rev-parse develop~1)"
+printf 'release: 1.1.0\nhead: %s\nverify-head: %s\n' "$(mg rev-parse develop)" "$mid" > "$V/state.md"
+run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q "^tag: $mid$" && printf '%s\n' "$out" | grep -q '^| B-01 ' && ! printf '%s\n' "$out" | grep -q '^| A-01 ' && ok "rows: --since-verify starts at the verify head in state.md" || bad "rows: --since-verify (rc $rc, $(cat "$D/err"))"
+printf 'release: 1.1.0\nhead: x\n' > "$V/state.md"; run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0
+[ "$rc" = 2 ] && grep -q 'verify-head' "$D/err" && ok "rows: --since-verify without a verify-head line is an error" || bad "rows: --since-verify no line (rc $rc)"
+
 # check: the walk refuses a release folder whose release or head does not match
 F="$D/rel/1.1.0"; mkdir -p "$F"; cp "$D/fm.md" "$F/feature-map.md"
 printf 'release: 1.1.0\nhead: %s\n\nstep 3: running\n' "$HEAD" > "$F/state.md"
@@ -95,6 +116,10 @@ printf 'step 3: from an older run\n' > "$F/state.md"; run check "$F" 1.1.0 "$HEA
 [ "$rc" = 1 ] && ok "check: a state.md without release and head lines is refused" || bad "check: old state.md (rc $rc)"
 printf 'release: 1.1.0\nhead: %s\n' "$HEAD" > "$F/state.md"; rm "$F/feature-map.md"; run check "$F" 1.1.0 "$HEAD"
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'feature-map.md' && ok "check: a missing feature-map.md is refused" || bad "check: missing feature-map (rc $rc)"
+cp "$D/fm.md" "$F/feature-map.md"; printf 'release: 1.1.0\nhead: 0123456789abcdef\n\n## Manual tier (pb-app-walk)\n' > "$F/verify.md"; run check "$F" 1.1.0 "$HEAD"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'verify.md is for head' && ok "check: a verify.md from another head is refused" || bad "check: stale verify.md (rc $rc, $out)"
+printf 'release: 1.1.0\nhead: %s\n\n## Manual tier (pb-app-walk)\n\n| row | result | evidence |\n|---|---|---|\n| B-01 | pass | shot.png |\n' "$HEAD" > "$F/verify.md"
+run pending "$F"; [ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q '^B-01' && printf '%s\n' "$out" | grep -q '^H-01' && ok "pending: lists the Walk rows with no result under the Manual tier heading" || bad "pending ($out)"
 run check "rel/1.1.0" 1.1.0 "$HEAD"; [ "$rc" = 2 ] && ok "check: a relative folder path is refused" || bad "check: relative path (rc $rc)"
 run; [ "$rc" = 2 ] && ok "usage: no command is a usage error" || bad "usage (rc $rc)"
 
