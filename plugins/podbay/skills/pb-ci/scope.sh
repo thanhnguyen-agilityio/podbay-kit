@@ -63,6 +63,17 @@ test_from() {
   awk -v m='^[ \t]*(pub(\\([a-z]+\\))?[ \t]+)?mod[ \t]' 'p && NF && $0 !~ /^[ \t]*(#\[|\/\/\/)/ { if ($0 ~ m) { print p; exit } p=0 } /#\[cfg\(test\)\]/ { if ($0 ~ /mod[ \t]/) { print FNR; exit } p=FNR }'
 }
 
+test_tail() {
+  awk -v m='^[ \t]*(#\[cfg\(test\)\][ \t]*)?(pub(\\([a-z]+\\))?[ \t]+)?mod[ \t]+[A-Za-z0-9_]+[ \t]*\\{' '
+    function code(t) { sub(/\/\/.*/, "", t); return t ~ /[^ \t]/ }
+    !inmod && /#\[cfg\(test\)\]/ { tail=0; if ($0 ~ m) { cand=FNR; inmod=1; d=0; o=0 } else { p=FNR; next } }
+    !inmod && p && NF && $0 !~ /^[ \t]*(#\[|\/\/\/)/ { if ($0 ~ m) { cand=p; inmod=1; d=0; o=0 } else p=0 }
+    inmod { t=$0; gsub(/"([^"\\]|\\.)*"/, "", t); n=split(t, ch, ""); for (i=1; i<=n; i++) { if (ch[i]=="{") { d++; o=1 } else if (ch[i]=="}") d-- }
+      if (o && d==0) { inmod=0; tail=cand; p=0 }; next }
+    tail && code($0) { tail=0 }
+    END { if (tail) print tail }'
+}
+
 poll_lines() {
   awk '{
     t=$0; gsub(/"([^"\\]|\\.)*"/, "\"\"", t); sub(/\/\/.*/, "", t)
@@ -85,7 +96,7 @@ mesh_change() {
     hit=1
     case "$f" in */tests/*|*/tests.rs) echo run; return ;; *.rs) ;; *) echo run; return ;; esac
     [ -f "$src/$f" ] || { echo run; return; }
-    from="$(test_from < "$src/$f")"; ofrom="$(git -C "$src" show "$base:$f" 2>/dev/null | test_from)"
+    from="$(test_tail < "$src/$f")"; ofrom="$(git -C "$src" show "$base:$f" 2>/dev/null | test_tail)"
     if git -C "$src" diff -U0 --no-color --no-renames "$base" HEAD -- "$f" | awk -v n="${from:-999999999}" -v o="${ofrom:-999999999}" '
       /^@@ / { split(substr($2, 2), a, ","); split(substr($3, 2), b, ","); oc=(2 in a)?a[2]+0:1; nc=(2 in b)?b[2]+0:1
         if ((oc>0 && a[1]+0<o) || (nc>0 && b[1]+0<n)) bad=1 }

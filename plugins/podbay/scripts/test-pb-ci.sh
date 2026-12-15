@@ -126,6 +126,7 @@ if [ "$1" = metadata ]; then
 fi
 if [ "$1" = test ]; then
   t="${FAKE_FAIL_TEST#* }"
+  case "$*" in *--list*) printf 'm: test\nm2: test\npeers::connect: test\nother::connect_more: test\n'; exit 0 ;; esac
   if [ -n "${FAKE_CRASH:-}" ] && [[ "$*" == *"$FAKE_CRASH"* ]]; then printf 'running 3 tests\nerror: test failed, to rerun pass `--test mesh`\n\nCaused by:\n  process didn'"'"'t exit successfully: `/t/mesh-1` (signal: 11, SIGSEGV: invalid memory reference)\n'; exit 101; fi
   if [ -n "${FAKE_FAIL:-}" ] && [[ "$*" == *"$FAKE_FAIL"* ]] && ! { [[ "$*" == *"--exact"* ]] && [ -n "${FAKE_FLAKY:-}" ]; }; then
     printf 'running 3 tests\ntest a ... ok\ntest %s ... FAILED\n\nfailures:\n\n---- %s stdout ----\nboom\n\nfailures:\n    %s\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\nerror: test failed, to rerun pass `--test mesh`\n' "$t" "$t" "$t"; exit 101
@@ -294,6 +295,10 @@ rc="$(PRE="$REL" run_ci "sed -i.bak 's/pub fn relay() {}/pub fn relay() { let _ 
 calls_have "$MESH" && ok "scope: a change outside the test module of a network file runs mesh" || bad "scope: relay.rs code change did not run mesh ($(grep '^PBCI mesh' "$D/io"))"
 rc="$(PRE="$REL" run_ci "sed -i.bak 's/pub fn relay() {}//' crates/core/src/relay.rs && rm crates/core/src/relay.rs.bak")"
 calls_have "$MESH" && ok "scope: a deleted line outside the test module runs mesh" || bad "scope: relay.rs deletion did not run mesh ($(grep '^PBCI mesh' "$D/io"))"
+rc="$(PRE="mkdir -p crates/core/src && printf '#[cfg(test)]\nmod tests;\n\npub fn relay() { x(); }\n' > crates/core/src/relay.rs" run_ci "sed -i.bak 's/x()/y()/' crates/core/src/relay.rs && rm crates/core/src/relay.rs.bak")"
+calls_have "$MESH" && ok "scope: a code change below a '#[cfg(test)] mod tests;' line runs mesh" || bad "scope: change below 'mod tests;' skipped mesh ($(grep '^PBCI mesh' "$D/io"))"
+rc="$(PRE="mkdir -p crates/core/src && printf '#[cfg(test)]\nmod helpers {\n    pub fn h() {}\n}\n\npub fn relay() { x(); }\n' > crates/core/src/relay.rs" run_ci "sed -i.bak 's/x()/y()/' crates/core/src/relay.rs && rm crates/core/src/relay.rs.bak")"
+calls_have "$MESH" && ok "scope: a code change after a small test module in the middle of the file runs mesh" || bad "scope: change after a mid-file test module skipped mesh ($(grep '^PBCI mesh' "$D/io"))"
 rc="$(PRE="$REL" run_ci "git rm -q crates/core/src/relay.rs")"
 calls_have "$MESH" && ok "scope: a deleted network file runs mesh" || bad "scope: deleted relay.rs did not run mesh ($(grep '^PBCI mesh' "$D/io"))"
 grep -qx 'crates/core/src/relay\*' "$SK/mesh-paths.txt" && ok "scope: relay.rs (the message relay between machines) is a network path" || bad "scope: relay.rs is not in mesh-paths.txt"
@@ -398,6 +403,8 @@ rc="$(run_ci "mkdir -p crates/core/tests && printf '#[test]\nfn a() {}\n\n#[test
 [ "$(grep -cF -- "-p podbay-core --test pull_https -E test(/(^|::)(a|b)\$/)" "$D/calls")" = 2 ] && ok "loop: the tests of a new integration test file loop in their own package" || bad "loop: new integration file ($(grep -- '--test-threads' "$D/calls" | head -1))"
 rc="$(run_ci "printf '#[test] fn m() {}\n#[test]\nfn m2() {}\n' > crates/cli/tests/mesh.rs" PBCI_LOOP_RUNS=2)"
 [ "$(grep -cxF -- "cargo $MESH -- --exact m2" "$D/calls")" = 2 ] && ok "loop: a new mesh test loops as one cargo test process, like the mesh step" || bad "loop: new mesh test ($(grep -- '--exact' "$D/calls" | head -1))"
+rc="$(PRE="printf '#[test] fn m() {}\nmod peers {\n    #[test]\n    fn connect() {\n        assert!(true);\n    }\n}\n' > crates/cli/tests/mesh.rs" run_ci "sed -i.bak 's/assert!(true);/assert!(1 == 1);/' crates/cli/tests/mesh.rs && rm crates/cli/tests/mesh.rs.bak" PBCI_LOOP_RUNS=2)"
+[ "$(grep -cxF -- "cargo $MESH -- --exact peers::connect" "$D/calls")" = 2 ] && ok "loop: a mesh test inside a module loops by its full name (from --list), not other::connect_more" || bad "loop: nested mesh test ($(grep -- '--exact' "$D/calls" | head -1))"
 ! grep -- '--test-threads' "$D/calls" | grep -q -- '--test mesh' && ok "loop: mesh tests never loop under nextest" || bad "loop: a mesh test looped under nextest"
 rc="$(run_ci "printf '#[test] fn m() {}\n#[test]\nfn m2() {}\n' > crates/cli/tests/mesh.rs" PBCI_LOOP_RUNS=2 SKIP_MESH=1)"
 ! grep -q -- '--test mesh' "$D/calls" && ok "loop: --skip-mesh also keeps mesh tests out of the loop" || bad "loop: a mesh test looped with --skip-mesh"

@@ -171,7 +171,7 @@ nx() {
   else echo "PBCI $name pass $((SECONDS - t0)) $note"; fi
 }
 
-ct_failed() { sed -n '/^failures:$/,/^test result/p' | grep -E '^    [A-Za-z_:0-9]+$' | sed 's/^ *//' | sort -u; }
+ct_failed() { awk '/^failures:$/ { buf=""; s=1; next } s && /^test result/ { out=out buf; s=0; next } s { buf=buf $0 "\n" } END { printf "%s", out }' | grep -E '^    [A-Za-z_:0-9]+$' | sed 's/^ *//' | sort -u; }
 ct() {
   local name="$1" bin="$2"; shift 2
   local t0=$SECONDS out crc failed x rest="" qp=0 note="" crashed="" ran ign
@@ -226,7 +226,7 @@ stop_load() { [ -n "$LOAD_PIDS" ] && { kill $LOAD_PIDS 2>/dev/null; wait $LOAD_P
 trap stop_load EXIT
 loop_tests() {
   local runs="${PBCI_LOOP_RUNS:-10}" limit="${PBCI_LOOP_SECONDS:-1200}" load="${PBCI_LOOP_LOAD:-1}" t0=$SECONDS
-  local list ntests cpus threads i g out c n started=0 result=pass failed="" cut="" pkgs p names
+  local list ntests cpus threads i g out c n started=0 result=pass failed="" cut="" pkgs p names full x
   local -a pre expr
   if [ -z "$BASE" ]; then echo "PBCI loop skipped 0 reason=no-base"; return; fi
   if [ "$runs" = 0 ]; then echo "PBCI loop skipped 0 reason=off"; return; fi
@@ -248,6 +248,8 @@ loop_tests() {
     [ -n "$n" ] || continue
     if [ "$p $n" = "podbay-cli mesh" ]; then
       names="$(printf '%s\n' "$list" | awk '$1=="itest" && $2=="podbay-cli" && $3=="mesh" {print $4}' | paste -sd' ' -)"
+      full="$(cargo test --locked -p podbay-cli --test mesh -- --list --format terse 2>/dev/null </dev/null | sed -n 's/: test$//p')"
+      [ -n "$full" ] && names="$(for x in $names; do printf '%s\n' "$full" | awk -v x="$x" '$0==x || substr($0, length($0)-length(x)-1)=="::" x'; done | sort -u | paste -sd' ' -)"
       pre+=("ct"); expr+=("$names"); continue
     fi
     names="$(printf '%s\n' "$list" | awk -v p="$p" -v n="$n" '$1=="itest" && $2==p && $3==n {print $4}' | paste -sd'|' -)"
