@@ -131,9 +131,10 @@ sys.exit(1)' "$pid" "$iid" 2>/dev/null)"
 # Round notes: a line "Isolated review, round <k>, commit <sha7>" (a heading, carry-over too) in a note that is not a fix-check.
 # Fix-check notes: "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>" and one line "Verdict: clean".
 # Prints: round | fixcheck <k> <base7> | unclean <sha7> | badfix <why> | none.
+intg=0; pb_in_list "$target" "${PB_INTEGRATION:-}" && intg=1
 nv="$(printf '%s' "${notes:-[]}" | python3 -c '
 import json, re, subprocess, sys
-head, last, co = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+head, last, co, intmode = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4] == "1"
 try:
     notes = [n.get("body") or "" for n in json.load(sys.stdin) if isinstance(n, dict)]
 except Exception:
@@ -150,18 +151,35 @@ FC = re.compile(r"^[#\s*]*Isolated fix-check, after round (\d+), commit ([0-9a-f
 CLEAN = re.compile(r"\s*(\*\*Verdict: clean\.?\*\*|Verdict: clean\.?)\s*")
 def git(*a):
     return subprocess.run(["git", "-C", co, *a], capture_output=True, text=True)
-rounds, fixes, unclean = [], [], []
+rounds, fixes, unclean, allfc, odd = [], [], [], [], False
 for b in notes:
     if is_fc(b):
         m = FC.search(b)
         verdicts = [l for l in b.splitlines() if re.match(r"[\s>*_]*verdict\s*:", l, re.I)]
         clean = len(verdicts) == 1 and CLEAN.fullmatch(verdicts[0]) is not None
+        if m: allfc.append((m, clean, b))
+        else: odd = True
         if not clean:
             unclean.append(m.group(2) if m else "?")
         elif m:
             fixes.append(m)
     else:
         rounds += [(int(k), s) for k, s in ROUND.findall(b)]
+SEV = re.compile(r"^[\s>*]*[-*]\s*(blocker|should[ -]fix|low|nit)\s*:\s*(.+?)\s*$", re.I | re.M)
+OPEN = re.compile(r"^[\s#>*]*open findings\s*:?\s*$", re.I | re.M)
+commits = {m.group(2)[:7] for m, c, b in allfc}
+athead = [m for m, c, b in allfc if head.startswith(m.group(2)) and head.startswith(m.group(4))]
+if intmode and athead and rounds and not odd and (len(commits) >= 2 or unclean):
+    carry, unlisted, hard = [], False, False
+    for m, c, b in allfc:
+        if c: continue
+        if not OPEN.search(b): unlisted = True
+        for sev, text in SEV.findall(b):
+            sev = sev.lower().replace("-", " ")
+            carry.append("carry: %s %s: %s" % (m.group(2)[:7], sev, text))
+            hard = hard or sev in ("blocker", "should fix")
+    print("intchain %d" % len(commits) if len(commits) >= 2 else "intunlisted" if unlisted else "intblock" if hard else "intpass")
+    print("\n".join(carry)); sys.exit()
 if unclean:
     print("unclean", unclean[0]); sys.exit()
 if len({m.group(2)[:7] for m in fixes}) > 2:
@@ -199,13 +217,25 @@ for m in fixes:
             why = "the first fix-check of the chain (%s) has no round %d note on an earlier base" % (m1.group(2)[:7], k); continue
         print("chain", k, m1.group(3)[:7], b[:7]); sys.exit()
 print("badfix " + why if why else "none")
-' "$sha" "${last:-2}" "$co" 2>/dev/null)"
+' "$sha" "${last:-2}" "$co" "$intg" 2>/dev/null)"
+carry="$(printf '%s\n' "$nv" | sed -n '2,$p' | grep -v '^$')"; nv="$(printf '%s\n' "$nv" | head -1)"
 nv="${nv:-none}"
 # Notes that cannot be read never pass: a fix-check with findings could hide in them (contract, Rounds).
 [ -n "$notes" ] || nv=unreadable
 # shellcheck disable=SC2086
 if [ "$nv" = unreadable ]; then
   fail "the MR notes could not be read (glab api failed, or not JSON, or over 50 pages): cannot rule out a fix-check with findings"
+elif [ "${nv%% *}" = intchain ]; then
+  ok "a chain of ${nv#intchain } fix-checks covers head $s7 on integration branch $target: it does not stop the merge; put every open finding below at the top of the group MR (contract, Rounds)"
+  [ -z "$carry" ] || printf '%s\n' "$carry"
+elif [ "$nv" = intpass ]; then
+  ok "the fix-check of head $s7 lists only low and nit findings: they carry to the group MR of $target (contract, Rounds)"
+  printf '%s\n' "$carry"
+elif [ "$nv" = intblock ]; then
+  fail "the fix-check of head $s7 lists an open blocker or should-fix: fix it first; on an integration branch only low and nit findings carry to the group MR (contract, Rounds)"
+  printf '%s\n' "$carry"
+elif [ "$nv" = intunlisted ]; then
+  fail "the fix-check of head $s7 has findings but no 'Open findings:' list of '- <blocker|should fix|low|nit>: <text>' lines: ask the reviewer to add it, or a person decides"
 elif [ "${nv%% *}" = unclean ]; then
   fail "a fix-check (commit ${nv#unclean }) is not clean (needs exactly one line \"Verdict: clean\"): stop, a person decides (contract, Rounds)"
 elif [ "$nv" = multi ]; then

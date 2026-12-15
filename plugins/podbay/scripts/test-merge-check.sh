@@ -12,7 +12,7 @@ bad() { fail=$((fail+1)); printf 'FAIL  %s\n' "$1"; }
 # Repo: origin/feat/epic, then a change on top (head). A second change touches a sensitive path.
 R="$D/repo"; git init -q -b main "$R"; cd "$R" || exit 1
 git -c user.name=t -c user.email=t@x commit -q --allow-empty -m base
-git branch feat/epic; git update-ref refs/remotes/origin/feat/epic feat/epic; git update-ref refs/remotes/origin/develop feat/epic; git update-ref refs/remotes/origin/main feat/epic
+git branch feat/epic; git update-ref refs/remotes/origin/feat/epic feat/epic; git update-ref refs/remotes/origin/develop feat/epic; git update-ref refs/remotes/origin/main feat/epic; git update-ref refs/remotes/origin/int/grp feat/epic
 git switch -q -c fix/one; mkdir -p src/ui docs; echo a > src/ui/table.rs; git add .; git -c user.name=t -c user.email=t@x commit -q -m change
 HEAD_SHA="$(git rev-parse HEAD)"
 git switch -q -c fix/two; mkdir -p src/net; echo b > src/net/peer.rs; git add .; git -c user.name=t -c user.email=t@x commit -q -m net
@@ -56,6 +56,7 @@ if [ "\$1 \$2" = "mr view" ]; then
     11) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"develop","labels":[]}' ;;
     12) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"fix/other-worker","labels":[]}' ;;
     19) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
+    8[0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"int/grp","labels":[]}' ;;
     [235][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
     40) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
     41) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Fixes the table. Tested by hand.","target_branch":"feat/epic","labels":[]}' ;;
@@ -90,7 +91,7 @@ if [ "\$1 \$2" = "mr view" ]; then
   esac
   exit 0
 fi
-[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[235][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
+[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[2358][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
     if [ -f "$D/notes/\$n.p\$pg.json" ]; then cat "$D/notes/\$n.p\$pg.json"; elif [ "\$pg" = 1 ]; then cat "$D/notes/\$n.json" 2>/dev/null || echo '[]'; else echo '[]'; fi ;; projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
 exit 1
 FAKE
@@ -295,6 +296,38 @@ echo d > "src/net/p\303\251er.rs" 2>/dev/null; printf 'x' > "src/net/péer.rs"; 
 out="$("$TIER" fix/move~1 fix/move "$R")"
 printf '%s' "$out" | grep -q '^sensitive: src/net/p' && ok "tier: a non-ASCII sensitive path is still sensitive" || bad "tier: a non-ASCII sensitive path is still sensitive (got: $(printf '%s' "$out" | tr '\n' ' '))"
 git switch -q fix/one
+
+# Task-group integration branches (int/*): a skill may merge; findings that may wait are carried to the group MR.
+rm -f .podbay/review/*.md; ci "$FIX_SHA" pass; ci "$FIX2_SHA" pass; ci "$FIX3_SHA" pass
+OPEN_LOW="$(printf '**Verdict: findings.**\n\nOpen findings:\n- nit: src/ui/table.rs:1 the name row is vague\n- low: docs/guide.md:3 a typo')"
+OPEN_SF="$(printf '**Verdict: findings.**\n\nOpen findings:\n- should fix: src/ui/table.rs:1 drops the second row\n- nit: a vague name')"
+OPEN_BL="$(printf '**Verdict: findings.**\n\nOpen findings:\n- blocker: src/ui/table.rs:1 panics on an empty list')"
+fc 80 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 0 "int/*: a clean fix-check on an integration branch: pass" 80 "integration branch"
+fc 81 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_LOW")"
+mc 0 "int/*: a fix-check with only low and nit findings: pass" 81 "carry"
+mc 0 "int/*: ... and it prints each finding to carry to the group MR" 81 "carry: ${FIX_SHA:0:7} low: docs/guide.md:3 a typo"
+fc 82 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_SF")"
+mc 1 "int/*: a fix-check with an open should-fix: blocked" 82 "blocker or should-fix"
+fc 83 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_BL")"
+mc 1 "int/*: a fix-check with an open blocker: blocked" 83 "blocker or should-fix"
+fc 84 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.** src/ui/table.rs:1 drops the second row.')"
+mc 1 "int/*: a fix-check with findings but no Open findings list: blocked" 84 "Open findings"
+fc 85 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_SF")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA" "$OPEN_BL")"
+mc 0 "int/*: a chain of 2 fix-checks passes whatever its findings" 85 "chain of 2 fix-checks"
+mc 0 "int/*: ... and prints every open finding, blockers too" 85 "carry: ${FIX2_SHA:0:7} blocker: src/ui/table.rs:1 panics"
+mc 0 "int/*: ... with the first fix-check's findings" 85 "carry: ${FIX_SHA:0:7} should fix: src/ui/table.rs:1 drops"
+fc 86 "$FIX3_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA" "$OPEN_SF")" "$(fcn 2 "$FIX2_SHA" "$FIX3_SHA")"
+mc 0 "int/*: a chain of 3 fix-checks also passes" 86 "chain of 3 fix-checks"
+fc 87 "$FIX3_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_LOW")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA" "$OPEN_LOW")"
+mc 1 "int/*: a chain whose last fix-check is not on the head: blocked" 87 "fix-check"
+ci "$FIX2_SHA" fail
+mc 1 "int/*: a chain still needs pb-ci green on the head" 85 "pb-ci failed"
+ci "$FIX_SHA" pass; ci "$FIX2_SHA" pass
+fc 58 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_LOW")"
+mc 1 "feat/*: a fix-check with only nit findings still stops for a person" 58 "not clean"
+fc 59 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_LOW")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA" "$OPEN_LOW")"
+mc 1 "feat/*: a chain with findings still stops for a person" 59 "not clean"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
