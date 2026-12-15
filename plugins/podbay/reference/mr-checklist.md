@@ -24,7 +24,7 @@ Epic detection: `glab api projects/<id>/issues/<n>` shows `.epic` (title and iid
 2. **Scope.** One purpose per MR. Aim for under 400 changed lines (`git diff --stat`). No unrelated refactors, renames, or whitespace or formatting changes. If the diff has more than one purpose, propose a split.
 3. **Code quality.** Follow the repo's conventions and match the surrounding style by hand. Never run `cargo fmt` or `rustfmt` (preflight, Notes). Check that the diff has no `dbg!`, stray `println!`/`eprintln!`, commented-out code, `TODO` without an issue number, or secrets. Names are clear, and there is no copied code that an existing helper already covers.
 4. **Tests.** New logic gets a test. A bug fix gets a test that fails on the base branch and passes on this branch. Cover the edge and error paths the change touches. All existing tests pass.
-5. **Local gates** (there is no GitLab CI). On the final commit, with `CARGO_TARGET_DIR=$HOME/.cache/cargo-target/podbay`: `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked`, `cargo build --locked`. Paste the pass and fail counts into Test evidence. Also run `pb-ci` (Docker, Linux) on the final commit and paste its summary line into Test evidence. The MR cannot leave Draft without a `pb-ci` pass for the current head (`mesh=skipped` needs a stated reason).
+5. **Local gates** (there is no GitLab CI). On the final commit, with `CARGO_TARGET_DIR=$HOME/.cache/cargo-target/podbay`: `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked`, `cargo build --locked`. Paste the pass and fail counts into Test evidence. Also run `pb-ci` (Docker, Linux) on the final commit and paste its summary line into Test evidence. The MR cannot leave Draft without a `pb-ci` pass for the current head (`mesh=skipped` needs a stated reason; `reason=no-network-change` is one, when no changed file matches pb-ci's `mesh-paths.txt`). Run `pb-ci --base origin/<target>`, so it compares against the MR's target.
 6. **Verification evidence.** Use the level that `preflight.md` (Verification levels) requires. Give manual test steps. Visual evidence is required on every MR (`contract.md`, Visual evidence): a fix (issue labelled `bug`) gets before/after screenshots, or a video or GIF of the fixed behavior (for a failure with nothing on screen, of the terminal or log); a feature gets pictures of its new screens and behaviour; only a change nobody can see (tests, CI, refactor) carries the line `no visual evidence: <reason>` instead. Without one of the two, `pb-mr` does not open the MR and `pb-merge-check.sh` blocks the merge. Upload (`contract.md`, Screenshots; upload fallback in preflight, Notes). For a network or peer protocol change, add a sample message or log line.
 7. **Safety and impact.** Check for changes to settings files, saved state formats, config, env vars, CLI flags and the peer protocol. Confirm that upgrading from the previous release still works (old settings and state load) and say how to roll back. Note any performance or security effect. A change under `src/net/`, `secure.rs`, `state.rs`, `ops.rs` or `service.rs` gets the label `pb::needs-advisor`.
 8. **Docs.** When behaviour changes, update `README.md`. A user-visible change (something a user sees or notices: screen, behavior, settings, flags; not tests, refactors or CI) into `develop` or an epic branch adds its own line under `## [Unreleased]` in `CHANGELOG.md`, in the right group (`### Added`, `### Changed`, `### Fixed`, ...), as one plain sentence for users. Add the `## [Unreleased]` heading at the top if it is missing. On a conflict in `CHANGELOG.md`, keep both lines. When the repo has a `changelog.d/` folder, the MR adds its own fragment `changelog.d/<ticket>.md` (the issue number, or the branch name with `/` as `-` when there is no ticket; when that file already exists, a later MR for the same ticket adds `<ticket>-2.md`, `<ticket>-3.md`, and never edits another MR's fragment; when two open MRs for one ticket both add `<ticket>.md`, the one that merges later renames its file to the next free number) instead of a line in `CHANGELOG.md`: a `### <group>` heading and one `- ` line per change, one line each, as shipped, with no MR or commit references; parallel MRs then never touch the same file. The folder keeps a `README.md`, so it survives the release; a skill never creates the folder (adopting it is the repo's own change). `${CLAUDE_PLUGIN_ROOT}/scripts/pb-changelog-join.py <checkout> --check` checks it. The release-prep MR (`pb-release` step 4) turns the section into the version section. The user guide and the website change only in the release-prep MR.
@@ -92,7 +92,7 @@ Fresh agent, <model>, <date>. Input: ticket, diff, repo path.
 
 ## Fix-check comment
 
-After the last allowed round, one fix commit gets one fix-check (contract, Rounds, item 5), posted the same way. A later fix commit after a clean fix-check gets a second fix-check that covers `<first sha7>..<sha7>`; at most two per MR. `pb-merge-check.sh` reads the heading and the verdict line; keep both exactly in this form. If the verdict is not clean, stop: a person decides.
+After the last allowed round, one fix commit gets one fix-check (contract, Rounds, item 5), posted the same way. A later fix commit after a clean fix-check gets a second fix-check that covers `<first sha7>..<sha7>`; at most two per MR. `pb-merge-check.sh` reads the heading and the verdict line; keep both exactly in this form. If the verdict is not clean, stop: a person decides; on an `int/<group>` target, see contract, Rounds, item 7. With findings, the fix-check ends with an `Open findings:` list, one `- <blocker|should fix|low|nit>: <text>` line per open finding.
 
 ```markdown
 ## Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>
@@ -101,4 +101,22 @@ Fresh agent, <model>, <date>. Input: the fix diff <base7>..<sha7> and the round 
 <one row per round <k> finding: fixed / not fixed / changed beyond it; checks on the head>
 
 **Verdict: clean.**
+```
+
+## Group MR
+
+One MR from an `int/<group>` branch into `develop`, once a day per group (contract, Rounds, item 7). Before it opens, `${CLAUDE_PLUGIN_ROOT}/scripts/pb-group-check.sh int/<group> -R <repo>` must pass; its list goes at the top. Its pb-ci is `--full`.
+
+```markdown
+## Open findings carried from the group
+<the list pb-group-check.sh printed, or "None.">
+
+## Tickets
+- !<child iid> <title> (Closes #<n>)
+
+## pb-ci
+<the summary line of `pb-ci --full` on the group head>
+
+## Reviews
+- !<child iid>: <clean round k | fix-check chain, findings above> (<reviewer line>)
 ```

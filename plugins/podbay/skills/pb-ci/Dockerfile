@@ -14,6 +14,8 @@ RUN apt-get update \
       libgl1-mesa-dev libegl1-mesa-dev mesa-vulkan-drivers libvulkan1 \
  && rm -rf /var/lib/apt/lists/* \
  && rustup component add clippy \
+ && cargo install --locked cargo-nextest --version 0.9.152 \
+ && rm -rf /usr/local/cargo/registry /usr/local/cargo/git \
  && git config --system --add safe.directory '*' \
  && useradd --create-home --uid 1000 --user-group pbci \
  && mkdir -p /target /usr/local/cargo/registry /usr/local/cargo/git \

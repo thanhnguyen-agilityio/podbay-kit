@@ -4,16 +4,17 @@ Claude Code plugin marketplace (`podbay-kit`) with one plugin, `podbay`: skills,
 
 ## Commands
 - `claude plugin validate .` and `claude plugin validate plugins/podbay` : both must pass. Only the missing-icon/LICENSE warning is expected.
-- `bash plugins/podbay/scripts/test-pb-guard.sh` : the guard's tests; 362 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 552 pass, 0 fail (553 with `PB_PRIVATE_NAMES` set to a local list of private names).
+- `bash plugins/podbay/scripts/test-pb-guard.sh` : the guard's tests; 365 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 593 pass, 0 fail (594 with `PB_PRIVATE_NAMES` set to a local list of private names).
 - `bash plugins/podbay/scripts/test-pb-upload.sh` : `scripts/pb-upload.sh` (picture upload) with a fake `curl` and a fake token and host file in a temp HOME; never a real token; 89 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-pb-ci.sh` : pb-ci's layout check (`skills/pb-ci/layout.sh`) on a fake `crates/` workspace and its in-container steps (`inner.sh`) with a fake `cargo`, and `entry.sh` with a fake `setpriv`; no Docker; 113 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-pb-ci.sh` : pb-ci's layout check (`skills/pb-ci/layout.sh`) on a fake `crates/` workspace and its in-container steps (`inner.sh`, `scope.sh`) with a fake `cargo` and `cargo nextest`, and `entry.sh` with a fake `setpriv`; no Docker; 246 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-helpers.sh` : pb-ci's Docker start (`skills/pb-ci/docker-up.sh`), the window screenshot helper (`scripts/pb-shot.sh`) the tier 3 real-window check (`skills/pb-verify/ui-window-check.sh`) and the review round setting (`scripts/pb-review-rounds.sh`); 46 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-changelog.sh` : `scripts/pb-changelog-join.py` (checks and joins the `changelog.d/<ticket>.md` CHANGELOG fragments that pb-mr checks and pb-release joins); 34 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-merge-check.sh` : merge check, fix-check, visual evidence and risk tiers; 107 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-pb-group-check.sh` : the group MR gate (`scripts/pb-group-check.sh`) with a fake `glab`; 25 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-merge-check.sh` : merge check, fix-check, visual evidence and risk tiers; 132 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-project-setup.sh` : `pb-project-setup.py` with fake `podbay-dev`, `gh`, `glab`, `claude` in a temp HOME; 143 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-role.sh` : the SessionStart role hook; 35 pass, 0 fail.
-- `claude plugin eval plugins/podbay --no-publish --ablation none --judge-model sonnet` : 15 behaviour evals in `plugins/podbay/evals/` (paid, about $6; use `-j 1` when memory or disk is low). Run before each release that changes a skill; every case should score 1.00. Use the Sonnet judge: the default Haiku judge failed correct answers.
+- `claude plugin eval plugins/podbay --no-publish --ablation none --judge-model sonnet` : 19 behaviour evals in `plugins/podbay/evals/` (paid, about $6; use `-j 1` when memory or disk is low). Run before each release that changes a skill; every case should score 1.00. Use the Sonnet judge: the default Haiku judge failed correct answers.
 - `claude plugin marketplace add <path to this repo>` then `claude plugin install podbay@podbay-kit` and `claude plugin install tools@podbay-kit` (required: pb-triage and pb-fix call `tools:grilling`) : try it locally. Edits apply on the next session or `/reload-plugins`.
 
 ## Verifying your work
