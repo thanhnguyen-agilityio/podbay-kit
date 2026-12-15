@@ -8,9 +8,9 @@ These kept the real apps safe on the first walk. Keep them as they are.
 
 1. **Never open the packaged app with the real home folder.** Opening it with the real home folder once replaced the installed Pod Bay-local: it relinks `~/.local/bin/podbay-local` and restarts the real service. It was undone, but only because it was noticed. Start every window with the throw-away machine's home (the notes README's `win`).
 2. **Do not press Stop service, Start service or Start automatically** in a copy built as plain `local`: the login service name is shared by the whole Mac account.
-3. **Do not use a build's own default port** (7881, or `PODBAY_PEER_PORT`): on that port the app installs a login service.
+3. **Do not use a build's own default port** (7881, or the port the build was made with): on that port the app installs a login service.
 4. **Compare `shasum ~/.local/bin/podbay-local` and the PID on port 7881 before and after.** `pb-walk-safety.sh snapshot` and `check` do this.
-5. **Copying replaces the clipboard:** save it first and put it back. `pb-walk-safety.sh` saves it at `snapshot` and puts it back with `restore-clipboard`.
+5. **Copying replaces the clipboard:** save it first and put it back. `pb-walk-safety.sh` saves it at `snapshot` and puts it back with `restore-clipboard`, which then deletes the saved copy. It keeps text only: a picture or a file on the clipboard is lost, so ask the user to keep it elsewhere first.
 
 ## Traps
 

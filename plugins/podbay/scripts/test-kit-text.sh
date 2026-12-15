@@ -247,6 +247,12 @@ lacks "pb-app-walk: no key-making or key-setting detail in the kit" $A 'keygen|U
 lacks "walk.md: no key-making or key-setting detail in the kit" $AW 'keygen|UPDATES_KEY|environment\.rs|dist publish'
 has   "walk.md: not covered: the real update server and release key, and Restart to update" $AW 'real update server and release key.*Restart to update'
 has   "walk.md: the message hold may come from the stand-in" $AW 'held at the receiver.*stand-in'
+has   "walk.md: rule 2 bans Start automatically too" $AW 'Stop service, Start service or Start automatically'
+has   "walk.md: the clipboard snapshot keeps text only" $AW 'text only'
+step  "pb-app-walk: the safety check runs as soon as the windows open" $A 5 'pb-walk-safety\.sh check'
+step  "pb-app-walk: the safety check runs after each area" $A 6 'pb-walk-safety\.sh check'
+has   "pb-app-walk: a fail wins over an earlier pass in verify.md" $A 'fail wins'
+lacks "pb-app-walk: no peer-port environment name in the kit" $AW 'PODBAY_PEER_PORT'
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'
 for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done

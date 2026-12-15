@@ -60,8 +60,8 @@ Every release, before the page is made (step 3). Results go to `.podbay/release/
   - [ ] Disk clean-up.
   - [ ] Workspace new and delete.
   - [ ] Remote Control.
-  - [ ] The app walk: `/podbay:pb-app-walk release <x.y.z>` over this release's Feature Map rows and the regression set, started by the user in a plain terminal tab; its Needs a person rows go to the person.
 - [ ] Linux: pb-ci passes on the same head (step 2).
+- [ ] The app walk: `/podbay:pb-app-walk release <x.y.z>` over this release's Feature Map rows and the regression rows that need clicks in the app (sessions, the queue, accounts, Machines, workspace), started by the user in a plain terminal tab; its Needs a person rows go to the person.
 - [ ] Page text in `verify-page.md`, sections in this order: verdict (Go / No-go) on top, delivered features, verify and regression results, known issues, links (release MR, Feature Map, CHANGELOG).
 - [ ] Page `Release Verify <x.y.z>` on My desk (personal audience), made by the artifacts session; its URL in `verify:` in `.podbay/release.md`.
 

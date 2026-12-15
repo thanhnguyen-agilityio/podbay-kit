@@ -217,6 +217,7 @@ WS="$HERE/pb-walk-safety.sh"; W="$D/walk"; mkdir -p "$W/bin"
 printf 'real-v1\n' > "$W/podbay-local"
 cat > "$W/bin/lsof" <<EOF
 #!/bin/bash
+case "\$*" in *-iTCP:7881*|*-iTCP:7999*) ;; *) exit 1;; esac
 [ -f "$W/pid" ] && printf 'COMMAND PID USER\npodbay %s me\n' "\$(cat "$W/pid")" && exit 0
 exit 1
 EOF
@@ -246,10 +247,19 @@ printf 'real-v1\n' > "$W/podbay-local"
 printf 'copied during the walk' > "$W/clip"; ws restore-clipboard "$W/state"
 [ "$rc" = 0 ] && [ "$(cat "$W/clip")" = 'my clipboard' ] && ok "walk safety: the saved clipboard is put back" || bad "walk safety: clipboard ($(cat "$W/clip"), rc $rc)"
 rm -f "$W/pid"; ws snapshot "$W/state2" "$W/none" 7881
-[ "$rc" = 0 ] && grep -q '^port 7881 pid none$' "$W/state2" && grep -q '^binary .* missing$' "$W/state2" && ok "walk safety: no real app installed or running is recorded, not an error" || bad "walk safety: nothing installed (rc $rc, $out)"
+[ "$rc" = 0 ] && grep -q '^port 7881 pid none$' "$W/state2" && grep -q '^binary missing ' "$W/state2" && ok "walk safety: no real app installed or running is recorded, not an error" || bad "walk safety: nothing installed (rc $rc, $out)"
 ws check "$W/state2"; [ "$rc" = 0 ] && ok "... and still nothing after the walk passes" || bad "walk safety: nothing-installed check (rc $rc, $out)"
 ws snapshot "$W/state" "$W/podbay-local" 7881; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'exists' && ok "walk safety: snapshot never overwrites an earlier one" || bad "walk safety: overwrite (rc $rc, $out)"
 ws snapshot "$W/state3" "$W/podbay-local" seven; [ "$rc" = 2 ] && ok "walk safety: a port that is not a number is a usage error" || bad "walk safety: bad port (rc $rc)"
+for bp in 0 99999; do ws snapshot "$W/state-p$bp" "$W/podbay-local" $bp; [ "$rc" = 2 ] && ok "walk safety: port $bp is a usage error" || bad "walk safety: port $bp (rc $rc)"; done
+echo 4242 > "$W/pid"; ws snapshot "$W/state-other" "$W/podbay-local" 7999; [ "$rc" = 0 ] && grep -q '^port 7999 pid 4242$' "$W/state-other" && ok "walk safety: the PID is read on the port given" || bad "walk safety: port given ($(cat "$W/state-other" 2>/dev/null))"
+mkdir -p "$W/My Mac"; printf 'real-v1\n' > "$W/My Mac/podbay-local"; ws snapshot "$W/state-sp" "$W/My Mac/podbay-local" 7881; ws check "$W/state-sp"
+[ "$rc" = 0 ] && ok "walk safety: a binary path with a space checks as unchanged" || bad "walk safety: path with a space (rc $rc, $out)"
+printf 'real-v1\n' > "$W/build-a"; printf 'real-v1\n' > "$W/build-b"; ln -s "$W/build-a" "$W/link"
+ws snapshot "$W/state-ln" "$W/link" 7881; ln -sfn "$W/build-b" "$W/link"; ws check "$W/state-ln"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'relinked' && ok "walk safety: a relink to a build with the same bytes fails the check" || bad "walk safety: relink (rc $rc, $out)"
+printf 'secret' > "$W/clip"; ws snapshot "$W/state-c" "$W/podbay-local" 7881; ws restore-clipboard "$W/state-c"
+[ "$rc" = 0 ] && [ ! -e "$W/state-c.clip" ] && ok "walk safety: restore deletes the saved clipboard file" || bad "walk safety: clipboard file left (rc $rc)"
 ws bogus; [ "$rc" = 2 ] && ok "walk safety: an unknown command is a usage error" || bad "walk safety: unknown command (rc $rc)"
 
 echo "passed $pass, failed $fail"
