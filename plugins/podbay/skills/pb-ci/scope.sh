@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+
+pkg_name() { awk '/^\[/{p=($0=="[package]")} p&&/^name *= *"/{sub(/^name *= *"/,""); sub(/".*$/,""); print; exit}' "$1" 2>/dev/null; }
+
+merge_base() {
+  local c
+  c="$(git -C "$1" rev-parse -q --verify "$2^{commit}" 2>/dev/null)" || return 0
+  git -C "$1" merge-base HEAD "$c" 2>/dev/null || true
+}
+
+changed_files() { git -C "$1" diff --name-only --no-renames "$2" HEAD --; }
+
+mesh_needed() {
+  local f p
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    while IFS= read -r p || [ -n "$p" ]; do
+      case "$p" in ''|'#'*) continue ;; esac
+      case "$f" in $p) return 0 ;; esac
+    done < "$1"
+  done
+  return 1
+}
+
+changed_rs() { git -C "$1" diff --name-only --no-renames --diff-filter=AM "$2" HEAD -- 'crates/*.rs'; }
+
+hunk_lines() {
+  awk '/^@@ /{ s=$3; sub(/^\+/,"",s); n=split(s,a,","); st=a[1]+0; c=(n<2)?1:a[2]+0
+    if (c==0) { print st; print st+1 } else for (i=st; i<st+c; i++) print i }'
+}
+
+tests_in() {
+  awk 'NR==FNR { hit[$1]=1; next }
+    !infn && /#\[([A-Za-z_]+::)*test[](]/ { if (!as) as=FNR }
+    !infn && as && /(^|[ \t\]])fn[ \t]+[A-Za-z0-9_]+/ {
+      match($0, /fn[ \t]+[A-Za-z0-9_]+/); name=substr($0, RSTART, RLENGTH); sub(/^fn[ \t]+/, "", name)
+      match($0, /^[ \t]*/); ind=substr($0, 1, RLENGTH)
+      h=0; for (k=as; k<=FNR; k++) if (hit[k]) h=1
+      as=0; infn=1
+      o=gsub(/\{/, "{"); c=gsub(/\}/, "}")
+      if (o>0 && o==c) { if (h) print name; infn=0 }
+      next
+    }
+    infn { if (hit[FNR]) h=1; t=$0; sub(/[ \t]+$/, "", t); if (t==ind "}") { if (h) print name; infn=0 } }' - "$1"
+}
+
+changed_tests() {
+  local src="$1" base="$2" f d p n kind
+  changed_rs "$src" "$base" | while IFS= read -r f; do
+    d="${f#crates/}"; d="${d%%/*}"; p="$(pkg_name "$src/crates/$d/Cargo.toml")"
+    [ -n "$p" ] || continue
+    case "$f" in
+      crates/"$d"/tests/*/*) continue ;;
+      crates/"$d"/tests/*.rs) n="${f##*/}"; kind="itest $p ${n%.rs}" ;;
+      crates/"$d"/src/*) kind="unit $p" ;;
+      *) continue ;;
+    esac
+    git -C "$src" diff -U0 --no-color --no-renames "$base" HEAD -- "$f" | hunk_lines | tests_in "$src/$f" | sed "s|^|$kind |"
+  done | sort -u
+}
+
+added_waits() {
+  local src="$1" base="$2" f from
+  changed_rs "$src" "$base" | while IFS= read -r f; do
+    case "$f" in
+      */tests/*|*/tests.rs) from=1 ;;
+      *) from="$(grep -n -m1 '#\[cfg(test)\]' "$src/$f" | cut -d: -f1)"; [ -n "$from" ] || continue ;;
+    esac
+    git -C "$src" diff -U0 --no-color --no-renames "$base" HEAD -- "$f" | awk -v f="$f" -v from="$from" '
+      function flag(l, k, t) { sub(/^[ \t]+/, "", t); printf "%s:%d: %s: %s\n", f, l, k, t }
+      /^\+\+\+ / { next }
+      /^@@ / { s=$3; sub(/^\+/,"",s); split(s,a,","); ln=a[1]+0; pl=0; next }
+      /^\+/ {
+        t=substr($0, 2)
+        if (pl && ln==pl+1 && t ~ /step|frame|tick|run\(/) flag(pl, "frame-loop", pt)
+        pl=0
+        if (ln>=from) {
+          if (t ~ /(thread|time)::sleep[ (]/ || t ~ /(^|[^A-Za-z0-9_:.])sleep(_ms)?\(/) flag(ln, "sleep", t)
+          else if (t ~ /assert[a-z_]*!.*(\.elapsed\(\)|Instant::now\(\))/) flag(ln, "wall-clock", t)
+          else if (t ~ /for _ in 0\.\.=?[0-9_]+/) { if (t ~ /step|frame|tick|run\(/) flag(ln, "frame-loop", t); else { pl=ln; pt=t } }
+        }
+        ln++
+      }'
+  done
+}
+
+affected() {
+  python3 -c '
+import json, os, sys
+meta = json.load(open(sys.argv[1])); root = meta["workspace_root"]; members = set(meta["workspace_members"])
+pk = {p["name"]: p for p in meta["packages"] if p["id"] in members}
+dirs = {os.path.relpath(os.path.dirname(p["manifest_path"]), root): n for n, p in pk.items()}
+rev = {n: set() for n in pk}
+for n, p in pk.items():
+    for d in p["dependencies"]:
+        if d["name"] in pk and d.get("path"): rev[d["name"]].add(n)
+hit = set()
+for f in sys.stdin.read().split("\n"):
+    if not f: continue
+    owner = [n for d, n in dirs.items() if f.startswith(d + "/")]
+    if not owner: print("full:outside-crates"); sys.exit(0)
+    hit.update(owner)
+todo = list(hit)
+while todo:
+    for r in rev[todo.pop()]:
+        if r not in hit: hit.add(r); todo.append(r)
+print("\n".join(sorted(hit)))
+' "$1"
+}
+
+fn_at() {
+  awk -v l="$2" 'FNR>l { exit } match($0, /(^|[^A-Za-z0-9_])fn[ \t]+[A-Za-z0-9_]+/) { s=substr($0, RSTART, RLENGTH); sub(/^.*fn[ \t]+/, "", s); n=s } END { print n }' "$1"
+}
