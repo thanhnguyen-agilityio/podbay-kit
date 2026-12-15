@@ -9,6 +9,7 @@ Claude Code plugin marketplace (`podbay-kit`) with one plugin, `podbay`: skills,
 - `bash plugins/podbay/scripts/test-pb-upload.sh` : `scripts/pb-upload.sh` (picture upload) with a fake `curl` and a fake token and host file in a temp HOME; never a real token; 89 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-ci.sh` : pb-ci's layout check (`skills/pb-ci/layout.sh`) on a fake `crates/` workspace and its in-container steps (`inner.sh`) with a fake `cargo`, and `entry.sh` with a fake `setpriv`; no Docker; 113 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-helpers.sh` : pb-ci's Docker start (`skills/pb-ci/docker-up.sh`), the window screenshot helper (`scripts/pb-shot.sh`) the tier 3 real-window check (`skills/pb-verify/ui-window-check.sh`) and the review round setting (`scripts/pb-review-rounds.sh`); 46 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-pb-changelog.sh` : `scripts/pb-changelog-join.py` (checks and joins the `changelog.d/<ticket>.md` CHANGELOG fragments that pb-mr checks and pb-release joins); 23 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-merge-check.sh` : merge check, fix-check, visual evidence and risk tiers; 107 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-project-setup.sh` : `pb-project-setup.py` with fake `podbay-dev`, `gh`, `glab`, `claude` in a temp HOME; 143 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-role.sh` : the SessionStart role hook; 35 pass, 0 fail.
