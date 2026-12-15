@@ -59,15 +59,51 @@ changed_tests() {
   done | sort -u
 }
 
+test_from() {
+  awk -v m='^[ \t]*(pub(\\([a-z]+\\))?[ \t]+)?mod[ \t]' 'p && NF && $0 !~ /^[ \t]*(#\[|\/\/\/)/ { if ($0 ~ m) { print p; exit } p=0 } /#\[cfg\(test\)\]/ { if ($0 ~ /mod[ \t]/) { print FNR; exit } p=FNR }'
+}
+
+poll_lines() {
+  awk '{
+    t=$0; gsub(/"([^"\\]|\\.)*"/, "\"\"", t); sub(/\/\/.*/, "", t)
+    if (t ~ /(^|[^A-Za-z0-9_])(while|loop)([^A-Za-z0-9_]|$)/) pending=1
+    in_poll=(pd>0)
+    for (i=1; i<=length(t); i++) {
+      c=substr(t, i, 1)
+      if (c=="{") { sp++; kind[sp]=pending; if (pending) pd++; pending=0; if (pd>0) in_poll=1 }
+      else if (c=="}" && sp>0) { if (kind[sp]) pd--; sp-- }
+    }
+    if (in_poll) print FNR
+  }'
+}
+
+mesh_change() {
+  local src="$1" base="$2" paths="$3" f hit=0 from ofrom
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    printf '%s\n' "$f" | mesh_needed "$paths" || continue
+    hit=1
+    case "$f" in */tests/*|*/tests.rs) echo run; return ;; *.rs) ;; *) echo run; return ;; esac
+    [ -f "$src/$f" ] || { echo run; return; }
+    from="$(test_from < "$src/$f")"; ofrom="$(git -C "$src" show "$base:$f" 2>/dev/null | test_from)"
+    if git -C "$src" diff -U0 --no-color --no-renames "$base" HEAD -- "$f" | awk -v n="${from:-999999999}" -v o="${ofrom:-999999999}" '
+      /^@@ / { split(substr($2, 2), a, ","); split(substr($3, 2), b, ","); oc=(2 in a)?a[2]+0:1; nc=(2 in b)?b[2]+0:1
+        if ((oc>0 && a[1]+0<o) || (nc>0 && b[1]+0<n)) bad=1 }
+      END { exit !bad }'; then echo run; return; fi
+  done
+  [ "$hit" = 1 ] && echo tests-only || echo none
+}
+
 added_waits() {
   local src="$1" base="$2" f from
   changed_rs "$src" "$base" | while IFS= read -r f; do
     case "$f" in
       */tests/*|*/tests.rs) from=1 ;;
-      *) from="$(awk -v m='^[ \t]*(pub(\\([a-z]+\\))?[ \t]+)?mod[ \t]' 'p && NF && $0 !~ /^[ \t]*(#\[|\/\/\/)/ { if ($0 ~ m) { print p; exit } p=0 } /#\[cfg\(test\)\]/ { if ($0 ~ /mod[ \t]/) { print FNR; exit } p=FNR }' "$src/$f")"; [ -n "$from" ] || continue ;;
+      *) from="$(test_from < "$src/$f")"; [ -n "$from" ] || continue ;;
     esac
     git -C "$src" diff -U0 --no-color --no-renames "$base" HEAD -- "$f" | awk -v f="$f" -v from="$from" '
-      function flag(l, k, t) { sub(/^[ \t]+/, "", t); printf "%s:%d: %s: %s\n", f, l, k, t }
+      function flag(l, k, t) { sub(/^[ \t]+/, "", t); if (k != "frame-loop" && (l in poll)) k="polling"; printf "%s:%d: %s: %s\n", f, l, k, t }
+      NR==FNR { poll[$1]=1; next }
       /^\+\+\+ / { next }
       /^@@ / { s=$3; sub(/^\+/,"",s); split(s,a,","); ln=a[1]+0; pl=0; next }
       /^\+/ {
@@ -80,7 +116,7 @@ added_waits() {
           else if (t ~ /for _ in 0\.\.=?[0-9_]+/) { if (t ~ /step|frame|tick|run\(/) flag(ln, "frame-loop", t); else { pl=ln; pt=t } }
         }
         ln++
-      }'
+      }' <(echo 0; poll_lines < "$src/$f") -
   done
 }
 

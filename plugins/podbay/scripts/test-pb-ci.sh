@@ -124,8 +124,20 @@ if [ "$1" = metadata ]; then
   [ -n "${FAKE_META_FAIL:-}" ] && { echo "error: no metadata" >&2; exit 101; }
   python3 "$(dirname "$0")/meta.py" "$PWD"; exit 0
 fi
+if [ "$1" = test ]; then
+  t="${FAKE_FAIL_TEST#* }"
+  if [ -n "${FAKE_CRASH:-}" ] && [[ "$*" == *"$FAKE_CRASH"* ]]; then printf 'running 3 tests\nerror: test failed, to rerun pass `--test mesh`\n\nCaused by:\n  process didn'"'"'t exit successfully: `/t/mesh-1` (signal: 11, SIGSEGV: invalid memory reference)\n'; exit 101; fi
+  if [ -n "${FAKE_FAIL:-}" ] && [[ "$*" == *"$FAKE_FAIL"* ]] && ! { [[ "$*" == *"--exact"* ]] && [ -n "${FAKE_FLAKY:-}" ]; }; then
+    printf 'running 3 tests\ntest a ... ok\ntest %s ... FAILED\n\nfailures:\n\n---- %s stdout ----\nboom\n\nfailures:\n    %s\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\nerror: test failed, to rerun pass `--test mesh`\n' "$t" "$t" "$t"; exit 101
+  fi
+  printf 'running 3 tests\ntest a ... ok\ntest b ... ok\ntest c ... ok\n\ntest result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n'; exit 0
+fi
 [ "$1 $2" = "nextest run" ] || exit 0
-passed() { printf '    Starting %s tests across 1 binary\n        PASS [   0.004s] (1/%s) podbay-x t::a\n------------\n     Summary [   0.010s] %s tests run: %s passed, 0 skipped\n' "$1" "$1" "$1" "$1"; exit 0; }
+passed() { printf '    Starting %s tests across 1 binary\n        PASS [   0.004s] (1/%s) podbay-x t::a\n------------\n     Summary [   0.010s] %s tests run: %s passed, %s skipped\n' "$1" "$1" "$1" "$1" "${FAKE_SKIPPED:-0}"; exit 0; }
+if [ -n "${FAKE_ZERO:-}" ] && [[ "$*" == *"$FAKE_ZERO"* ]]; then
+  case "$*" in *--no-tests=fail*) printf '    Starting 0 tests across 1 binary\nerror: no tests to run\n'; exit 4 ;; esac
+  printf '    Starting 0 tests across 1 binary\n------------\n     Summary [   0.000s] 0 tests run: 0 passed, 0 skipped\nwarning: no tests to run\n'; exit 0
+fi
 failed() { printf '    Starting 3 tests across 1 binary\n        PASS [   0.004s] (1/3) podbay-x t::a\n        %s [   0.005s] (2/3) %s\n------------\n     Summary [   0.010s] 3 tests run: 2 passed, 1 failed, 0 skipped\n        %s [   0.005s] (2/3) %s\nerror: test run failed\n' "$1" "$2" "$1" "$2"; exit 100; }
 case "$*" in *--test-threads*)
   l=$(( $(cat "$FAKE_LOG.loop" 2>/dev/null || echo 0) + 1 )); echo "$l" > "$FAKE_LOG.loop"
@@ -154,6 +166,8 @@ EOF
 printf '#!/bin/bash\nexit 0\n' > "$BIN/flock"; printf '#!/bin/bash\nexit 0\n' > "$BIN/tmux"
 chmod +x "$BIN/cargo" "$BIN/flock" "$BIN/tmux"
 NX="nextest run --locked --no-fail-fast --no-tests=fail --final-status-level fail"
+NXW="nextest run --locked --no-fail-fast --no-tests=warn --final-status-level fail"
+MESH="test --locked -p podbay-cli --test mesh"
 
 gitfix() { # gitfix <dir>: the fixture as a one-commit git repo (inner.sh checks that HEAD is PBCI_SHA)
   mkfix "$1"; git -C "$1" init -q && git -C "$1" add -A && git -C "$1" -c user.name=t -c user.email=t@t.invalid commit -q -m fixture
@@ -193,8 +207,11 @@ want_call "inner: one clippy gate over the whole workspace and all targets" "cli
 no_line "inner: no clippy-app or clippy-all-targets step" '^PBCI clippy-(app|all-targets) '
 want_call "inner: unit tests with cargo-nextest across the workspace, every test even after a failure" "$NX --workspace --lib --bins"
 want_call "inner: the shipped binary's smoke test" "$NX -p podbay-bin --test smoke"
-want_call "inner: the mesh test alone, in podbay-cli" "$NX -p podbay-cli --test mesh"
-! grep -q '^cargo test' "$D/calls" && ok "inner: no plain cargo test (nextest: a process per test)" || bad "inner: plain cargo test still used"
+want_call "inner: the mesh test alone, in podbay-cli, as one cargo test process (its tests share ports and a limit of 4 at once)" "$MESH"
+! grep '^cargo test' "$D/calls" | grep -qv -- '-p podbay-cli --test mesh' && ok "inner: no plain cargo test but mesh (nextest: a process per test)" || bad "inner: plain cargo test used outside mesh"
+want_line "inner: the unit step shows its test count" '^PBCI test pass [0-9]+ tests=3$'
+want_line "inner: the mesh step shows its test count" '^PBCI mesh pass [0-9]+ tests=3,ignored=1$'
+want_line "inner: an integration step shows its test count" '^PBCI smoke pass [0-9]+ tests=3$'
 ! grep -E 'mesh' "$D/calls" | grep -q -- '--workspace' && ok "inner: the mesh test never runs with --workspace" || bad "inner: the mesh test never runs with --workspace"
 ! grep -qE -- '^cargo test --locked --bins$|-p podbay( |$)|clean -p podbay ' "$D/calls" && ok "inner: no call of the old single-crate form" || bad "inner: old single-crate form still used"
 for s in build clippy test smoke mesh; do want_line "inner: PBCI $s pass" "^PBCI $s pass"; done
@@ -213,19 +230,22 @@ withint() { # withint <name...>: the fixture gets these files, in git; run_inner
   ( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" PBCI_LOOP_LOAD=0 bash "$SK/inner.sh" ) >"$D/io" 2>&1
 }
 withint core/tests/clone_https harness/tests/access ui/tests/design_system >/dev/null 2>&1
-want_call "inner: clone_https runs in podbay-core when the file exists" "$NX -p podbay-core --test clone_https"
+want_call "inner: clone_https runs in podbay-core when the file exists" "$NXW -p podbay-core --test clone_https"
 withint core/tests/clone_https core/tests/pull_https >/dev/null 2>&1
-want_call "inner: every crates/core/tests/*.rs runs in podbay-core (pull_https, no kit change)" "$NX -p podbay-core --test pull_https"
-want_call "inner: clone_https still runs next to pull_https" "$NX -p podbay-core --test clone_https"
+want_call "inner: every crates/core/tests/*.rs runs in podbay-core (pull_https, no kit change)" "$NXW -p podbay-core --test pull_https"
+want_call "inner: clone_https still runs next to pull_https" "$NXW -p podbay-core --test clone_https"
 want_line "inner: PBCI pull-https pass" "^PBCI pull-https pass"
 ! grep -E -- '--test (clone_https|pull_https)' "$D/calls" | grep -q -- '--workspace' && ok "inner: core test files never run with --workspace" || bad "inner: a core test file runs with --workspace"
 withint craftpad/tests/launch >/dev/null 2>&1
-want_call "inner: a new crate's test runs under its own package (-p craftpad)" "$NX -p craftpad --test launch"
+want_call "inner: a new crate's test runs under its own package (-p craftpad)" "$NXW -p craftpad --test launch"
 want_line "inner: PBCI launch pass" "^PBCI launch pass"
 [ "$(grep -c -- '--test smoke$' "$D/calls")" = 1 ] && [ "$(grep -c -- '--test mesh$' "$D/calls")" = 1 ] && ok "inner: smoke and mesh run once each, in their own steps" || bad "inner: smoke or mesh ran more than once"
+withint craftpad/tests/launch >/dev/null 2>&1; ( cd "$D/src" && env PATH="$BIN:$PATH" FAKE_LOG="$D/calls" PBCI_SRC="$D/src" PBCI_TARGET_DIR="$D/tgt" PBCI_CHECKOUT=/co PBCI_SHA="$SHA" PBCI_LOOP_LOAD=0 FAKE_ZERO='--test launch' bash "$SK/inner.sh" ) >"$D/io" 2>&1
+want_line "inner: an integration test file with 0 tests on Linux is skipped, not crashed" '^PBCI launch skipped [0-9]+ reason=no-tests$'
+no_line "inner: ... and it does not fail the run" '^PBCI launch fail'
 withint core/tests/clone_https harness/tests/access ui/tests/design_system >/dev/null 2>&1
-want_call "inner: access runs in podbay-harness when the file exists" "$NX -p podbay-harness --test access"
-want_call "inner: design_system runs in podbay-ui when the file exists" "$NX -p podbay-ui --test design_system"
+want_call "inner: access runs in podbay-harness when the file exists" "$NXW -p podbay-harness --test access"
+want_call "inner: design_system runs in podbay-ui when the file exists" "$NXW -p podbay-ui --test design_system"
 for s in clone-https access design-system; do want_line "inner: PBCI $s pass" "^PBCI $s pass"; done
 ! grep -E -- '--test (clone_https|access|design_system)' "$D/calls" | grep -q -- '--workspace' && ok "inner: the new test files never run with --workspace" || bad "inner: a new test file runs with --workspace"
 
@@ -243,6 +263,9 @@ rc="$(run_inner FAKE_FAIL='--test mesh' FAKE_FAIL_TEST='podbay-cli::mesh the_ser
 
 rc="$(run_inner FAKE_FAIL='--test mesh' FAKE_FAIL_TEST='podbay-cli::mesh some_other_mesh_test')"
 { [ "$rc" != 0 ] && grep -q '^PBCI mesh fail' "$D/io"; } && ok "inner: another mesh failure fails the gate" || bad "inner: another mesh failure (rc=$rc)"
+want_line "inner: a failing mesh test is named in the log, as a quarantine entry would name it" '^=== failed: podbay-cli::mesh some_other_mesh_test'
+rc="$(run_inner FAKE_CRASH='--test mesh')"
+{ [ "$rc" != 0 ] && grep -Eq '^PBCI mesh fail [0-9]+ .*crashed' "$D/io"; } && ok "inner: a mesh test binary that dies on a signal fails, shown as crashed" || bad "inner: crashed mesh (rc=$rc; $(grep '^PBCI mesh' "$D/io"))"
 
 rc="$(run_inner FAKE_CRASH='--workspace --lib')"
 { [ "$rc" != 0 ] && grep -Eq '^PBCI test fail [0-9]+ .*crashed' "$D/io"; } && ok "inner: a test that dies on a signal fails the gate, shown as crashed" || bad "inner: a crashed test (rc=$rc; $(grep '^PBCI test' "$D/io"))"
@@ -262,12 +285,22 @@ want_line "scope: a UI-only change skips mesh with the reason" '^PBCI mesh skipp
 ! grep -q -- '--test mesh' "$D/calls" && ok "scope: a UI-only change does not run the mesh test" || bad "scope: a UI-only change ran the mesh test"
 for p in crates/core/src/net.rs crates/core/src/net/join.rs crates/core/src/secure.rs crates/service/src/lib.rs crates/cli/src/lib.rs crates/cli/tests/common.rs Cargo.lock; do
   rc="$(run_ci "mkdir -p \$(dirname $p) && echo '// x' >> $p")"
-  { [ "$rc" = 0 ] && calls_have "$NX -p podbay-cli --test mesh"; } && ok "scope: a change in $p runs the mesh test" || bad "scope: a change in $p runs the mesh test (rc=$rc; $(grep '^PBCI mesh' "$D/io"))"
+  { [ "$rc" = 0 ] && calls_have "$MESH"; } && ok "scope: a change in $p runs the mesh test" || bad "scope: a change in $p runs the mesh test (rc=$rc; $(grep '^PBCI mesh' "$D/io"))"
 done
+REL="mkdir -p crates/core/src && printf 'pub fn relay() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() {\n        assert_eq!(1, 1);\n    }\n}\n' > crates/core/src/relay.rs"
+rc="$(PRE="$REL" run_ci "sed -i.bak 's/assert_eq!(1, 1);/assert_eq!(2, 2);/' crates/core/src/relay.rs && rm crates/core/src/relay.rs.bak")"
+want_line "scope: a change only inside the test module of a network file skips mesh" '^PBCI mesh skipped 0 reason=network-tests-only$'
+rc="$(PRE="$REL" run_ci "sed -i.bak 's/pub fn relay() {}/pub fn relay() { let _ = 1; }/' crates/core/src/relay.rs && rm crates/core/src/relay.rs.bak")"
+calls_have "$MESH" && ok "scope: a change outside the test module of a network file runs mesh" || bad "scope: relay.rs code change did not run mesh ($(grep '^PBCI mesh' "$D/io"))"
+rc="$(PRE="$REL" run_ci "sed -i.bak 's/pub fn relay() {}//' crates/core/src/relay.rs && rm crates/core/src/relay.rs.bak")"
+calls_have "$MESH" && ok "scope: a deleted line outside the test module runs mesh" || bad "scope: relay.rs deletion did not run mesh ($(grep '^PBCI mesh' "$D/io"))"
+rc="$(PRE="$REL" run_ci "git rm -q crates/core/src/relay.rs")"
+calls_have "$MESH" && ok "scope: a deleted network file runs mesh" || bad "scope: deleted relay.rs did not run mesh ($(grep '^PBCI mesh' "$D/io"))"
+grep -qx 'crates/core/src/relay\*' "$SK/mesh-paths.txt" && ok "scope: relay.rs (the message relay between machines) is a network path" || bad "scope: relay.rs is not in mesh-paths.txt"
 rc="$(run_ci 'echo "pub fn x() {}" > crates/ui/src/ui/view.rs' PBCI_MESH=1)"
-{ [ "$rc" = 0 ] && calls_have "$NX -p podbay-cli --test mesh"; } && ok "scope: --mesh forces the mesh test" || bad "scope: --mesh forces the mesh test ($(grep '^PBCI mesh' "$D/io"))"
+{ [ "$rc" = 0 ] && calls_have "$MESH"; } && ok "scope: --mesh forces the mesh test" || bad "scope: --mesh forces the mesh test ($(grep '^PBCI mesh' "$D/io"))"
 rc="$(run_ci ':')"
-{ [ "$rc" = 0 ] && calls_have "$NX -p podbay-cli --test mesh"; } && ok "scope: no change against the base (an integration head) runs the mesh test" || bad "scope: an empty diff runs the mesh test ($(grep '^PBCI mesh' "$D/io"))"
+{ [ "$rc" = 0 ] && calls_have "$MESH"; } && ok "scope: no change against the base (an integration head) runs the mesh test" || bad "scope: an empty diff runs the mesh test ($(grep '^PBCI mesh' "$D/io"))"
 rc="$(run_ci "echo '// x' >> crates/core/src/net.rs" SKIP_MESH=1)"
 want_line "scope: --skip-mesh wins over a network change" '^PBCI mesh skipped 0 reason=--skip-mesh'
 for f in mesh-paths.txt scope.sh; do [ -f "$SK/$f" ] && ok "pb-ci: $f exists" || bad "pb-ci: $f missing"; done
@@ -278,7 +311,11 @@ rc="$(run_ci "$Q '2026-12-20 test-owner #9001 podbay-ui ui::tests::flaky' > .con
 rc_is "quarantine: a listed test that passes on its one retry passes the gate" "$rc" 0
 want_line "quarantine: the entry is counted" '^PBCI quarantine pass 0 entries=1$'
 want_call "quarantine: the retry runs only that test, in the same step" "$NX --workspace --lib --bins -E binary_id(=podbay-ui) & test(=ui::tests::flaky)"
-want_line "quarantine: the step notes the quarantined pass" '^PBCI test pass [0-9]+ quarantined-pass=1$'
+rc="$(run_ci "$Q '2026-12-20 test-owner #9001 podbay-cli::mesh joins_late' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--test mesh' FAKE_FAIL_TEST='podbay-cli::mesh joins_late' FAKE_FLAKY=1 PBCI_MESH=1)"
+want_call "quarantine: a quarantined mesh test is retried alone, as one cargo test" "$MESH -- --exact joins_late"
+want_line "quarantine: ... and its pass on retry is noted on the mesh step" '^PBCI mesh pass [0-9]+ tests=3,quarantined-pass=1$'
+rc="$(run_ci "$Q '2026-12-20 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky' FAKE_FLAKY=1)"
+want_line "quarantine: the step notes the quarantined pass" '^PBCI test pass [0-9]+ tests=3,quarantined-pass=1$'
 want_line "quarantine: a quarantined pass is its own result" '^PBCI quarantined pass-on-retry 0 n=1,tests=podbay-ui:ui::tests::flaky$'
 [ "$(grep -c -- '-E binary_id' "$D/calls")" = 1 ] && ok "quarantine: exactly 1 retry" || bad "quarantine: $(grep -c -- '-E binary_id' "$D/calls") retries"
 rc="$(run_ci "$Q '2026-12-20 test-owner #9001 podbay-ui ui::tests::flaky' > .config/pb-ci-quarantine.txt" FAKE_FAIL='--workspace --lib' FAKE_FAIL_TEST='podbay-ui ui::tests::flaky')"
@@ -317,6 +354,13 @@ want_line "waits: ... the step says how many" '^PBCI waits fail 0 added=1$'
 want_line "waits: ... and the log names the file and line" '^crates/cli/tests/mesh\.rs:2: sleep: '
 rc="$(run_ci "mkdir -p crates/core/src && printf 'pub fn f() { std::thread::sleep(std::time::Duration::from_millis(5)); }\n' > crates/core/src/pace.rs")"
 want_line "waits: a sleep in product code (no cfg(test) above it) is not flagged" '^PBCI waits pass 0 added=0$'
+POLL="mkdir -p crates/core/tests && printf 'fn step_until(done: impl Fn() -> bool) {\n    let start = std::time::Instant::now();\n    while !done() {\n        assert!(start.elapsed() < LIMIT, \"timed out\");\n        std::thread::sleep(std::time::Duration::from_millis(10));\n    }\n}\n\nfn wait_for(done: impl Fn() -> bool) {\n    loop {\n        if done() { break; }\n        std::thread::sleep(std::time::Duration::from_millis(5));\n    }\n}\n' > crates/core/tests/poll.rs"
+rc="$(run_ci "$POLL")"
+want_line "waits: a sleep and a deadline inside a polling while or loop are allowed, and counted" '^PBCI waits pass 0 added=0,polling=3$'
+rc="$(run_ci "$POLL && printf '#[test]\nfn t() {\n    std::thread::sleep(std::time::Duration::from_millis(50));\n}\n' >> crates/core/tests/poll.rs")"
+want_line "waits: a new sleep outside a polling loop still fails" '^PBCI waits fail 0 added=1,polling=3$'
+rc="$(run_ci "mkdir -p crates/core/tests && printf '#[test]\nfn t() {\n    for _ in 0..5 {\n        std::thread::sleep(std::time::Duration::from_millis(50));\n    }\n}\n' > crates/core/tests/fixed.rs")"
+want_line "waits: a sleep in a fixed-count for loop is not polling and fails" '^PBCI waits fail 0 added=1$'
 rc="$(run_ci "mkdir -p crates/core/src && printf 'pub fn g() {}\n\n#[cfg(test)]\n#[allow(clippy::unwrap_used)]\n/// helpers\nmod tests {\n    #[test]\n    fn t() {\n        std::thread::sleep(std::time::Duration::from_millis(5));\n    }\n}\n' > crates/core/src/attr.rs")"
 want_line "waits: a test module with an attribute between cfg(test) and mod is still checked" '^PBCI waits fail 0 added=1'
 rc="$(run_ci "mkdir -p crates/core/src && printf '#[cfg(test)]\nuse std::time::Instant;\n\npub fn retry() {\n    std::thread::sleep(std::time::Duration::from_millis(5));\n}\n\n#[cfg(test)]\nmod tests {\n}\n' > crates/core/src/pace.rs")"
@@ -353,7 +397,8 @@ want_line "loop: the result names tests and runs" '^PBCI loop pass [0-9]+ tests=
 rc="$(run_ci "mkdir -p crates/core/tests && printf '#[test]\nfn a() {}\n\n#[test]\nfn b() {}\n' > crates/core/tests/pull_https.rs" PBCI_LOOP_RUNS=2)"
 [ "$(grep -cF -- "-p podbay-core --test pull_https -E test(/(^|::)(a|b)\$/)" "$D/calls")" = 2 ] && ok "loop: the tests of a new integration test file loop in their own package" || bad "loop: new integration file ($(grep -- '--test-threads' "$D/calls" | head -1))"
 rc="$(run_ci "printf '#[test] fn m() {}\n#[test]\nfn m2() {}\n' > crates/cli/tests/mesh.rs" PBCI_LOOP_RUNS=2)"
-[ "$(grep -cF -- "-p podbay-cli --test mesh -E test(/(^|::)(m2)\$/)" "$D/calls")" = 2 ] && ok "loop: a new mesh test loops (mesh runs for it)" || bad "loop: new mesh test ($(grep -- '--test-threads' "$D/calls" | head -1))"
+[ "$(grep -cxF -- "cargo $MESH -- --exact m2" "$D/calls")" = 2 ] && ok "loop: a new mesh test loops as one cargo test process, like the mesh step" || bad "loop: new mesh test ($(grep -- '--exact' "$D/calls" | head -1))"
+! grep -- '--test-threads' "$D/calls" | grep -q -- '--test mesh' && ok "loop: mesh tests never loop under nextest" || bad "loop: a mesh test looped under nextest"
 rc="$(run_ci "printf '#[test] fn m() {}\n#[test]\nfn m2() {}\n' > crates/cli/tests/mesh.rs" PBCI_LOOP_RUNS=2 SKIP_MESH=1)"
 ! grep -q -- '--test mesh' "$D/calls" && ok "loop: --skip-mesh also keeps mesh tests out of the loop" || bad "loop: a mesh test looped with --skip-mesh"
 rc="$(PRE="$TESTS_RS" run_ci "sed -i.bak 's/assert_eq!(1, 1);/assert_eq!(2, 2);/' crates/ui/src/ui/tests.rs && rm crates/ui/src/ui/tests.rs.bak" PBCI_LOOP_RUNS=3 FAKE_LOOP_FAIL_AT=2)"
@@ -375,6 +420,8 @@ rc="$(PRE="$TESTS_RS" run_ci "sed -i.bak 's/    fn changed() {/    fn renamed() 
 grep -- '--test-threads' "$D/calls" | grep -qE -- "test\(/\(\^\|::\)\(([a-z]+\|)*renamed(\|[a-z]+)*\)" && ok "loop: a tokio::test attribute counts as a test" || bad "loop: tokio::test ($(grep -- '--test-threads' "$D/calls" | head -1))"
 rc="$(PRE="$TESTS_RS" run_ci "sed -i.bak '/assert_eq!(1, 1);/d' crates/ui/src/ui/tests.rs && rm crates/ui/src/ui/tests.rs.bak" PBCI_LOOP_RUNS=1)"
 grep -qF -- "test(/(^|::)(changed)\$/)" "$D/calls" && ok "loop: a test with only deleted lines counts as changed" || bad "loop: deleted lines ($(grep -- '--test-threads' "$D/calls" | head -1))"
+rc="$(run_ci "printf '#[test] fn m() {}\n#[test]\nfn m2() {}\n' > crates/cli/tests/mesh.rs" PBCI_LOOP_RUNS=2 FAKE_FAIL='--exact' FAKE_FAIL_TEST='podbay-cli::mesh m2')"
+want_line "loop: a mesh test that fails a run fails the loop and is named" '^PBCI loop fail [0-9]+ tests=1,runs=1/2,load=0,failed=podbay-cli::mesh:m2$'
 grep -q 'PBCI_LOOP_RUNS:-10}' "$SK/inner.sh" && ok "loop: 10 runs by default" || bad "loop: the default is not 10 runs"
 grep -q 'PBCI_LOOP_RUNS="${PBCI_LOOP_RUNS:-10}"' "$SK/pb-ci.sh" && ok "pb-ci.sh: 10 loop runs by default" || bad "pb-ci.sh: the loop default is not 10 runs"
 grep -q '(default 10)' "$SK/SKILL.md" && ok "pb-ci SKILL: the loop default is 10 runs" || bad "pb-ci SKILL: the loop default is not 10 runs"
@@ -391,7 +438,7 @@ want_line "crates: an integration test of an unchanged crate is skipped with the
 ! grep -q -- '--test pull_https' "$D/calls" && ok "crates: ... and does not run" || bad "crates: pull_https ran for a UI change"
 rc="$(PRE="$DEPS" run_ci "echo '// x' >> crates/core/build.rs")"
 want_call "crates: a core change runs core and everything that depends on it" "$SCOPED package(=podbay-bin) | package(=podbay-cli) | package(=podbay-core) | package(=podbay-ui)"
-want_call "crates: ... and core's integration tests" "$NX -p podbay-core --test pull_https"
+want_call "crates: ... and core's integration tests" "$NXW -p podbay-core --test pull_https"
 rc="$(PRE="$DEPS" run_ci "echo 'pub fn x() {}' > crates/gallery/src/lib.rs")"
 want_line "crates: a crate nothing depends on skips the smoke test" '^PBCI smoke skipped 0 reason=crate-unchanged$'
 want_call "crates: ... and runs its own unit tests" "$SCOPED package(=podbay-gallery)"
@@ -400,7 +447,7 @@ for c in "echo x >> Cargo.lock|outside-crates" "echo x > rust-toolchain.toml|out
   { calls_have "$NX --workspace --lib --bins" && grep -Eq "^PBCI scope info 0 .*run=full:${c##*|}\$" "$D/io"; } && ok "crates: '${c%%|*}' means a full run (${c##*|})" || bad "crates: '${c%%|*}' full run ($(grep '^PBCI scope' "$D/io"); $(grep -- '--lib --bins' "$D/calls" | head -1))"
 done
 rc="$(PRE="$DEPS" run_ci "echo 'pub fn x() {}' > crates/ui/src/ui/view.rs" PBCI_FULL=1)"
-{ calls_have "$NX --workspace --lib --bins" && calls_have "$NX -p podbay-core --test pull_https" && calls_have "$NX -p podbay-cli --test mesh"; } && ok "crates: --full runs every test, mesh too" || bad "crates: --full ($(grep '^PBCI' "$D/io" | tr '\n' '|'))"
+{ calls_have "$NX --workspace --lib --bins" && calls_have "$NXW -p podbay-core --test pull_https" && calls_have "$MESH"; } && ok "crates: --full runs every test, mesh too" || bad "crates: --full ($(grep '^PBCI' "$D/io" | tr '\n' '|'))"
 want_line "crates: --full is named in the scope line" 'run=full:forced$'
 rc="$(PRE="$DEPS" run_ci "echo 'pub fn x() {}' > crates/ui/src/ui/view.rs" FAKE_META_FAIL=1)"
 { calls_have "$NX --workspace --lib --bins" && grep -q 'run=full:no-metadata$' "$D/io"; } && ok "crates: no cargo metadata means a full run" || bad "crates: no metadata ($(grep '^PBCI scope' "$D/io"))"

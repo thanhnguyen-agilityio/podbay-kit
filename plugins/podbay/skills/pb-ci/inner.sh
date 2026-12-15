@@ -115,17 +115,18 @@ else
       [[ "$e" < "$TODAY" ]] || AACTIVE+="$f $fn"$'\n'
     done < "$AFILE"
   fi
-  w=""; wn=0; wa=0
+  w=""; wn=0; wa=0; wp=0
   while IFS= read -r l; do
     [ -n "$l" ] || continue
     f="${l%%:*}"; n="${l#*:}"; n="${n%%:*}"
+    case "$l" in *": polling: "*) wp=$((wp + 1)); continue ;; esac
     if printf '%s' "$AACTIVE" | grep -qxF "$f $(fn_at "$SRC/$f" "$n")"; then wa=$((wa + 1)); else w+="$l"$'\n'; wn=$((wn + 1)); fi
   done < <(added_waits "$SRC" "$BASE")
-  wnote="added=$wn${abad:+,bad-allow-line=$abad}"
+  wnote="added=$wn${abad:+,bad-allow-line=$abad}$( [ "$wp" -gt 0 ] && echo ",polling=$wp")"
   if [ "$wn" -gt 0 ] || [ -n "$abad" ]; then
-    echo "=== waits: new sleeps, wall-clock asserts or fixed frame loops in test code; wait on a condition, the test clock or step_until, or list the wait in $AFILE as '<expires YYYY-MM-DD> <file> <fn> <reason>'"
+    echo "=== waits: new sleeps, wall-clock asserts or fixed frame loops in test code; wait on a condition in a while or loop (polling), the test clock or step_until, or list the wait in $AFILE as '<expires YYYY-MM-DD> <file> <fn> <reason>'"
     printf '%s' "$w"; echo "PBCI waits fail 0 $wnote"; fails=$((fails + 1))
-  else echo "PBCI waits pass 0 added=0${wa:+$( [ "$wa" -gt 0 ] && echo ",allowed=$wa")}"; fi
+  else echo "PBCI waits pass 0 added=0$( [ "$wa" -gt 0 ] && echo ",allowed=$wa")$( [ "$wp" -gt 0 ] && echo ",polling=$wp")"; fi
 fi
 
 step build cargo build --locked
@@ -158,11 +159,42 @@ nx() {
   done <<< "$failed"
   [ -z "$failed" ] && [ "$crc" != 0 ] && crashed=1
   [ -n "$crashed" ] && note="crashed"
+  local sum ran skip
+  sum="$(printf '%s\n' "$out" | grep -E '^ *Summary \[' | tail -1)"
+  ran="$(printf '%s' "$sum" | sed -nE 's/.*\] +([0-9]+) tests? run.*/\1/p')"
+  skip="$(printf '%s' "$sum" | sed -nE 's/.* ([0-9]+) skipped.*/\1/p')"
+  [ -z "$crashed" ] && [ -z "$rest" ] && note="tests=${ran:-0}$( [ "${skip:-0}" -gt 0 ] && echo ",skipped=$skip")"
   [ "$qp" -gt 0 ] && note+="${note:+,}quarantined-pass=$qp"
   if [ -n "$rest" ] || [ -n "$crashed" ]; then echo "PBCI $name fail $((SECONDS - t0))${note:+ $note}"; fails=$((fails + 1))
-  elif ! printf '%s\n' "$out" | grep -qE '^ *Summary \[' && [ "${NOTESTS:-fail}" = warn ] && [ "$crc" = 0 ]; then echo "PBCI $name pass $((SECONDS - t0)) no-tests"
-  elif ! printf '%s\n' "$out" | grep -qE '^ *Summary \['; then echo "PBCI $name fail $((SECONDS - t0)) no-test-result"; fails=$((fails + 1))
-  else echo "PBCI $name pass $((SECONDS - t0))${note:+ $note}"; fi
+  elif [ "${NOTESTS:-fail}" = warn ] && [ "$crc" = 0 ] && [ "${ran:-0}" = 0 ]; then echo "PBCI $name skipped $((SECONDS - t0)) reason=no-tests"
+  elif [ -z "$sum" ]; then echo "PBCI $name fail $((SECONDS - t0)) no-test-result"; fails=$((fails + 1))
+  else echo "PBCI $name pass $((SECONDS - t0)) $note"; fi
+}
+
+ct_failed() { sed -n '/^failures:$/,/^test result/p' | grep -E '^    [A-Za-z_:0-9]+$' | sed 's/^ *//' | sort -u; }
+ct() {
+  local name="$1" bin="$2"; shift 2
+  local t0=$SECONDS out crc failed x rest="" qp=0 note="" crashed="" ran ign
+  echo "=== $name: cargo test --locked $*"
+  out=$(cargo test --locked "$@" 2>&1 </dev/null); crc=$?; echo "$out"
+  failed="$(printf '%s\n' "$out" | ct_failed)"
+  for x in $failed; do
+    echo "=== failed: $bin $x"
+    if printf '%s' "$QACTIVE" | grep -qxF "$bin $x"; then
+      echo "=== quarantine: $bin $x is listed; its one retry:"
+      if cargo test --locked "$@" -- --exact "$x" </dev/null 2>&1; then qp=$((qp + 1)); QPASS+="${QPASS:++}$bin:$x"; continue; fi
+    fi
+    rest+="$bin $x"$'\n'
+  done
+  if printf '%s\n' "$out" | grep -q '(signal: ' || { [ "$crc" != 0 ] && [ -z "$failed" ]; }; then crashed=1; fi
+  ran="$(printf '%s\n' "$out" | sed -nE 's/^test result: [A-Za-z]+\. ([0-9]+) passed; ([0-9]+) failed;.*/\1 \2/p' | awk '{n+=$1+$2} END {print n+0}')"
+  ign="$(printf '%s\n' "$out" | sed -nE 's/^test result: .* ([0-9]+) ignored;.*/\1/p' | awk '{n+=$1} END {print n+0}')"
+  if [ -n "$crashed" ]; then note="crashed"; elif [ -z "$rest" ]; then note="tests=$ran$( [ "$ign" -gt 0 ] && echo ",ignored=$ign")"; fi
+  [ "$qp" -gt 0 ] && note+="${note:+,}quarantined-pass=$qp"
+  if [ -n "$rest" ] || [ -n "$crashed" ]; then echo "PBCI $name fail $((SECONDS - t0))${note:+ $note}"; fails=$((fails + 1))
+  elif ! printf '%s\n' "$out" | grep -q '^test result: '; then echo "PBCI $name fail $((SECONDS - t0)) no-test-result"; fails=$((fails + 1))
+  elif [ "$ran" = 0 ]; then echo "PBCI $name skipped $((SECONDS - t0)) reason=no-tests"
+  else echo "PBCI $name pass $((SECONDS - t0)) $note"; fi
 }
 
 if [ -z "$PKGS" ]; then nx test --workspace --lib --bins
@@ -173,15 +205,21 @@ for t in "$SRC"/crates/*/tests/*.rs; do
   case "$t" in "$SRC"/crates/bin/tests/smoke.rs|"$SRC"/crates/cli/tests/mesh.rs) continue ;; esac
   n="${t##*/}"; n="${n%.rs}"; dir="${t%/tests/*}"; p="$(pkg "$dir/Cargo.toml")"
   if [ -z "$p" ]; then echo "PBCI $(printf '%s' "$n" | tr _ -) fail 0 no-package-name"; fails=$((fails + 1)); continue; fi
-  if in_pkgs "$p"; then nx "$(printf '%s' "$n" | tr _ -)" -p "$p" --test "$n"; else echo "PBCI $(printf '%s' "$n" | tr _ -) skipped 0 reason=crate-unchanged"; fi
+  if in_pkgs "$p"; then NOTESTS=warn nx "$(printf '%s' "$n" | tr _ -)" -p "$p" --test "$n"; else echo "PBCI $(printf '%s' "$n" | tr _ -) skipped 0 reason=crate-unchanged"; fi
 done
 
 mesh_ran=0
 if [ "${SKIP_MESH:-0}" = 1 ]; then echo "PBCI mesh skipped 0 reason=--skip-mesh"
 elif ! command -v tmux >/dev/null; then echo "PBCI mesh skipped 0 reason=no-tmux"
-elif [ "${PBCI_MESH:-0}" = 1 ] || [ -z "$PKGS" ] || printf '%s\n' "$CHANGED" | mesh_needed "$CI/mesh-paths.txt"; then
-  nx mesh -p podbay-cli --test mesh; mesh_ran=1
-else echo "PBCI mesh skipped 0 reason=no-network-change"; fi
+else
+  mc=run
+  [ "${PBCI_MESH:-0}" = 1 ] || [ -z "$PKGS" ] || mc="$(printf '%s\n' "$CHANGED" | mesh_change "$SRC" "$BASE" "$CI/mesh-paths.txt")"
+  case "$mc" in
+    run) ct mesh podbay-cli::mesh -p podbay-cli --test mesh; mesh_ran=1 ;;
+    tests-only) echo "PBCI mesh skipped 0 reason=network-tests-only" ;;
+    *) echo "PBCI mesh skipped 0 reason=no-network-change" ;;
+  esac
+fi
 
 LOAD_PIDS=""
 stop_load() { [ -n "$LOAD_PIDS" ] && { kill $LOAD_PIDS 2>/dev/null; wait $LOAD_PIDS 2>/dev/null; }; LOAD_PIDS=""; }
@@ -208,6 +246,10 @@ loop_tests() {
   fi
   while read -r p n; do
     [ -n "$n" ] || continue
+    if [ "$p $n" = "podbay-cli mesh" ]; then
+      names="$(printf '%s\n' "$list" | awk '$1=="itest" && $2=="podbay-cli" && $3=="mesh" {print $4}' | paste -sd' ' -)"
+      pre+=("ct"); expr+=("$names"); continue
+    fi
     names="$(printf '%s\n' "$list" | awk -v p="$p" -v n="$n" '$1=="itest" && $2==p && $3==n {print $4}' | paste -sd'|' -)"
     pre+=("-p $p --test $n"); expr+=("test(/(^|::)($names)\$/)")
   done < <(printf '%s\n' "$list" | awk '$1=="itest"{print $2, $3}' | sort -u)
@@ -220,6 +262,17 @@ loop_tests() {
   while [ "$i" -lt "$runs" ]; do
     i=$((i + 1))
     for g in "${!pre[@]}"; do
+      if [ "${pre[$g]}" = ct ]; then
+        out=$(cargo test --locked -p podbay-cli --test mesh -- --exact ${expr[$g]} 2>&1 </dev/null); c=$?
+        echo "$out"
+        n="$(printf '%s\n' "$out" | sed -nE 's/^running ([0-9]+) tests?.*/\1/p' | head -1)"; started=$((started + ${n:-0}))
+        if [ "$c" != 0 ]; then
+          result=fail
+          n="$(printf '%s\n' "$out" | ct_failed | sed 's/^/podbay-cli::mesh:/' | paste -sd+ -)"
+          failed+="${failed:++}${n:-build}"
+        fi
+        continue
+      fi
       out=$(cargo nextest run --locked --no-fail-fast --no-tests=pass --final-status-level fail --test-threads "$threads" ${pre[$g]} -E "${expr[$g]}" 2>&1 </dev/null); c=$?
       echo "$out"
       n="$(printf '%s\n' "$out" | sed -nE 's/^ *Starting ([0-9]+) tests?.*/\1/p' | head -1)"; started=$((started + ${n:-0}))

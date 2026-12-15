@@ -614,6 +614,12 @@ has   "README lists pb-status" ../../README.md 'podbay:pb-status'
 
 # Lean pb-ci and test stability.
 has   "reviewer prompt: new sleeps and wall-clock asserts in tests are findings" reference/reviewer-prompt.md 'sleep.*wall-clock'
+has   "pb-ci SKILL: mesh runs as one cargo test process, and why" skills/pb-ci/SKILL.md 'mesh.*one .cargo test. process'
+has   "pb-ci SKILL: a change only in a network file's test module skips mesh" skills/pb-ci/SKILL.md 'reason=network-tests-only'
+has   "pb-ci SKILL: a test file with no tests on Linux is skipped" skills/pb-ci/SKILL.md 'reason=no-tests'
+has   "pb-ci SKILL: steps show their test count" skills/pb-ci/SKILL.md 'tests=<n>'
+has   "pb-ci SKILL: a sleep inside a polling loop is allowed" skills/pb-ci/SKILL.md 'polling=<n>'
+has   "rust checklist: a sleep inside a polling loop is allowed" reference/review-checklist-rust.md 'polling'
 has   "reviewer prompt: the report says whether new tests looped under load" reference/reviewer-prompt.md 'looped 10 times under load'
 has   "reviewer prompt: a new quarantine entry needs an owner, a ticket and an expiry" reference/reviewer-prompt.md 'pb-ci-quarantine\.txt'
 has   "reviewer prompt: a fix-check with findings lists them under Open findings" reference/reviewer-prompt.md 'Open findings:'
