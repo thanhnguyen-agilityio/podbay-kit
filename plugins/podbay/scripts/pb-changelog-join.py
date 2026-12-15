@@ -2,7 +2,7 @@
 # Check and join the CHANGELOG fragments of a checkout: changelog.d/<ticket>.md, one per user-visible MR.
 # Usage: pb-changelog-join.py <checkout> [--check | --trace]
 #   (none)   print the joined groups for the new version section (Keep a Changelog order)
-#   --check  only check the fragments
+#   --check  only check the fragments, and that changelog.d/README.md exists
 #   --trace  print "changelog.d/<file>: <group>: <line>" per line, for the release state file
 # Exit: 0 ok, 1 a fragment is malformed, 2 usage or no changelog.d folder.
 import os
@@ -11,7 +11,7 @@ import sys
 
 GROUPS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security",
           "Upgrade notes", "Known issues", "Known limits"]
-ROUTE = re.compile(r"(![0-9]+|\bmerge request\b|\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b)", re.I)
+ROUTE = re.compile(r"(![0-9]+|\bmerge request\b|merge_requests/[0-9]+|\bMR\s*#?[0-9]+|\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b)", re.I)
 
 
 def usage():
@@ -21,8 +21,11 @@ def usage():
 
 def parse(path, name):
     errs, items, group = [], [], None
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except UnicodeDecodeError:
+        return [], ["%s: not UTF-8 text" % name]
     for n, line in enumerate(lines, 1):
         if not line.strip():
             continue
@@ -39,7 +42,7 @@ def parse(path, name):
             continue
         m = re.fullmatch(r"- (\S.*)", line.rstrip())
         if not m:
-            errs.append("%s:%d: a line must start with '- '" % (name, n))
+            errs.append("%s:%d: a line must start with '- ' (one item is one line; do not wrap it)" % (name, n))
             continue
         if group is None:
             errs.append("%s:%d: a line before any '### <group>' heading" % (name, n))
@@ -64,8 +67,10 @@ def main():
     if not os.path.isdir(folder):
         print("pb-changelog-join: no changelog.d folder in %s" % co)
         sys.exit(2)
-    names = sorted((n for n in os.listdir(folder) if n != "README.md" and not n.startswith(".")),
-                   key=lambda n: (int(re.match(r"\d*", n).group() or 0) if re.match(r"\d", n) else float("inf"), n))
+    def order(n):
+        m = re.fullmatch(r"(\d+)(?:-(\d+))?\.md", n)
+        return (0, int(m.group(1)), int(m.group(2) or 1), n) if m else (1, 0, 0, n)
+    names = sorted((n for n in os.listdir(folder) if n != "README.md" and not n.startswith(".")), key=order)
     allitems, errs = [], []
     for name in names:
         rel = "changelog.d/" + name
@@ -76,6 +81,8 @@ def main():
         items, e = parse(path, rel)
         errs += e
         allitems += [(rel, g, t) for g, t in items]
+    if mode == ["--check"] and not os.path.isfile(os.path.join(folder, "README.md")):
+        errs.append("changelog.d/README.md: missing; the folder keeps it so that it survives the release's git rm of the fragments")
     if errs:
         print("\n".join(errs))
         sys.exit(1)

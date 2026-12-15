@@ -8,7 +8,7 @@ D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
 pass=0; fail=0
 ok()  { pass=$((pass+1)); printf 'ok    %s\n' "$1"; }
 bad() { fail=$((fail+1)); printf 'FAIL  %s\n' "$1"; }
-fresh() { rm -rf "$D/co"; mkdir -p "$D/co/changelog.d"; }
+fresh() { rm -rf "$D/co"; mkdir -p "$D/co/changelog.d"; printf "# Fragments\n" > "$D/co/changelog.d/README.md"; }
 frag() { printf '%b' "$2" > "$D/co/changelog.d/$1"; }
 run() { out="$(python3 "$J" "$D/co" "$@" 2>&1)"; rc=$?; }
 want() {
@@ -65,6 +65,25 @@ run; want "README.md in changelog.d is not a fragment" 0 '^- One line\.$'; wantn
 fresh
 run; want "no fragments: empty output, rc 0" 0; [ -z "$out" ] && ok "... and nothing printed" || bad "printed: $out"
 run --check; want "--check with no fragments passes" 0 'ok: 0 fragments'
+
+fresh; frag 41.md '### Fixed\n- See https://git.example/g/p/-/merge_requests/12 for it.\n'
+run --check; want "a merge_requests link fails" 1 'changelog.d/41.md:2: .*MR'
+fresh; frag 41.md '### Fixed\n- Fixed as MR 12 says.\n'
+run --check; want "'MR 12' fails" 1 'changelog.d/41.md:2: .*MR'
+fresh; printf '\xef\xbb\xbf### Fixed\n- One line.\n' > "$D/co/changelog.d/41.md"
+run --check; want "a fragment with a BOM passes" 0 'ok: 1 fragment'
+fresh; printf '### Fixed\n- caf\xe9\n' > "$D/co/changelog.d/41.md"
+run --check; want "a fragment that is not UTF-8 is a bad fragment, not a crash" 1 'changelog.d/41.md: .*UTF-8'
+wantnot "... with no Python traceback" 'Traceback'
+fresh; frag 41.md '### Fixed\n- A long line\n  that wraps.\n'
+run --check; want "a wrapped item says one item is one line" 1 'changelog.d/41.md:3: .*one line'
+fresh; frag 58.md '### Fixed\n- First.\n'; frag 58-2.md '### Fixed\n- Second.\n'; frag 6.md '### Fixed\n- Sixth.\n'
+run; [ "$(printf '%s\n' "$out" | grep '^- ' | tr '\n' '|')" = "- Sixth.|- First.|- Second.|" ] && ok "58-2.md sorts after 58.md and after 6.md" || bad "order: $(printf '%s' "$out" | tr '\n' '|')"
+fresh; rm "$D/co/changelog.d/README.md"; frag 41.md '### Fixed\n- One line.\n'
+run --check; want "--check fails without changelog.d/README.md (the folder must survive the release)" 1 'README\.md'
+run; want "... but joining still works" 0 '^- One line\.$'
+fresh; touch "$D/co/changelog.d/.gitkeep"; frag 41.md '### Fixed\n- One line.\n'
+run --check; want "a .gitkeep is not a fragment" 0 'ok: 1 fragment'
 
 rm -rf "$D/co"; mkdir -p "$D/co"
 run; want "no changelog.d folder: exit 2" 2 'no changelog.d'

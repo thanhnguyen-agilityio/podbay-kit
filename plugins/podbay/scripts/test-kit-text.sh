@@ -231,6 +231,10 @@ step  "pb-release joins the fragments" skills/pb-release/SKILL.md 4 'pb-changelo
 step  "pb-release deletes the joined fragments" skills/pb-release/SKILL.md 4 'git rm'
 step  "pb-release traces each fragment line" skills/pb-release/SKILL.md 4 '--trace'
 has   "release-checklist: CHANGELOG format names the fragments" reference/release-checklist.md 'changelog\.d/'
+has   "mr-checklist: a second MR for a ticket adds <ticket>-2.md" reference/mr-checklist.md '<ticket>-2\.md'
+has   "mr-checklist: the folder keeps README.md and a skill never creates the folder" reference/mr-checklist.md 'never creates the folder'
+step  "pb-mr: a failing check on the MR's own fragment stops the MR" skills/pb-mr/SKILL.md 7 'own fragment.*stop'
+step  "pb-release keeps changelog.d/README.md" skills/pb-release/SKILL.md 4 'keep .changelog\.d/README\.md.'
 has   "kit CLAUDE.md lists the changelog test" ../../CLAUDE.md 'test-pb-changelog\.sh'
 lacks "pb-fix has no hotfix cherry-pick step" skills/pb-fix/SKILL.md 'cherry-pick'
 for f in skills/pb-fix/references/worker.md skills/pb-fix/references/batch.md skills/pb-fix/references/review-3.md skills/pb-triage/SKILL.md reference/preflight.md reference/review-checklist-rust.md; do
