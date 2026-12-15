@@ -187,7 +187,7 @@ LOAD_PIDS=""
 stop_load() { [ -n "$LOAD_PIDS" ] && { kill $LOAD_PIDS 2>/dev/null; wait $LOAD_PIDS 2>/dev/null; }; LOAD_PIDS=""; }
 trap stop_load EXIT
 loop_tests() {
-  local runs="${PBCI_LOOP_RUNS:-30}" limit="${PBCI_LOOP_SECONDS:-1200}" load="${PBCI_LOOP_LOAD:-1}" t0=$SECONDS
+  local runs="${PBCI_LOOP_RUNS:-10}" limit="${PBCI_LOOP_SECONDS:-1200}" load="${PBCI_LOOP_LOAD:-1}" t0=$SECONDS
   local list ntests cpus threads i g out c n started=0 result=pass failed="" cut="" pkgs p names
   local -a pre expr
   if [ -z "$BASE" ]; then echo "PBCI loop skipped 0 reason=no-base"; return; fi

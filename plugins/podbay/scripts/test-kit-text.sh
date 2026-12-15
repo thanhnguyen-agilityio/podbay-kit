@@ -614,7 +614,7 @@ has   "README lists pb-status" ../../README.md 'podbay:pb-status'
 
 # Lean pb-ci and test stability.
 has   "reviewer prompt: new sleeps and wall-clock asserts in tests are findings" reference/reviewer-prompt.md 'sleep.*wall-clock'
-has   "reviewer prompt: the report says whether new tests looped under load" reference/reviewer-prompt.md 'looped 30 times under load'
+has   "reviewer prompt: the report says whether new tests looped under load" reference/reviewer-prompt.md 'looped 10 times under load'
 has   "reviewer prompt: a new quarantine entry needs an owner, a ticket and an expiry" reference/reviewer-prompt.md 'pb-ci-quarantine\.txt'
 has   "reviewer prompt: a fix-check with findings lists them under Open findings" reference/reviewer-prompt.md 'Open findings:'
 has   "review checklist (Rust): no new sleeps or wall-clock asserts in tests" reference/review-checklist-rust.md 'thread::sleep'

@@ -375,7 +375,9 @@ rc="$(PRE="$TESTS_RS" run_ci "sed -i.bak 's/    fn changed() {/    fn renamed() 
 grep -- '--test-threads' "$D/calls" | grep -qE -- "test\(/\(\^\|::\)\(([a-z]+\|)*renamed(\|[a-z]+)*\)" && ok "loop: a tokio::test attribute counts as a test" || bad "loop: tokio::test ($(grep -- '--test-threads' "$D/calls" | head -1))"
 rc="$(PRE="$TESTS_RS" run_ci "sed -i.bak '/assert_eq!(1, 1);/d' crates/ui/src/ui/tests.rs && rm crates/ui/src/ui/tests.rs.bak" PBCI_LOOP_RUNS=1)"
 grep -qF -- "test(/(^|::)(changed)\$/)" "$D/calls" && ok "loop: a test with only deleted lines counts as changed" || bad "loop: deleted lines ($(grep -- '--test-threads' "$D/calls" | head -1))"
-grep -q 'PBCI_LOOP_RUNS:-30' "$SK/inner.sh" && ok "loop: 30 runs by default" || bad "loop: the default is not 30 runs"
+grep -q 'PBCI_LOOP_RUNS:-10}' "$SK/inner.sh" && ok "loop: 10 runs by default" || bad "loop: the default is not 10 runs"
+grep -q 'PBCI_LOOP_RUNS="${PBCI_LOOP_RUNS:-10}"' "$SK/pb-ci.sh" && ok "pb-ci.sh: 10 loop runs by default" || bad "pb-ci.sh: the loop default is not 10 runs"
+grep -q '(default 10)' "$SK/SKILL.md" && ok "pb-ci SKILL: the loop default is 10 runs" || bad "pb-ci SKILL: the loop default is not 10 runs"
 
 # ---- tests of the changed crates and their reverse dependencies (cargo metadata), or a full run ------------
 DEPS='printf "[package]\nname = \"podbay-ui\"\n[dependencies]\npodbay-core.workspace = true\n" > crates/ui/Cargo.toml && printf "[package]\nname = \"podbay-cli\"\n[dependencies]\npodbay-core.workspace = true\n" > crates/cli/Cargo.toml && printf "[package]\nname = \"podbay-bin\"\n[[bin]]\nname = \"podbay\"\npath = \"src/main.rs\"\n[dependencies]\npodbay-ui.workspace = true\npodbay-cli.workspace = true\n" > crates/bin/Cargo.toml && mkdir -p crates/gallery/src crates/core/tests && printf "[package]\nname = \"podbay-gallery\"\n" > crates/gallery/Cargo.toml && : > crates/core/tests/pull_https.rs'

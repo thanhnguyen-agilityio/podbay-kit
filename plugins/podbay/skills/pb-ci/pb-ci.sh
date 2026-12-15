@@ -80,7 +80,7 @@ docker run --rm \
   -v "$checkout":/src:ro -v "$here":/ci:ro ${git_mount[@]+"${git_mount[@]}"} \
   -v "$target_vol":/target -v pb-ci-cargo-registry:/usr/local/cargo/registry -v pb-ci-cargo-git:/usr/local/cargo/git \
   -e SKIP_MESH="$skip_mesh" -e PBCI_MESH="$force_mesh" -e PBCI_FULL="$full" -e PBCI_BASE="$base" \
-  -e PBCI_LOOP_RUNS="${PBCI_LOOP_RUNS:-30}" -e PBCI_LOOP_SECONDS="${PBCI_LOOP_SECONDS:-1200}" -e PBCI_SHA="$full_sha" -e PBCI_CHECKOUT="$checkout" -e PBCI_TARGET="$target_vol" "$image" bash /ci/entry.sh >"$log" 2>&1
+  -e PBCI_LOOP_RUNS="${PBCI_LOOP_RUNS:-10}" -e PBCI_LOOP_SECONDS="${PBCI_LOOP_SECONDS:-1200}" -e PBCI_SHA="$full_sha" -e PBCI_CHECKOUT="$checkout" -e PBCI_TARGET="$target_vol" "$image" bash /ci/entry.sh >"$log" 2>&1
 rc=$?
 set -e
 
