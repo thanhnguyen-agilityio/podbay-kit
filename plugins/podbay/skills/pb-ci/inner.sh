@@ -184,7 +184,7 @@ elif [ "${PBCI_MESH:-0}" = 1 ] || [ -z "$PKGS" ] || printf '%s\n' "$CHANGED" | m
 else echo "PBCI mesh skipped 0 reason=no-network-change"; fi
 
 LOAD_PIDS=""
-stop_load() { [ -n "$LOAD_PIDS" ] && kill $LOAD_PIDS 2>/dev/null; wait $LOAD_PIDS 2>/dev/null; LOAD_PIDS=""; }
+stop_load() { [ -n "$LOAD_PIDS" ] && { kill $LOAD_PIDS 2>/dev/null; wait $LOAD_PIDS 2>/dev/null; }; LOAD_PIDS=""; }
 trap stop_load EXIT
 loop_tests() {
   local runs="${PBCI_LOOP_RUNS:-30}" limit="${PBCI_LOOP_SECONDS:-1200}" load="${PBCI_LOOP_LOAD:-1}" t0=$SECONDS

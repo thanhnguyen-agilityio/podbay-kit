@@ -13,7 +13,9 @@ mkdir -p "$D/bin" "$D/notes"
 cat > "$D/bin/glab" <<FAKE
 #!/bin/bash
 echo "glab \$*" >> "$D/calls"
-if [ "\$1 \$2" = "mr list" ]; then [ -f "$D/list-fail" ] && exit 1; cat "$D/list.json"; exit 0; fi
+if [ "\$1 \$2" = "mr list" ]; then [ -f "$D/list-fail" ] && exit 1
+  case "\$*" in *"--source-branch int/grp"*) cat "$D/group.json" 2>/dev/null || echo '[]'; exit 0 ;; esac
+  case "\$*" in *"--page 1 "*|*"--page 1") cat "$D/list.json" ;; *) [ -f "$D/list2.json" ] && case "\$*" in *"--page 2"*) cat "$D/list2.json" ;; *) echo '[]' ;; esac || echo '[]' ;; esac; exit 0; fi
 if [ "\$1" = api ]; then
   case "\$2" in projects/*/merge_requests/*/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"
     case "\$2" in *page=1*|*[!0-9]page=*) ;; esac
@@ -25,7 +27,7 @@ exit 1
 FAKE
 chmod +x "$D/bin/glab"; export PATH="$D/bin:$PATH"
 
-list() { python3 -c 'import json,sys; print(json.dumps([{"iid": int(a.split(":",1)[0]), "title": "t", "description": a.split(":",1)[1]} for a in sys.argv[1:]]))' "$@" > "$D/list.json"; }
+list() { python3 -c 'import json,sys; print(json.dumps([{"iid": int(a.split(":",1)[0]), "title": "t", "merged_at": "2026-12-15T09:00:00Z", "description": a.split(":",1)[1]} for a in sys.argv[1:]]))' "$@" > "$D/list.json"; }
 notes() { local i="$1"; shift; python3 -c 'import json,sys; print(json.dumps([{"body": b, "created_at": "2026-12-15T10:%02d:00Z" % n} for n, b in enumerate(sys.argv[1:])][::-1]))' "$@" > "$D/notes/$i.json"; }
 fcn() { printf '## Isolated fix-check, after round 2, commit %s, covers aaaaaaa..%s\n\n%s' "$1" "$1" "$2"; }
 gc() { # gc <want rc> <label> [pattern the output must hold] [pattern it must not hold]
@@ -59,6 +61,25 @@ list "18:x"; printf 'not json' > "$D/notes/18.json"
 gc 2 "notes that cannot be read: exit 2" "cannot read"
 grep -q -- '--merged' "$D/calls" && grep -q -- '--target-branch int/grp' "$D/calls" && ok "lists the MRs merged into the same int branch" || bad "glab mr list call ($(grep 'mr list' "$D/calls" | head -1))"
 out="$("$GC" develop -R group/project 2>&1)"; [ $? = 2 ] && ok "a branch that is not int/*: usage error" || bad "a non-int branch was accepted"
+
+# Review round 1.
+BOLD="$(printf '**Verdict: findings.**\n\nOpen findings:\n- **blocker**: src/d.rs:9 panics')"
+list "20:bold"; notes 20 "$(fcn 2020202 "$BOLD")"
+gc 1 "a bold blocker counts as a blocker" "- !20 blocker: src/d.rs:9 panics"
+list "21:odd line"; notes 21 "$(fcn 2121212 "$(printf '**Verdict: findings.**\n\nOpen findings:\n- the list is wrong')")"
+gc 1 "a line in Open findings without a severity fails" "Open findings"
+list "22:two verdicts"; notes 22 "$(fcn 2222223 "$(printf '**Verdict: clean.**\n**Verdict: findings.**\n\nOpen findings:\n- should fix: x')")"
+gc 1 "a fix-check with two verdict lines is not clean" "!22"
+list "23:two follow-ups" "24:x" "25:$(printf 'Follow-up for !23 and Follow-up for !24')"; notes 23 "$(fcn 2323232 "$SF")"; notes 24 "$(fcn 2424242 "$SF")"
+gc 0 "two follow-ups on one line both count" "(follow-up !25)"
+list "26:old"; python3 -c 'import json; print(json.dumps([{"iid": 26, "description": "", "merged_at": "2026-12-15T08:00:00Z"}]))' > "$D/list.json"; notes 26 "$(fcn 2626262 "$SF")"
+python3 -c 'import json; print(json.dumps([{"iid": 99, "merged_at": "2026-12-15T08:30:00Z"}]))' > "$D/group.json"
+gc 0 "an MR merged before the last group MR into develop is not read again" "no open findings"
+rm -f "$D/group.json"
+python3 -c 'import json; print(json.dumps([{"iid": i, "description": "", "merged_at": "2026-12-15T09:00:00Z"} for i in range(100, 200)]))' > "$D/list.json"
+python3 -c 'import json; print(json.dumps([{"iid": 200, "description": "", "merged_at": "2026-12-15T09:00:00Z"}]))' > "$D/list2.json"; notes 200 "$(fcn 2002002 "$SF")"
+gc 1 "the merged list is read past its first page of 100" "!200"; rm -f "$D/list2.json"
+grep -q -- '--page' "$D/calls" && ok "the merged list is paged" || bad "no --page in the mr list call"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

@@ -64,7 +64,7 @@ added_waits() {
   changed_rs "$src" "$base" | while IFS= read -r f; do
     case "$f" in
       */tests/*|*/tests.rs) from=1 ;;
-      *) from="$(grep -n -m1 '#\[cfg(test)\]' "$src/$f" | cut -d: -f1)"; [ -n "$from" ] || continue ;;
+      *) from="$(awk -v m='^[ \t]*(pub(\\([a-z]+\\))?[ \t]+)?mod[ \t]' 'p && NF { if ($0 ~ m) { print p; exit } p=0 } /#\[cfg\(test\)\]/ { if ($0 ~ /mod[ \t]/) { print FNR; exit } p=FNR }' "$src/$f")"; [ -n "$from" ] || continue ;;
     esac
     git -C "$src" diff -U0 --no-color --no-renames "$base" HEAD -- "$f" | awk -v f="$f" -v from="$from" '
       function flag(l, k, t) { sub(/^[ \t]+/, "", t); printf "%s:%d: %s: %s\n", f, l, k, t }

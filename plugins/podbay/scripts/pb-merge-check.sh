@@ -3,13 +3,15 @@
 # Usage: pb-merge-check.sh <mr iid> -R <group/project> [--checkout <path>]
 # Passes when:
 #   - the MR is open and its target is in PB_MERGE_OK and not in PB_MERGE_DENY or PB_PERSON_MERGES in pb-targets.sh
-#     (feat/*, feature/*, but not */issue-*; main, master, develop are the person's),
+#     (feat/*, feature/*, int/*, but not */issue-*; main, master, develop are the person's),
 #   - an isolated review covers the head: a .podbay/review/*.md file whose "Reviewer:" line ends "head <sha prefix>",
 #     or an MR note headed "Isolated review, round <k>, commit <sha7>",
 #     or, after the last allowed round, a clean fix-check note "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>"
 #     whose base has a round <k> note, or a chain of two: a clean fix-check covering <first sha7>..<sha7> whose base is the
 #     commit of a first clean fix-check of the same round whose base has a round <k> note; at most two fix-checks per MR,
-#     and no fix-check on the MR that is not clean,
+#     and no fix-check on the MR that is not clean; on an int/* target (PB_INTEGRATION), a valid chain of fix-checks ending
+#     on the head passes when it has two or more, or one whose readable "Open findings:" list has only low or nit lines,
+#     and each open finding is printed as a "carry:" line for the group MR (contract, Rounds, item 7),
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
 #   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
 #   - the description shows visual evidence: a picture or video uploaded to GitLab (/uploads/<32 hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm),
@@ -165,21 +167,69 @@ for b in notes:
             fixes.append(m)
     else:
         rounds += [(int(k), s) for k, s in ROUND.findall(b)]
-SEV = re.compile(r"^[\s>*]*[-*]\s*(blocker|should[ -]fix|low|nit)\s*:\s*(.+?)\s*$", re.I | re.M)
-OPEN = re.compile(r"^[\s#>*]*open findings\s*:?\s*$", re.I | re.M)
-commits = {m.group(2)[:7] for m, c, b in allfc}
-athead = [m for m, c, b in allfc if head.startswith(m.group(2)) and head.startswith(m.group(4))]
-if intmode and athead and rounds and not odd and (len(commits) >= 2 or unclean):
-    carry, unlisted, hard = [], False, False
-    for m, c, b in allfc:
-        if c: continue
-        if not OPEN.search(b): unlisted = True
-        for sev, text in SEV.findall(b):
-            sev = sev.lower().replace("-", " ")
-            carry.append("carry: %s %s: %s" % (m.group(2)[:7], sev, text))
-            hard = hard or sev in ("blocker", "should fix")
-    print("intchain %d" % len(commits) if len(commits) >= 2 else "intunlisted" if unlisted else "intblock" if hard else "intpass")
-    print("\n".join(carry)); sys.exit()
+SEV = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*[*_`]*\s*(blocker|should[ -]fix|low|nit)\s*[*_`]*\s*:\s*[*_`]*\s*(.+?)\s*$", re.I)
+OPENH = re.compile(r"^[\s#>*]*open findings\s*:?\s*\**\s*$", re.I)
+def open_list(b):
+    lines = b.splitlines()
+    i = next((k for k, l in enumerate(lines) if OPENH.match(l)), None)
+    if i is None:
+        return [], False
+    items = []
+    for l in lines[i + 1:]:
+        if not l.strip():
+            if items: break
+            continue
+        if re.match(r"^\s*#", l): break
+        m = SEV.match(l)
+        if not m:
+            return items, False
+        items.append((m.group(1).lower().replace("-", " "), m.group(2)))
+    return items, bool(items)
+def gitfull(x):
+    r = subprocess.run(["git", "-C", co, "rev-parse", "-q", "--verify", x + "^{commit}"], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+def gitearlier(base, of):
+    return bool(base) and base != of and subprocess.run(["git", "-C", co, "merge-base", "--is-ancestor", base, of], capture_output=True).returncode == 0
+def int_chain():
+    wf = [x for x in allfc if x[0].group(2)[:7] == x[0].group(4)[:7]]
+    if len(wf) != len(allfc):
+        return None
+    top = [x for x in allfc if head.startswith(x[0].group(2))]
+    if len(top) != 1:
+        return None
+    chain = [top[0]]
+    while True:
+        base = gitfull(chain[-1][0].group(3))
+        prev = [x for x in allfc if x not in chain and base and gitfull(x[0].group(2)) == base]
+        if len(prev) != 1:
+            break
+        chain.append(prev[0])
+    chain.reverse()
+    if len(chain) != len(allfc):
+        return None
+    ks = {int(x[0].group(1)) for x in chain}
+    if ks != {last}:
+        return "it is after round %s, but the last allowed round is %d" % ("/".join(str(k) for k in sorted(ks)), last)
+    first = chain[0][0]
+    b1, c1 = gitfull(first.group(3)), gitfull(first.group(2))
+    if not c1 or not gitearlier(b1, c1) or not any(rk == last and b1.startswith(rs) for rk, rs in rounds):
+        return "the first fix-check of the chain (%s) has no round %d note on an earlier base" % (first.group(2)[:7], last)
+    return chain
+if intmode and rounds and not odd and allfc:
+    ch = int_chain()
+    if isinstance(ch, str):
+        print("badfix " + ch); sys.exit()
+    if ch and (len(ch) >= 2 or any(not c for _, c, _ in ch)):
+        carry, unlisted, hard = [], False, False
+        for m, c, b in ch:
+            if c: continue
+            items, ok = open_list(b)
+            unlisted = unlisted or not ok
+            for sev, text in items:
+                carry.append("carry: %s %s: %s" % (m.group(2)[:7], sev, text))
+                hard = hard or sev in ("blocker", "should fix")
+        print("intunlisted" if unlisted else "intchain %d" % len(ch) if len(ch) >= 2 else "intblock" if hard else "intpass")
+        print("\n".join(carry)); sys.exit()
 if unclean:
     print("unclean", unclean[0]); sys.exit()
 if len({m.group(2)[:7] for m in fixes}) > 2:
@@ -235,7 +285,7 @@ elif [ "$nv" = intblock ]; then
   fail "the fix-check of head $s7 lists an open blocker or should-fix: fix it first; on an integration branch only low and nit findings carry to the group MR (contract, Rounds)"
   printf '%s\n' "$carry"
 elif [ "$nv" = intunlisted ]; then
-  fail "the fix-check of head $s7 has findings but no 'Open findings:' list of '- <blocker|should fix|low|nit>: <text>' lines: ask the reviewer to add it, or a person decides"
+  fail "a fix-check of head $s7 with findings has no readable 'Open findings:' list (one '- <blocker|should fix|low|nit>: <text>' line per finding, nothing else): ask the reviewer to fix the list, or a person decides"
 elif [ "${nv%% *}" = unclean ]; then
   fail "a fix-check (commit ${nv#unclean }) is not clean (needs exactly one line \"Verdict: clean\"): stop, a person decides (contract, Rounds)"
 elif [ "$nv" = multi ]; then

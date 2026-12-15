@@ -56,7 +56,7 @@ if [ "\$1 \$2" = "mr view" ]; then
     11) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"develop","labels":[]}' ;;
     12) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"fix/other-worker","labels":[]}' ;;
     19) echo '{"state":"opened","sha":"$HEAD_SHA","description":"$PIC","target_branch":"feat/issue-41-slice-1","labels":[]}' ;;
-    8[0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"int/grp","labels":[]}' ;;
+    [89][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"int/grp","labels":[]}' ;;
     [235][0-9]) echo '{"state":"opened","sha":"'"\$(cat "$D/notes/head.\$3")"'","description":"$PIC","target_branch":"feat/epic","labels":[]}' ;;
     40) echo '{"state":"opened","sha":"$HEAD_SHA","target_branch":"feat/epic","labels":[]}' ;;
     41) echo '{"state":"opened","sha":"$HEAD_SHA","description":"Fixes the table. Tested by hand.","target_branch":"feat/epic","labels":[]}' ;;
@@ -91,7 +91,7 @@ if [ "\$1 \$2" = "mr view" ]; then
   esac
   exit 0
 fi
-[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[2358][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
+[ "\$1" = api ] && { case "\$2" in projects/*/merge_requests/[23589][0-9]/notes*) n="\${2#*merge_requests/}"; n="\${n%%/*}"; pg=1; case "\$2" in *[?\&]page=*) pg="\${2##*[?\&]page=}" ;; esac
     if [ -f "$D/notes/\$n.p\$pg.json" ]; then cat "$D/notes/\$n.p\$pg.json"; elif [ "\$pg" = 1 ]; then cat "$D/notes/\$n.json" 2>/dev/null || echo '[]'; else echo '[]'; fi ;; projects/*/merge_requests/7/notes*) echo '[{"body":"Isolated review, round 1, commit ${HEAD_SHA:0:7}\\n\\nNo findings."}]' ;; projects/*/notes*) echo '[]' ;; *) echo '{"id":1}' ;; esac; exit 0; }
 exit 1
 FAKE
@@ -328,6 +328,23 @@ fc 58 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_L
 mc 1 "feat/*: a fix-check with only nit findings still stops for a person" 58 "not clean"
 fc 59 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_LOW")" "$(fcn 2 "$FIX_SHA" "$FIX2_SHA" "$OPEN_LOW")"
 mc 1 "feat/*: a chain with findings still stops for a person" 59 "not clean"
+
+# Review round 1: on int/* the chain is checked like everywhere else, and an Open findings list that cannot be read fails.
+fc 90 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA" "$OPEN_LOW")"
+mc 1 "int/*: a fix-check after a round that is not the last allowed one: blocked" 90 "last allowed round"
+fc 91 "$FIX_SHA" "$(rnd 1 0000000)" "$(fcn 1 1111111 deadbee "$OPEN_BL")" "$(fcn 1 deadbee "$FIX_SHA")"
+mc 1 "int/*: a made-up chain (commits that do not exist, no round note on its base): blocked" 91 "fix-check"
+fc 92 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$(printf '**Verdict: findings.**\n\nOpen findings:\n- **should fix**: src/ui/table.rs:1 drops a row')")"
+mc 1 "int/*: a bold should-fix in Open findings blocks" 92 "blocker or should-fix"
+fc 93 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$(printf '**Verdict: findings.**\n\nOpen findings:\n1. blocker: src/ui/table.rs:1 panics')")"
+mc 1 "int/*: a numbered blocker in Open findings blocks" 93 "blocker or should-fix"
+fc 94 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$(printf '**Verdict: findings.**\n\nOpen findings:\n')")"
+mc 1 "int/*: a findings verdict with an empty Open findings list blocks" 94 "Open findings"
+fc 95 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$(printf '**Verdict: findings.**\n\nOpen findings:\n- nit: a vague name\n- the second row is gone')")"
+mc 1 "int/*: a line in Open findings without a severity blocks" 95 "Open findings"
+fc 96 "$FIX2_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA" "$OPEN_SF")" "$(printf '## Isolated fix-check, after round 2, commit %s, covers %s..%s\n\n%s' "${FIX2_SHA:0:7}" "${HEAD_SHA:0:7}" "${FIX2_SHA:0:7}" "$OPEN_LOW")"
+mc 1 "int/*: a second fix-check that does not start at the first one's commit: blocked" 96 "fix-check"
+grep -q 'int/\*' "$MC" && ok "pb-merge-check.sh header names int/*" || bad "pb-merge-check.sh header lacks int/*"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

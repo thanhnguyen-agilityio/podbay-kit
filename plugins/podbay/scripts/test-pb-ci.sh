@@ -315,8 +315,10 @@ rc="$(run_ci "printf '#[test] fn m() {}\n#[test] fn n() { std::thread::sleep(std
 rc_not0 "waits: a new thread::sleep in an integration test fails pb-ci" "$rc"
 want_line "waits: ... the step says how many" '^PBCI waits fail 0 added=1$'
 want_line "waits: ... and the log names the file and line" '^crates/cli/tests/mesh\.rs:2: sleep: '
-rc="$(run_ci "printf 'pub fn f() { std::thread::sleep(std::time::Duration::from_millis(5)); }\n' > crates/core/src/pace.rs")"
+rc="$(run_ci "mkdir -p crates/core/src && printf 'pub fn f() { std::thread::sleep(std::time::Duration::from_millis(5)); }\n' > crates/core/src/pace.rs")"
 want_line "waits: a sleep in product code (no cfg(test) above it) is not flagged" '^PBCI waits pass 0 added=0$'
+rc="$(run_ci "mkdir -p crates/core/src && printf '#[cfg(test)]\nuse std::time::Instant;\n\npub fn retry() {\n    std::thread::sleep(std::time::Duration::from_millis(5));\n}\n\n#[cfg(test)]\nmod tests {\n}\n' > crates/core/src/pace.rs")"
+want_line "waits: a #[cfg(test)] use at the top does not make product code count as test code" '^PBCI waits pass 0 added=0$'
 rc="$(PRE="$TESTS_RS" run_ci "sed -i.bak 's/assert_eq!(1, 1);/tokio::time::sleep(Duration::from_secs(1)).await;/' crates/ui/src/ui/tests.rs && rm crates/ui/src/ui/tests.rs.bak")"
 want_line "waits: a new tokio sleep below #[cfg(test)] is flagged" '^crates/ui/src/ui/tests\.rs:12: sleep: '
 rc="$(PRE="$TESTS_RS" run_ci "sed -i.bak 's/assert_eq!(1, 1);/assert!(start.elapsed() < Duration::from_millis(5));/' crates/ui/src/ui/tests.rs && rm crates/ui/src/ui/tests.rs.bak")"

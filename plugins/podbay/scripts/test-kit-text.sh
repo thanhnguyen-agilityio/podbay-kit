@@ -633,6 +633,11 @@ has   "contract: a follow-up MR names the child it fixes" reference/contract.md 
 has   "pb-orchestrator: merges into int/* need pb-merge-check and carry its findings" skills/pb-orchestrator/SKILL.md 'int/<group>.*carry'
 has   "pb-orchestrator: one group MR into develop per group per day" skills/pb-orchestrator/SKILL.md 'group MR.*per day'
 has   "pb-mr: an int/<group> branch targets develop as a group MR" skills/pb-mr/SKILL.md 'int/<group>.*group MR'
+has   "reviewer prompt: a later fix-check gets the earlier fix-check's report" reference/reviewer-prompt.md "also the earlier fix-check's report"
+has   "contract item 7: an int/* chain is checked as on other targets" reference/contract.md 'The chain is checked as on other targets'
+has   "contract item 7: a findings verdict without a readable list stops the merge" reference/contract.md 'without a readable list stops the merge'
+has   "pb-mr: the group check runs when the group MR target is set" skills/pb-mr/SKILL.md 'group MR.*pb-group-check.sh <b> -R <repo>. now'
+has   "pb-mr: only a forced full pb-ci log counts for a group MR" skills/pb-mr/SKILL.md 'run=full:forced'
 has   "pb-mr: the group MR runs pb-group-check.sh and puts the findings at the top" skills/pb-mr/SKILL.md 'pb-group-check\.sh.*top'
 has   "pb-mr: no group MR while a blocker or should-fix has no follow-up" skills/pb-mr/SKILL.md 'follow-up MR'
 has   "mr-checklist: the group MR template lists tickets, pb-ci, reviews and carried findings" reference/mr-checklist.md 'Group MR'
