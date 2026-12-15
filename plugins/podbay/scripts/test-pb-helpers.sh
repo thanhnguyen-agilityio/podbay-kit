@@ -288,6 +288,23 @@ ws path-check "$FB" "$FB:/usr/bin" glab; [ "$rc" = 0 ] && ok "walk safety: a too
 printf '#!/bin/sh\nexec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"\n' > "$FB/tailscale"
 ws path-check "$FB" "$FB:$RB" tailscale
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED: stand-in tailscale calls a real tool' && ok "walk safety: path-check refuses a stand-in that calls the real tool" || bad "walk safety: stand-in exec real (rc $rc, $out)"
+for form in 'exec ~/.local/bin/claude "$@"' 'exec "$HOME/.local/bin/claude" "$@"' 'exec ${REAL}/claude "$@"' 'command -p claude "$@"' 'env -i claude "$@"'; do
+  printf '#!/bin/sh\n%s\n' "$form" > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+  [ "$rc" = 1 ] && ok "walk safety: path-check refuses a stand-in that runs: $form" || bad "walk safety: missed real call: $form (rc $rc)"
+done
+printf '#!/bin/sh\n# the real one is /usr/local/bin/claude\ncat /work/claude/state.json\ncat /x/claude.md\n' > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+[ "$rc" = 0 ] && ok "walk safety: a comment, a folder or a file named like the tool is not a real call" || bad "walk safety: path-check false positive (rc $rc, $out)"
+rm "$FB/claude"; ln -s "$RB/claude" "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED: stand-in claude is a link' && ok "walk safety: path-check refuses a stand-in that is a link to a real tool" || bad "walk safety: symlink stand-in (rc $rc, $out)"
+rm "$FB/claude"; printf '#!/bin/sh\necho fake\n' > "$FB/claude"; chmod +x "$FB/claude"
+# home-check: never the real home folder.
+RH="$W/realhome"; TH="$W/throwaway"; mkdir -p "$RH" "$TH"
+hc() { out="$(PB_WALK_REAL_HOME="$RH" bash "$WS" home-check "$@" 2>&1)"; rc=$?; }
+hc "$TH"; [ "$rc" = 0 ] && ok "walk safety: home-check passes a throw-away home" || bad "walk safety: home-check throw-away (rc $rc, $out)"
+hc "$RH"; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED' && ok "walk safety: home-check refuses the real home folder" || bad "walk safety: home-check real (rc $rc)"
+ln -s "$RH" "$W/homelink"; hc "$W/homelink"; [ "$rc" = 1 ] && ok "walk safety: home-check refuses a link to the real home" || bad "walk safety: home-check link (rc $rc)"
+hc "$W/nohome"; [ "$rc" = 2 ] && ok "walk safety: home-check of a missing folder is an error" || bad "walk safety: home-check missing (rc $rc)"
+ws snapshot "$W/no-such-dir/state" "$W/podbay-local" 7881; [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'no folder' && ok "walk safety: snapshot into a missing folder says so" || bad "walk safety: snapshot missing folder (rc $rc, $out)"
 ws path-check "$FB" "" claude; [ "$rc" = 2 ] && ok "walk safety: path-check without a PATH is a usage error" || bad "walk safety: path-check usage (rc $rc)"
 # bundle-check: the walk's app must not share the installed app's bundle id (and so its login service).
 mk_app() { mkdir -p "$1/Contents"; plutil -create xml1 "$1/Contents/Info.plist"; plutil -insert CFBundleIdentifier -string "$2" "$1/Contents/Info.plist"; }

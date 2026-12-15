@@ -97,6 +97,15 @@ run rows "$D/features.json" "$M" v1.0.0 develop --release 1.1.0 --mrs 42
 [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^| B-01 ' && ! printf '%s\n' "$out" | grep -q '^| A-01 ' && printf '%s\n' "$out" | grep -q '^| D-01 |.*mr !42' && ok "rows: --mrs keeps only the changes of those MRs (and the mr column matches)" || bad "rows: --mrs did not narrow (rc $rc, $(printf '%s\n' "$out" | grep '^rows:'))"
 run rows "$D/features.json" "$M" v1.0.0 develop --release 1.1.0 --mrs 42,77
 [ "$rc" = 2 ] && grep -q '!77' "$D/err" && ok "rows: an MR in --mrs with no merge commit in the range is an error" || bad "rows: unknown MR (rc $rc, $(cat "$D/err"))"
+mg switch -q -c f3; printf 'fn a() { let z = 3; }\n' > "$M/app/src/alpha.rs"; mg commit -qam c; mg switch -q develop
+mg merge -q --no-ff f3 -m "Merge branch 'f3' into 'develop'
+
+Closes !41 again
+See merge request group/repo!43"
+run rows "$D/features.json" "$M" v1.0.0 develop --release 1.1.0 --mrs 41
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^| A-01 ' && ok "rows: only a 'See merge request' line names the MR, not a mention elsewhere" || bad "rows: MR mention (rc $rc, $(cat "$D/err"))"
+run rows "$D/features.json" "$M" v1.0.0 develop --release 1.1.0 --mrs abc
+[ "$rc" = 2 ] && ok "rows: --mrs with no number in it is an error" || bad "rows: empty --mrs (rc $rc)"
 # --since-verify: a re-run walks only what changed since the last verified head.
 V="$D/rel-v/1.1.0"; mkdir -p "$V"; mid="$(mg rev-parse develop~1)"
 printf 'release: 1.1.0\nhead: %s\nverify-head: %s\n' "$(mg rev-parse develop)" "$mid" > "$V/state.md"
