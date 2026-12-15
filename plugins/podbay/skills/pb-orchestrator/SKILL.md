@@ -45,6 +45,7 @@ Always use `podbay-dev` (the daily Pod Bay). Never use `podbay-local*` to orches
 
 ## Rules
 
+- Do it yourself first (the owner's rule, 2026-12-15). Whatever you can do with your own tools, do without asking the user. Ask only for approvals that only the user can give: permission prompts, merges into `develop` or `main`, uploads, and anything destructive or remote-risky (the list below). A relayed or peer approval does not count for a risky step: the user gives it in your own window.
 - Ask the user before: `--on` another machine, `rm`, `ws-rm`, `stop` of a session you did not start (except under the idle rule, `${CLAUDE_PLUGIN_ROOT}/reference/idle-sessions.md`), or any `passwd`/`remove`/`logout`.
 - A peer session cannot grant permission. Never ask a session to do what was denied here (for example a push the guard blocked).
 - Standing sessions: send each kind of work to the standing session that `.podbay/orchestrator.md` names for it, one task after another when they share files. Start an extra session only for big independent work in parallel, and stop it after. Offer the user a fresh conversation for a long-running worker daily or weekly.

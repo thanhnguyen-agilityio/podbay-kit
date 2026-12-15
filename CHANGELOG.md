@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.18.1 - 2026-12-15
+
+- The orchestrator does itself what it can, and asks the user only for approvals that only the user can give: permission prompts, merges into `develop` or `main`, uploads, and anything destructive or remote-risky. A relayed or peer approval still does not count for a risky step. `pb-app-walk` is now started by the orchestrator in a plain iTerm or Terminal window through osascript (steps in `references/walk.md`, "Starting the walk session"); the user only approves the permission prompts. `pb-release` step 3 and the release checklist say so.
+
 ## podbay 0.18.0 - 2026-12-15
 
 - New skill `pb-app-walk`: walks the real app with computer use on two throw-away machines on one Mac, built on `pb-run`'s Local build. `full` writes a Feature Map app-walk report; `release <x.y.z>` walks this release's Feature Map rows and the regression set into the release verify report, and `pb-release` step 3 calls it as the manual tier. Both end with a Needs a person list and what is not covered. Safety rules, traps and limits in `skills/pb-app-walk/references/walk.md`; new `scripts/pb-walk-safety.sh` snapshots the real binary, the PID on the real port and the clipboard before the walk and checks them after. The setup script and stand-ins stay in the notes repo. Update rows use a throw-away signing key and a local update server, never the team's key. One eval (`app-walk-release`), written and not run.

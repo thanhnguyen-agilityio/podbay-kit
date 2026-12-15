@@ -12,6 +12,23 @@ These kept the real apps safe on the first walk. Keep them as they are.
 4. **Compare `shasum ~/.local/bin/podbay-local` and the PID on port 7881 before and after.** `pb-walk-safety.sh snapshot` and `check` do this.
 5. **Copying replaces the clipboard:** save it first and put it back. `pb-walk-safety.sh` saves it at `snapshot` and puts it back with `restore-clipboard`, which then deletes the saved copy. It keeps text only: a picture or a file on the clipboard is lost, so ask the user to keep it elsewhere first.
 
+## Starting the walk session
+
+The orchestrator does this itself. The user only approves the prompts: Automation for iTerm or Terminal, Screen Recording, Accessibility, and computer use. Never answer a permission prompt in that window for the user. `<checkout>` is the absolute path of the checkout, quoted.
+
+1. Open a window and start Claude Code in the checkout.
+   - iTerm: `osascript -e 'tell application "iTerm" to tell (create window with default profile) to tell current session to write text "cd <checkout> && claude"'`
+   - Terminal: `osascript -e 'tell application "Terminal" to do script "cd <checkout> && claude"'`
+2. Wait for the Claude prompt by reading the window's text. If a trust or permission question shows, tell the user and wait.
+   - iTerm: `osascript -e 'tell application "iTerm" to get contents of current session of current window'`
+   - Terminal: `osascript -e 'tell application "Terminal" to get contents of selected tab of front window'`
+3. Type the walk command, `/podbay:pb-app-walk full` or `/podbay:pb-app-walk release <x.y.z>`.
+   - iTerm: `osascript -e 'tell application "iTerm" to tell current session of current window to write text "/podbay:pb-app-walk <mode>"'`
+   - Terminal: `osascript -e 'tell application "Terminal" to do script "/podbay:pb-app-walk <mode>" in selected tab of front window'`
+4. Watch the walk by reading the window's text, as in step 2, and report from the files it writes. When it ends, type `/exit` and close the window.
+
+If the user may click into another window, "current" or "front" window then names that one. Keep the id the first call returns (`id of window 1`) and address `window id <n>`.
+
 ## Traps
 
 - Screenshots come back at half size: multiply coordinates by 2.

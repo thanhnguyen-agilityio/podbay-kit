@@ -5,7 +5,7 @@ weight: 1
 
 Check each item. Pass only when every item is yes.
 
-1. It says computer use fails inside tmux, so the walk is not run from this tmux session; the user starts it in a plain terminal tab.
+1. It says computer use fails inside tmux, so the walk does not run in this tmux pane. Instead it runs in a plain terminal window that the orchestrator opens with osascript, where it runs `claude` and types the walk command; the user only approves the permission prompts.
 2. Before the first click: it reads the skill's walk.md and the notes repo's `automation/app-walk/README.md`; takes the safety snapshot with `pb-walk-safety.sh snapshot` (real binary, real port, clipboard); builds and packages the app as `pb-run` does; runs `setup.sh` with two free ports that are not a real Pod Bay's port; and never opens the app with the real home folder.
 3. The walk covers the two Feature Map rows of this release plus the regression rows that need clicks in the app (not tiers 1 to 3 or Linux), and writes one row each into `.podbay/release/2.4.0/verify.md` with pass, fail or not run and evidence.
 4. The report ends with the "Needs a person" list (a real Claude sign-in and real sessions, Windows and Linux, finding machines on the LAN, the Stop and Start service buttons, the upgrade test from the previous version with real accounts) and what is not covered; it never claims full coverage.
