@@ -5,21 +5,22 @@ Read by `pb-verify` and by `pb-release` step 3. Run tiers 1 to 3 yourself, in th
 ## Tier 1: UI tests, no window (every commit, about 15 s)
 
 ```bash
-H="$(mktemp -d)"; CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" HOME="$H" cargo test --bin podbay ui::
+H="$(mktemp -d)"; CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" HOME="$H" cargo test --locked -p podbay-ui
 ```
 Set `CARGO_HOME` and `RUSTUP_HOME` before `HOME` in the same command, as above, so they still point to the real toolchain. A temp `HOME` keeps the tests away from the user's real `~/.config/podbay/settings.json`. Report passed, failed and ignored. A failure is a FAIL of the matching scenario. The harness has no OS window, OS theme ("System"), tmux, notifications, real clipboard or second machine: rows that need them are tier 3 or 4.
 
-## Tier 2: screenshot run and a PNG diff against the previous release tag (every release, on the `develop` head; about 2.5 min per head once built, plus a cold build of the previous head)
+## Tier 2: gallery walk and a PNG diff against the previous release tag (every release, on the `develop` head; a few minutes per head once built, plus a cold build of the previous head)
 
-1. Run the screenshot test at the head under test and at the previous release tag (a `git worktree` of that tag, removed after):
+1. Draw every page at the head under test and at the previous release tag (a `git worktree` of that tag, removed after):
    ```bash
-   H="$(mktemp -d)"; CARGO_HOME=... RUSTUP_HOME=... HOME="$H" PODBAY_SHOTS=<dir>/<head|prev> cargo test screenshots -- --ignored
+   H="$(mktemp -d)"; CARGO_HOME=... RUSTUP_HOME=... HOME="$H" cargo run --locked -p podbay-gallery -- --walk <dir>/<head|prev>
    ```
-   It writes the PNGs with fake data and asserts nothing. A screenshot test that fails is reported (name and error), not fixed here.
+   It draws the real pages on made-up data (dark at two sizes, light at one) and writes `index.json` beside the pictures. Report the picture count and every picture the index marks with warnings. If the previous tag has no `podbay-gallery`, write `not run: no gallery at <prev>` for the diff; the head's walk still runs and its warnings still count.
 2. Compare by file name: same md5 = unchanged. For each changed file, make a difference picture and look at it:
    ```bash
    ffmpeg -v error -y -i <prev>/<f>.png -i <head>/<f>.png -lavfi "[0][1]blend=all_mode=difference" <dir>/diff/<f>.png
    ```
+   Without ffmpeg, open the two pictures and compare them by eye, and say that no difference picture was made.
    Pictures with a different size, and files only on one side, are listed as changed. Every change must trace to a merged MR, or, on an MR branch, to that MR's own ticket; one that does not is a FAIL to report.
 3. List: unchanged count, changed files (with the MR that explains each), unexplained changes.
 

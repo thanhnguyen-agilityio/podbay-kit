@@ -310,6 +310,22 @@ has   "release-checklist: the features: team value" reference/release-checklist.
 lacks "kit: no private data file path" $FR 'reports/feature-map'
 lacks "kit: no private data file path in pb-release" skills/pb-release/SKILL.md 'reports/feature-map'
 has   "kit CLAUDE.md lists the feature-rows tests" ../../CLAUDE.md 'test-pb-feature-rows\.sh'
+UT=skills/pb-verify/references/ui-tiers.md
+has   "ui-tiers tier 1: the UI tests live in podbay-ui" $UT 'cargo test --locked -p podbay-ui'
+lacks "ui-tiers tier 1: not the old bin filter" $UT 'cargo test --bin podbay ui::'
+lacks "ui-tiers tier 2: not the removed screenshot writers" $UT 'cargo test screenshots'
+for f in reference/preflight.md skills/pb-fix/references/review-3.md skills/pb-triage/SKILL.md skills/pb-verify/SKILL.md; do lacks "$f: no removed screenshot writer command" $f 'cargo test (--locked )?screenshots'; done
+has   "preflight: screenshots come from the gallery walk" reference/preflight.md 'podbay-gallery -- --walk'
+has   "ui-tiers tier 2: the gallery walk at both heads" $UT 'podbay-gallery -- --walk'
+has   "ui-tiers tier 2: no common renderer at the previous tag is a reasoned not run" $UT 'not run: no gallery at <prev>'
+has   "ui-tiers tier 2: works without ffmpeg" $UT 'Without ffmpeg'
+step  "pb-release step 2: host tests run the whole workspace" skills/pb-release/SKILL.md 2 'cargo test --locked --workspace'
+step  "pb-release step 2: clippy on the whole workspace" skills/pb-release/SKILL.md 2 'cargo clippy --locked --workspace'
+step  "pb-release step 2: pb-ci --full compares with the previous tag" skills/pb-release/SKILL.md 2 'pb-ci.*--full'
+step  "pb-release step 3b: the release build is the plain Local build" skills/pb-release/SKILL.md 3 'plain Local build'
+step  "pb-release step 3b: ~/.local/bin installed from the bundle, byte-identical" skills/pb-release/SKILL.md 3 'byte-identical'
+lacks "pb-release: no longer says the release build goes through pb-run" skills/pb-release/SKILL.md 'Local build of this head through .pb-run.'
+has   "pb-run: the plain Local build is pb-release step 3b's, not a variant" skills/pb-run/SKILL.md 'except .pb-release. step 3b'
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'
 for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done
@@ -474,7 +490,7 @@ step  "pb-verify recordings point to the Screen Recording caveat" skills/pb-veri
 has   "recording reference has the Screen Recording caveat" skills/pb-verify/references/recording.md 'could not create image from window'
 
 # Unattended UI test in four tiers (0.9.3): tiers 1-3 run without computer use; tier 3 is a real-window check.
-has   "ui-tiers: tier 1 runs the UI tests with a temp HOME" skills/pb-verify/references/ui-tiers.md 'HOME="\$H" cargo test --bin podbay ui::'
+has   "ui-tiers: tier 1 runs the UI tests with a temp HOME" skills/pb-verify/references/ui-tiers.md 'HOME="\$H" cargo test --locked -p podbay-ui'
 has   "ui-tiers: tier 2 diffs screenshots against the previous release tag" skills/pb-verify/references/ui-tiers.md 'previous release tag.*'
 has   "ui-tiers: tier 2 makes a difference picture" skills/pb-verify/references/ui-tiers.md 'blend=all_mode=difference'
 has   "ui-tiers: tier 3 uses ui-window-check.sh" skills/pb-verify/references/ui-tiers.md 'ui-window-check\.sh'

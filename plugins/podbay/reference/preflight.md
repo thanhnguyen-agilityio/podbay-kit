@@ -10,7 +10,7 @@ Read by `pb-fix` batch mode. Project-specific checks, verification levels and no
 | Lint | `cargo clippy --all-targets -- -D warnings` | Clean. ~30 s cold. |
 | Build tests | `cargo test --no-run` | ~30 s cold, a few seconds warm |
 | Tests | `cargo test` | ~250 unit/UI + ~26 mesh tests pass, 2 ignored. ~80 s. |
-| Screenshots | `PODBAY_SHOTS=<dir> cargo test screenshots -- --ignored` | 20 PNGs of every screen (wgpu/Metal), ~11 s |
+| Screenshots | `cargo run --locked -p podbay-gallery -- --walk <dir>` (one page: `--shot <png> --scenario <name>`) | every page on made-up data, dark and light, with `index.json` |
 | Disk | `df -h .` and `du -sh <target dir>` | at least 10 GB free (`pb-guard` blocks cargo builds and pb-ci below `PB_DISK_FLOOR_GB`, default 10); one target dir per checkout or the one the caller passes; remove target dirs of deleted worktrees |
 
 ## Checks
@@ -19,7 +19,7 @@ Each has a tag. `always` runs in preflight; the others run the first time an iss
 
 1. `always`: `git fetch origin` works; `glab auth status` passes; access level on the target repo ≥ 40 (`glab api projects/<id> --jq .permissions`).
 2. `always`: in a worktree of `origin/develop`, with the shared target dir, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked` pass.
-3. `screenshots`: the screenshots command above writes 20 PNGs.
+3. `screenshots`: the gallery walk above writes the pictures and `index.json`, with no picture marked with warnings.
 4. `app`: `cargo build` succeeds and the built Pod Bay-local opens (computer-use can see its window).
 
 ## Verification levels

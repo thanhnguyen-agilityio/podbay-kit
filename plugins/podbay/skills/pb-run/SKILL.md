@@ -38,6 +38,6 @@ Stop every variant you started when your task ends (or the user asks); never lea
 2. `~/.local/bin/podbay-local-<suffix> service uninstall`. This removes the login agent. `launchctl bootout` alone is not enough: the plist stays in `~/Library/LaunchAgents` and the service starts again at the next login (variant r came back after a reboot on 2026-11-18).
 3. Check: `launchctl list | grep podbay-local-<suffix>` prints nothing, and `~/Library/LaunchAgents/com.podbay-local-<suffix>.service.plist` is gone. Report both.
 
-Ask the user before deleting `~/.config/podbay-local-<suffix>` or `~/.local/bin/podbay-local-<suffix>`. Never run a plain Local build (no suffix, `com.podbay-local.service`); if one is installed, tell the user.
+Ask the user before deleting `~/.config/podbay-local-<suffix>` or `~/.local/bin/podbay-local-<suffix>`. Never build or run a plain Local build (no suffix, `com.podbay-local.service`) here, except `pb-release` step 3b, which installs the release head as the plain Local build with the user's yes; if one is installed outside that step, tell the user.
 
 Windows titled plain "Pod Bay" with `target/debug/podbay --peer-port <n>` come from `cargo test` mesh tests, not from a variant; they close when the tests end.
