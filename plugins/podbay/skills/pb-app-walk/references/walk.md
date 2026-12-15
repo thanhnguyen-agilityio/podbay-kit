@@ -14,23 +14,60 @@ These kept the real apps safe on the first walk. Keep them as they are.
 
 ## Starting the walk session
 
-The orchestrator does this itself. The user only approves the prompts: Automation for iTerm or Terminal, Screen Recording, Accessibility, and computer use. Never answer a permission prompt in that window for the user. Each call is `osascript - <args> <<'OSA'` with the script below as the heredoc, so the path and the text go in as arguments and need no quoting of their own. Use iTerm's scripts or Terminal's, not both.
+The orchestrator does this itself. The user only approves the prompts: Automation for iTerm or Terminal, Screen Recording, Accessibility, and computer use. Never answer a permission prompt in that window for the user. Do not copy the window's text into the repo, the report or an MR.
 
-1. **Open** a window, start Claude Code in the checkout (`<checkout>`, an absolute path), and keep the window id the call prints. Every later call names that window, never the current or front one: the user may click into another window, or the app may already have one open.
-   - iTerm, args `<checkout>`:
-     `on run argv` / `tell application "iTerm"` / `set w to (create window with default profile)` / `tell current session of w to write text "cd " & quoted form of (item 1 of argv) & " && claude"` / `return id of w` / `end tell` / `end run`
-   - Terminal, args `<checkout>`:
-     `on run argv` / `tell application "Terminal"` / `set t to do script "cd " & quoted form of (item 1 of argv) & " && claude"` / `delay 1` / `return id of (first window whose selected tab is t)` / `end tell` / `end run`
-2. **Wait for the Claude prompt** by reading the window's text (args `<id>`). If a trust or permission question shows, tell the user and wait; never type an answer.
-   - iTerm: `on run argv` / `tell application "iTerm" to get contents of current session of window id ((item 1 of argv) as integer)` / `end run`
-   - Terminal: `on run argv` / `tell application "Terminal" to get contents of selected tab of window id ((item 1 of argv) as integer)` / `end run`
-3. **Type the walk command**, `/podbay:pb-app-walk full` or `/podbay:pb-app-walk release <x.y.z>` (args `<id> "<command>"`).
-   - iTerm: `on run argv` / `tell application "iTerm" to tell current session of window id ((item 1 of argv) as integer) to write text (item 2 of argv)` / `end run`
-   - Terminal: `on run argv` / `tell application "Terminal" to do script (item 2 of argv) in selected tab of window id ((item 1 of argv) as integer)` / `end run`
-   Then read the window again (step 2). If the command still sits on the input line, or a suggestion menu shows, press Return once more: the same call with an empty text (`""`). Go on only when the walk has started.
-4. **Watch** by reading the window, as in step 2, and report from the files the walk writes. If the window shows a prompt, or shows no change for 10 minutes, tell the user and wait; never type an answer. When the walk ends, type `/exit` (step 3) and close that window only.
+Use iTerm. The Terminal scripts compile but were not yet run on a real window, so test each one once on a throw-away window before you rely on it.
 
-Write the lines of a script one per line in the heredoc; the ` / ` above marks a new line.
+Each call runs one script below as `osascript - <args> <<'OSA'`, then the script, then `OSA`. The path and the text go in as arguments (`argv`), so they need no quoting of their own. Example, step 1 in iTerm:
+
+```sh
+osascript - "<checkout>" <<'OSA'
+on run argv
+  tell application "iTerm"
+    set w to (create window with default profile)
+    tell current session of w to write text "cd " & quoted form of (item 1 of argv) & " && claude"
+    return id of w
+  end tell
+end run
+OSA
+```
+
+1. **Open** a window, start Claude Code in the checkout (`<checkout>`, an absolute path), and keep the window id the call prints. Every later call names that window by its id, never the current or front one: the user may click into another window. If the app was not running, it may also open its own window; leave that one alone. The iTerm script is the example above. Terminal, args `<checkout>`:
+
+   ```applescript
+   on run argv
+     tell application "Terminal"
+       set t to do script "cd " & quoted form of (item 1 of argv) & " && claude"
+       delay 1
+       repeat with w in windows
+         if tabs of w contains t then return id of w
+       end repeat
+     end tell
+   end run
+   ```
+
+2. **Wait for the Claude prompt.** Read the window's text (args `<id>`) every 5 seconds, for up to 60 seconds. If Claude's input prompt does not show by then, or a trust or permission question shows, tell the user and wait; never type an answer.
+
+   ```applescript
+   on run argv
+     tell application "iTerm" to get contents of current session of window id ((item 1 of argv) as integer)
+   end run
+   ```
+
+   Terminal: `tell application "Terminal" to get contents of selected tab of window id ((item 1 of argv) as integer)` in the same frame.
+
+3. **Type the walk command** (args `<id> "<command>"`), `/podbay:pb-app-walk full` or `/podbay:pb-app-walk release <x.y.z>`. Type it only at Claude's input prompt, never at a shell prompt.
+
+   ```applescript
+   on run argv
+     tell application "iTerm" to tell current session of window id ((item 1 of argv) as integer) to write text (item 2 of argv)
+   end run
+   ```
+
+   Terminal: `tell application "Terminal" to do script (item 2 of argv) in selected tab of window id ((item 1 of argv) as integer)` in the same frame.
+
+   Then read the window again, as in step 2. If the command still sits on the input line and nothing else shows, press Return once more: the same call with an empty text (`""`). Send that Return, and any later `/exit`, only when no question or list of choices shows (Yes/No, a numbered list): on a question, Return gives the default answer. Go on only when the walk has started.
+4. **Watch** by reading the window, as in step 2, and report from the files the walk writes. If the window shows a prompt, or shows no change for 10 minutes, tell the user and wait; never type an answer. When the walk ends, type `/exit` (step 3, with no question on screen) and close that window only.
 
 ## Traps
 

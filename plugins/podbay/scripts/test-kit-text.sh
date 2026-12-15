@@ -271,6 +271,20 @@ has   "walk.md: every call after the first names the window by its id" $AW 'wind
 lacks "walk.md: no call types into whatever window is current" $AW 'current window|front window\b.*write text'
 has   "walk.md: confirm the walk started; press Return again if not" $AW 'press Return once more'
 has   "walk.md: a stalled walk window goes to the user, never answered" $AW 'tell the user and wait; never type an answer'
+has   "walk.md: Return or /exit only when no question shows" $AW 'only when no question or list of choices shows'
+has   "walk.md: poll every 5 s for up to 60 s, then tell the user" $AW 'every 5 seconds, for up to 60 seconds'
+has   "walk.md: type the walk command only at the Claude prompt, never a shell prompt" $AW 'never at a shell prompt'
+has   "walk.md: iTerm is preferred; the Terminal scripts are marked untested" $AW 'not yet run on a real window'
+has   "walk.md: the scripts are real code blocks" $AW '^ *```applescript'
+if command -v osacompile >/dev/null; then
+  osa="$(mktemp -d)"; n=0; okc=0
+  awk -v d="$osa" '/^ *```applescript/{f=1; n++; next} /^ *```/{f=0} f{sub(/^   /,""); print > (d "/s" n ".applescript")}' "$ROOT/$AW"
+  for f in "$osa"/s*.applescript; do n=$((n+1)); osacompile -o "$osa/out.scpt" "$f" 2>/dev/null && okc=$((okc+1)); done
+  [ "$n" -ge 3 ] && [ "$okc" = "$n" ] && ok "walk.md: all $n AppleScript blocks compile" || bad "walk.md: AppleScript blocks compile ($okc of $n)"
+  rm -rf "$osa"
+else ok "walk.md: AppleScript compile check skipped (no osacompile)"; fi
+lacks "walk.md: no slash-separated one-line scripts" $AW '`on run argv` /'
+has   "orchestrator: the ask-only list comes after the ask-first rules" skills/pb-orchestrator/SKILL.md 'Besides the rules that already say ask first'
 has   "orchestrator: ask-first rules elsewhere stay in force" skills/pb-orchestrator/SKILL.md 'Rules that say ask first stay in force'
 lacks "pb-release: the user no longer starts the app walk" skills/pb-release/SKILL.md 'which the user starts'
 step  "pb-release step 3: the orchestrator starts the app walk" skills/pb-release/SKILL.md 3 'orchestrator starts'
