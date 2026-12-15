@@ -578,6 +578,10 @@ mb="$(git -C "$B" rev-parse HEAD)"; git -C "$B" switch -q -c feat/x; git -C "$B"
 git -C "$B" switch -q develop; git -C "$B" -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m three; git -C "$B" switch -q feat/x
 [ "$(bash -c ". '$SK/scope.sh'; merge_base '$B' develop")" = "$mb" ] && ok "scope.sh: merge_base gives the merge base with the base branch" || bad "scope.sh: merge_base ($(bash -c ". '$SK/scope.sh'; merge_base '$B' develop" 2>&1))"
 [ -z "$(bash -c ". '$SK/scope.sh'; merge_base '$B' origin/nope" 2>/dev/null)" ] && ok "scope.sh: an unknown base ref gives no base" || bad "scope.sh: an unknown base ref gave a base"
+# --full keeps the base it is given (default origin/develop); a release passes --base <prev> itself.
+! grep -q 'release_tag\|describe --tags' "$SK/pb-ci.sh" "$SK/scope.sh" && ok "pb-ci.sh: --full does not pick a release tag by itself (a group MR keeps its base)" || bad "pb-ci.sh: --full picks a tag by itself"
+grep -q -- '--full.*--base <prev>' "$SK/SKILL.md" && ok "pb-ci SKILL: says a release run passes --base <prev> to loop the release's new tests" || bad "pb-ci SKILL: --full loop not described"
+! grep -q '30-run' "$SK/SKILL.md" && grep -q '^description: .*10-run loop' "$SK/SKILL.md" && ok "pb-ci SKILL: the description says the 10-run loop it runs" || bad "pb-ci SKILL: the description still says 30 runs"
 grep -Eq 'cargo install --locked cargo-nextest --version 0\.9\.152' "$SK/Dockerfile" && ok "Dockerfile: cargo-nextest, pinned" || bad "Dockerfile: no pinned cargo-nextest"
 
 printf '%s pass, %s fail\n' "$pass" "$fail"

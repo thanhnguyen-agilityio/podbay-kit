@@ -20,6 +20,7 @@ Repo values are here. Team values (people, hosts, channels, links) live only in 
 | Credits | here | `python3 tools/licenses/make_credits.py` writes `assets/credits.json` |
 | Release playbook (human reference; wins over this skill) | `.podbay/release.md` | `playbook: <path or link>` |
 | Release host | `.podbay/release.md` | `host: @<gitlab user>` (runs this week's release) |
+| Feature data file | `.podbay/release.md` | `features: <path>`, the absolute path of the project's feature data file (every Feature Map row; format in `feature-map-rows.md`) |
 | Tagger (creates the tag and the GitLab Release) | `.podbay/release.md` | `tagger: @<gitlab user>` |
 | Deploy holder (server, signing key, build Mac) | `.podbay/release.md` | `deployer: @<gitlab user>` |
 | Slack channel | `.podbay/release.md` | `channel: #<name>` |
@@ -61,7 +62,7 @@ Every release, before the page is made (step 3). Results go to `.podbay/release/
   - [ ] Workspace new and delete.
   - [ ] Remote Control.
 - [ ] Linux: pb-ci passes on the same head (step 2).
-- [ ] The app walk: `/podbay:pb-app-walk release <x.y.z>` over this release's Feature Map rows and the regression rows that need clicks in the app (sessions, the queue, accounts, Machines, workspace), started by the user in a plain terminal tab; its Needs a person rows go to the person.
+- [ ] The app walk: `/podbay:pb-app-walk release <x.y.z> <release folder>` over this release's Feature Map rows and the regression rows that need clicks in the app (sessions, the queue, accounts, Machines, workspace), started by the orchestrator in a plain terminal window (pb-app-walk step 1; the user only approves the permission prompts); its Needs a person rows go to the person.
 - [ ] Page text in `verify-page.md`, sections in this order: verdict (Go / No-go) on top, delivered features, verify and regression results, known issues, links (release MR, Feature Map, CHANGELOG).
 - [ ] Page `Release Verify <x.y.z>` on My desk (personal audience), made by the artifacts session; its URL in `verify:` in `.podbay/release.md`.
 

@@ -6,7 +6,7 @@ Rust desktop app (egui 0.37, edition 2024) that shows Claude sessions and checko
 - `cargo clippy --all-targets --locked -- -D warnings` : no output except `Finished`. About 30 s cold.
 - `cargo test --locked` : 248 + 26 tests pass, 1 + 1 ignored, about 77 s on a recent Mac (the mesh tests take about 64 s). Tests start real peers in temporary homes and private tmux servers, so they are safe next to a running Pod Bay.
 - `cargo build --locked` : `Finished`, about 30 s cold, 3 s after touching one file.
-- `PODBAY_SHOTS=<dir> cargo test --locked screenshots -- --ignored` : writes 20 PNGs, one per screen, in about 11 s. A new screen needs a case in the `screenshots` test in `src/ui/tests.rs`.
+- `cargo run --locked -p podbay-gallery -- --walk <dir>` : draws every page on made-up data, dark and light, with `index.json` (one page: `--shot <png> --scenario <name>`). A new screen needs a gallery scenario.
 - `cargo build --release --locked` : the shipped binary (LTO, slow). Run it only when a change touches release settings.
 - Set `CARGO_TARGET_DIR` to one shared folder per machine (about 2.4 GB) so worktrees do not each build from scratch.
 
