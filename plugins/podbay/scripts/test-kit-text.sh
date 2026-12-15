@@ -221,6 +221,32 @@ has   "pb-mr reads the limit with pb-review-rounds.sh" skills/pb-mr/SKILL.md 'pb
 for f in reference/contract.md skills/pb-review/SKILL.md skills/pb-mr/SKILL.md skills/pb-fix/SKILL.md skills/pb-orchestrator/SKILL.md reference/mr-checklist.md skills/pb-fix/references/batch.md; do lacks "no written-in round number in $f" "$f" '(at most|[Aa]t most) [0-9]+ (full )?rounds|toward the [0-9]|round [0-9] still|never a round [0-9]|run review [0-9] once more'; done
 lacks "routing: no cherry-pick route" reference/mr-checklist.md 'cherry-pick/'
 has   "a feature MR adds its own CHANGELOG line under [Unreleased]" reference/mr-checklist.md 'under .## \[Unreleased\]. in .CHANGELOG\.md.'
+A=skills/pb-app-walk/SKILL.md; AW=skills/pb-app-walk/references/walk.md
+has   "pb-app-walk: the skill exists with full and release modes" $A '^argument-hint: .*full.*release'
+has   "pb-app-walk: builds on pb-run's Local build" $A 'pb-run'
+has   "pb-app-walk: setup and stand-ins come from the notes repo" $A '<notes>/automation/app-walk/'
+has   "pb-app-walk: the kit says why they stay there" $A 'product specifics'
+has   "pb-app-walk: uses the walk safety snapshot" $A 'pb-walk-safety\.sh snapshot'
+has   "pb-app-walk: checks the real app after the walk" $A 'pb-walk-safety\.sh check'
+has   "pb-app-walk: release mode walks the rows of MRs merged since the last release tag" $A 'merged since the last release tag'
+has   "pb-app-walk: release mode adds the regression set" $A 'regression set'
+has   "pb-app-walk: release mode writes into the release verify report" $A 'verify\.md'
+has   "pb-app-walk: full mode writes an app-walk report" $A '\.podbay/app-walk/'
+has   "pb-app-walk: both modes end with a needs-a-person list" $A 'Needs a person'
+has   "walk.md: the first safety rule is the real-home incident" $AW '^1\. \*\*Never open the packaged app with the real home folder'
+has   "walk.md: ... which once replaced the installed Pod Bay-local" $AW 'once replaced the installed Pod Bay-local'
+has   "walk.md: needs a person: a real Claude sign-in and real sessions" $AW 'real Claude sign-in and real sessions'
+has   "walk.md: needs a person: Windows and Linux" $AW 'Windows and Linux'
+has   "walk.md: needs a person: finding machines on the LAN" $AW 'machines on the LAN'
+has   "walk.md: needs a person: the Stop and Start service buttons" $AW 'Stop service.*Start service'
+has   "walk.md: needs a person: the upgrade test with real accounts" $AW 'upgrade .*previous version.*real accounts'
+has   "walk.md: lists what is not covered" $AW '^## Not covered'
+lacks "pb-app-walk: never claims 100%" $A '100 ?%'
+lacks "walk.md: never claims 100%" $AW '100 ?%'
+for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done
+step  "pb-release step 3 runs pb-app-walk release" skills/pb-release/SKILL.md 3 'pb-app-walk release'
+has   "release-checklist: the app walk is in the regression set" reference/release-checklist.md 'pb-app-walk release'
+has   "kit CLAUDE.md lists pb-app-walk" ../../CLAUDE.md 'pb-app-walk'
 has   "the pb-fix worker adds the CHANGELOG line" skills/pb-fix/references/worker.md '\[Unreleased\]'
 lacks "pb-fix has no hotfix cherry-pick step" skills/pb-fix/SKILL.md 'cherry-pick'
 for f in skills/pb-fix/references/worker.md skills/pb-fix/references/batch.md skills/pb-fix/references/review-3.md skills/pb-triage/SKILL.md reference/preflight.md reference/review-checklist-rust.md; do
@@ -384,7 +410,7 @@ has   "pb-shot.sh: caveat points to the tmux server" scripts/pb-shot.sh 'tmux se
 [ -d "$ROOT/evals/verify-ui-tiers" ] && ok "eval verify-ui-tiers exists" || bad "eval verify-ui-tiers exists"
 
 # Kit clean-up (0.7.0): one skill per flow step, no dangling names or paths.
-want="bootstrap pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-status pb-triage pb-verify"
+want="bootstrap pb-app-walk pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-status pb-triage pb-verify"
 got="$(cd "$ROOT/skills" && ls -d */ | tr -d / | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
 [ "$got" = "$want" ] && ok "podbay skills are the standard set" || bad "podbay skills are the standard set (got: $got)"
 got="$(cd "$ROOT/../tools/skills" && ls -d */ | tr -d / | tr '\n' ' ' | sed 's/ $//')"

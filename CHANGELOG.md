@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.18.0 - 2026-12-15
+
+- New skill `pb-app-walk`: walks the real app with computer use on two throw-away machines on one Mac, built on `pb-run`'s Local build. `full` writes a Feature Map app-walk report; `release <x.y.z>` walks this release's Feature Map rows and the regression set into the release verify report, and `pb-release` step 3 calls it as the manual tier. Both end with a Needs a person list and what is not covered. Safety rules, traps and limits in `skills/pb-app-walk/references/walk.md`; new `scripts/pb-walk-safety.sh` snapshots the real binary, the PID on the real port and the clipboard before the walk and checks them after. The setup script and stand-ins stay in the notes repo. One eval (`app-walk-release`), written and not run.
+
 ## podbay 0.15.2 - 2026-12-11
 
 - `pb-guard` blocks (no longer asks) a command that names `pb-upload.sh` and has a second line, such as a newline between the script and the picture, a second command after a newline, or a heredoc; one trailing newline still passes. The block message now also says to run it on one line from the checkout root with no `cd` first, and to use the Edit or Write tool to write text that only names the script. Not relaxed: a heredoc, `python -c`, `sh -c`, `eval`, `xargs` or `$( )` can run the script, so they stay blocked. `cd <checkout> && bash <script> <picture>` was already blocked by the chain rule on 0.15.1 source; a prompt for it points to an older installed plugin. Also fixed: on macOS bash 3.2 the join of a backslash-newline line continuation did not work, so a command that split the script name over two lines (`pb-up\` newline `load.sh`) skipped every upload rule and ran without a prompt; the join now works, and the newline, tab, carriage return and other control-character check runs on the raw command, so a continuation counts as a second line.

@@ -212,5 +212,45 @@ for v in 0 -1 abc 2.5 " " 99999; do
   [ "$out" = 2 ] && [ $rc = 0 ] && grep -q 'PB_REVIEW_MAX_ROUNDS' "$D/rr.err" && grep -q 'using 2' "$D/rr.err" && ok "rounds: bad value '$v' falls back to 2 with a warning" || bad "rounds: bad value '$v' ($out, rc $rc, $(cat "$D/rr.err"))"
 done
 
+# ---- pb-walk-safety.sh: the real app is untouched by an app walk (binary hash, PID on its port, clipboard) ----
+WS="$HERE/pb-walk-safety.sh"; W="$D/walk"; mkdir -p "$W/bin"
+printf 'real-v1\n' > "$W/podbay-local"
+cat > "$W/bin/lsof" <<EOF
+#!/bin/bash
+[ -f "$W/pid" ] && printf 'COMMAND PID USER\npodbay %s me\n' "\$(cat "$W/pid")" && exit 0
+exit 1
+EOF
+cat > "$W/bin/pbpaste" <<EOF
+#!/bin/bash
+cat "$W/clip" 2>/dev/null
+EOF
+cat > "$W/bin/pbcopy" <<EOF
+#!/bin/bash
+cat > "$W/clip"
+EOF
+chmod +x "$W/bin/"*
+ws() { out="$(PATH="$W/bin:$PATH" bash "$WS" "$@" 2>&1)"; rc=$?; }
+echo 4242 > "$W/pid"; printf 'my clipboard' > "$W/clip"
+[ -f "$WS" ] || bad "pb-walk-safety.sh exists"
+ws snapshot "$W/state" "$W/podbay-local" 7881
+[ "$rc" = 0 ] && grep -q '^port 7881 pid 4242$' "$W/state" 2>/dev/null && ok "walk safety: snapshot records the PID on the real port" || bad "walk safety: snapshot (rc $rc, $out)"
+ws check "$W/state"
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q '^walk-safety: OK' && ok "walk safety: nothing changed: OK" || bad "walk safety: unchanged check (rc $rc, $out)"
+printf 'real-v2\n' > "$W/podbay-local"; ws check "$W/state"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'binary changed' && ok "walk safety: a replaced real binary fails the check" || bad "walk safety: binary change (rc $rc, $out)"
+printf 'real-v1\n' > "$W/podbay-local"; echo 5151 > "$W/pid"; ws check "$W/state"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'restarted' && ok "walk safety: a restarted real service (new PID) fails the check" || bad "walk safety: PID change (rc $rc, $out)"
+echo 4242 > "$W/pid"; rm "$W/podbay-local"; ws check "$W/state"
+[ "$rc" = 1 ] && ok "walk safety: a removed real binary fails the check" || bad "walk safety: removed binary (rc $rc, $out)"
+printf 'real-v1\n' > "$W/podbay-local"
+printf 'copied during the walk' > "$W/clip"; ws restore-clipboard "$W/state"
+[ "$rc" = 0 ] && [ "$(cat "$W/clip")" = 'my clipboard' ] && ok "walk safety: the saved clipboard is put back" || bad "walk safety: clipboard ($(cat "$W/clip"), rc $rc)"
+rm -f "$W/pid"; ws snapshot "$W/state2" "$W/none" 7881
+[ "$rc" = 0 ] && grep -q '^port 7881 pid none$' "$W/state2" && grep -q '^binary .* missing$' "$W/state2" && ok "walk safety: no real app installed or running is recorded, not an error" || bad "walk safety: nothing installed (rc $rc, $out)"
+ws check "$W/state2"; [ "$rc" = 0 ] && ok "... and still nothing after the walk passes" || bad "walk safety: nothing-installed check (rc $rc, $out)"
+ws snapshot "$W/state" "$W/podbay-local" 7881; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'exists' && ok "walk safety: snapshot never overwrites an earlier one" || bad "walk safety: overwrite (rc $rc, $out)"
+ws snapshot "$W/state3" "$W/podbay-local" seven; [ "$rc" = 2 ] && ok "walk safety: a port that is not a number is a usage error" || bad "walk safety: bad port (rc $rc)"
+ws bogus; [ "$rc" = 2 ] && ok "walk safety: an unknown command is a usage error" || bad "walk safety: unknown command (rc $rc)"
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
