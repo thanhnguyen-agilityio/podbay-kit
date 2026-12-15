@@ -8,8 +8,6 @@ merge_base() {
   git -C "$1" merge-base HEAD "$c" 2>/dev/null || true
 }
 
-release_tag() { git -C "$1" describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true; }
-
 changed_files() { git -C "$1" diff --name-only --no-renames "$2" HEAD --; }
 
 mesh_needed() {

@@ -578,15 +578,9 @@ mb="$(git -C "$B" rev-parse HEAD)"; git -C "$B" switch -q -c feat/x; git -C "$B"
 git -C "$B" switch -q develop; git -C "$B" -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m three; git -C "$B" switch -q feat/x
 [ "$(bash -c ". '$SK/scope.sh'; merge_base '$B' develop")" = "$mb" ] && ok "scope.sh: merge_base gives the merge base with the base branch" || bad "scope.sh: merge_base ($(bash -c ". '$SK/scope.sh'; merge_base '$B' develop" 2>&1))"
 [ -z "$(bash -c ". '$SK/scope.sh'; merge_base '$B' origin/nope" 2>/dev/null)" ] && ok "scope.sh: an unknown base ref gives no base" || bad "scope.sh: an unknown base ref gave a base"
-# --full: the waits check and the loop compare with the last release tag, so a release run at the develop head does not loop nothing.
-T="$D/tagfix"; rm -rf "$T"; mkdir -p "$T"; git -C "$T" init -q -b develop
-tc() { git -C "$T" -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m "$1"; }
-tc one; git -C "$T" tag v0.1.0; tc two; git -C "$T" tag v0.2.0; tc three; git -C "$T" tag not-a-release; tc four
-[ "$(bash -c ". '$SK/scope.sh'; release_tag '$T'")" = v0.2.0 ] && ok "scope.sh: release_tag gives the last v<x.y.z> tag behind HEAD" || bad "scope.sh: release_tag ($(bash -c ". '$SK/scope.sh'; release_tag '$T'"))"
-U="$D/notagfix"; rm -rf "$U"; mkdir -p "$U"; git -C "$U" init -q -b develop; git -C "$U" -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m one
-[ -z "$(bash -c ". '$SK/scope.sh'; release_tag '$U'")" ] && ok "scope.sh: no release tag gives nothing" || bad "scope.sh: release_tag without a tag"
-grep -q 'release_tag "$checkout"' "$SK/pb-ci.sh" && grep -q 'base_given' "$SK/pb-ci.sh" && ok "pb-ci.sh: --full without --base compares with the last release tag" || bad "pb-ci.sh: --full has no release-tag base"
-grep -q -- '--full.*last release tag' "$SK/SKILL.md" && ok "pb-ci SKILL: says what --full loops" || bad "pb-ci SKILL: --full loop not described"
+# --full keeps the base it is given (default origin/develop); a release passes --base <prev> itself.
+! grep -q 'release_tag\|describe --tags' "$SK/pb-ci.sh" "$SK/scope.sh" && ok "pb-ci.sh: --full does not pick a release tag by itself (a group MR keeps its base)" || bad "pb-ci.sh: --full picks a tag by itself"
+grep -q -- '--full.*--base <prev>' "$SK/SKILL.md" && ok "pb-ci SKILL: says a release run passes --base <prev> to loop the release's new tests" || bad "pb-ci SKILL: --full loop not described"
 ! grep -q '30-run' "$SK/SKILL.md" && grep -q '^description: .*10-run loop' "$SK/SKILL.md" && ok "pb-ci SKILL: the description says the 10-run loop it runs" || bad "pb-ci SKILL: the description still says 30 runs"
 grep -Eq 'cargo install --locked cargo-nextest --version 0\.9\.152' "$SK/Dockerfile" && ok "Dockerfile: cargo-nextest, pinned" || bad "Dockerfile: no pinned cargo-nextest"
 

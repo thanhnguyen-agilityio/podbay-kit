@@ -7,13 +7,13 @@ here="$(cd "$(dirname "$0")" && pwd)"
 usage() { echo "usage: pb-ci.sh <podbay checkout> [--skip-mesh | --mesh | --full] [--base <ref>]"; exit 64; }
 [ $# -ge 1 ] || usage
 checkout="$(git -C "$1" rev-parse --show-toplevel)"; shift
-skip_mesh=0; force_mesh=0; full=0; base_ref=origin/develop; base_given=0
+skip_mesh=0; force_mesh=0; full=0; base_ref=origin/develop
 while [ $# -gt 0 ]; do
   case "$1" in
     --skip-mesh) skip_mesh=1 ;;
     --mesh) force_mesh=1 ;;
     --full) full=1 ;;
-    --base) [ $# -ge 2 ] || usage; base_ref="$2"; base_given=1; shift ;;
+    --base) [ $# -ge 2 ] || usage; base_ref="$2"; shift ;;
     *) usage ;;
   esac
   shift
@@ -30,10 +30,6 @@ full_sha="$(git -C "$checkout" rev-parse HEAD)"
 # file mtime, so inner.sh cleans the podbay crate when the checkout or commit changes.
 target_vol="pb-ci-target"
 . "$here/scope.sh"
-if [ "$full" = 1 ] && [ "$base_given" = 0 ]; then
-  tag="$(release_tag "$checkout")"
-  if [ -n "$tag" ]; then base_ref="$tag"; echo "pb-ci: --full: the waits check and the loop compare with the last release tag $tag"; fi
-fi
 base="$(merge_base "$checkout" "$base_ref")"
 [ -n "$base" ] || echo "pb-ci: no merge base with $base_ref (fetch it, or pass --base <ref>); mesh runs, the waits check and the loop are skipped"
 bash "$here/layout.sh" "$checkout" || exit 3

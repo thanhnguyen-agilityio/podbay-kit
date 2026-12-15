@@ -35,6 +35,40 @@ def is_test(path):
     return "tests" in parts or "test" in parts or re.search(r"(_test|_tests|\.test|\.spec)\.[a-z]+$", path) is not None
 
 
+PROSE = re.compile(r"(\.(md|markdown|txt|rst|adoc)$|(^|/)(CHANGELOG|README|LICENSE)[^/]*$)", re.I)
+
+
+def unescape(s):
+    s = s.replace("\\n", " ").replace("\\t", " ")
+    return re.sub(r"\\(.)", r"\1", s)
+
+
+def file_diff(checkout, a, b, files):
+    """Changed lines per file: {path: [lines]}; headers read from 'diff --git' blocks only."""
+    out, cur, head = {}, None, False
+    if not files:
+        return out
+    for line in git(checkout, "-c", "diff.noprefix=false", "-c", "core.quotePath=false", "diff", "-U0", "--no-renames", a, b, "--", *files).splitlines():
+        if line.startswith("diff --git "):
+            cur, head = None, True
+        elif head and line.startswith("+++ "):
+            p = line[4:].strip().strip('"')
+            cur = p[2:] if p.startswith("b/") else None
+            if cur is None and line.startswith("+++ /dev/null"):
+                cur = None
+        elif head and line.startswith("--- "):
+            p = line[4:].strip().strip('"')
+            if p.startswith("a/"):
+                cur = cur or p[2:]
+        elif line.startswith("@@"):
+            head = False
+            if cur:
+                out.setdefault(cur, []).append(line)
+        elif not head and cur and line[:1] in ("+", "-"):
+            out.setdefault(cur, []).append(line)
+    return out
+
+
 def ui_string(s):
     return len(s) >= 8 and re.search(r"[A-Za-z]", s) and " " in s.strip()
 
@@ -52,7 +86,10 @@ def src_files(src):
 
 
 def same_file(a, b):
-    return a == b or a.endswith("/" + b) or b.endswith("/" + a)
+    if a == b:
+        return True
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    return "/" in short and long_.endswith("/" + short)
 
 
 def rows_cmd(argv):
@@ -88,34 +125,32 @@ def rows_cmd(argv):
             die("every row needs the text fields id, area, title and src: %r" % (r.get("id") if isinstance(r, dict) else r))
     head_sha = git(checkout, "rev-parse", "--verify", head + "^{commit}").strip()
     git(checkout, "rev-parse", "--verify", tag + "^{commit}")
-    changed = [f for f in git(checkout, "diff", "--name-only", tag, head_sha).splitlines() if f]
-    added = set()
-    for line in git(checkout, "diff", "-U0", tag, head_sha, "--", *[f for f in changed if not is_test(f)] or ["."]).splitlines():
-        if line.startswith("+") and not line.startswith("+++"):
-            for m in STRING.finditer(line):
-                if ui_string(m.group(1)):
-                    added.add(m.group(1))
-    before = set()
-    for line in git(checkout, "diff", "-U0", tag, head_sha).splitlines():
-        if line.startswith("-") and not line.startswith("---"):
-            before.update(m.group(1) for m in STRING.finditer(line))
-    added -= before
-    lines = {}
-    cur = None
-    for line in git(checkout, "diff", "-U0", tag, head_sha).splitlines():
-        if line.startswith("+++ "):
-            cur = line[6:] if line.startswith("+++ b/") else None
-        elif line.startswith("--- "):
-            pass
-        elif cur and line[:1] in "+-@":
-            lines.setdefault(cur, []).append(line)
+    changed = [f for f in git(checkout, "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", tag, head_sha).splitlines() if f]
+    lines = file_diff(checkout, tag, head_sha, changed)
     for f in changed:
         lines.setdefault(f, [])
+    added, before = set(), set()
+    for f, ls in lines.items():
+        if is_test(f) or PROSE.search(f):
+            continue
+        for line in ls:
+            if line.startswith("+"):
+                added.update(unescape(m.group(1)) for m in STRING.finditer(line[1:]))
+            elif line.startswith("-"):
+                before.update(unescape(m.group(1)) for m in STRING.finditer(line[1:]))
+    added = {x for x in added - before if ui_string(x)}
     texts = [" ".join(r.get(k, "") for k in TEXT_FIELDS if isinstance(r.get(k), str)).lower() for r in rows]
     common = {s for s in added if sum(1 for t in texts if s.lower() in t) > cap}
     if common:
         print("feature-rows: %d added strings are too common (in more than %d rows) and left out" % (len(common), cap), file=sys.stderr)
     added -= common
+    bodies, pats = {}, {}
+
+    def sym_re(sym):
+        if sym not in pats:
+            pats[sym] = re.compile(r"\b%s\b" % re.escape(sym))
+        return pats[sym]
+
     found = []
     for r, text in zip(rows, texts):
         why = []
@@ -123,8 +158,10 @@ def rows_cmd(argv):
             hit = next((c for c in changed if same_file(c, f)), None)
             if not hit:
                 continue
-            body = "\n".join(lines.get(hit, []))
-            if (not syms or any(re.search(r"\b%s\b" % re.escape(s), body) for s in syms)) and "file " + hit not in why:
+            if hit not in bodies:
+                bodies[hit] = "\n".join(lines.get(hit, []))
+            body = bodies[hit]
+            if (not syms or any(sym_re(s).search(body) for s in syms)) and "file " + hit not in why:
                 why.append("file " + hit)
         for s in sorted(added):
             if s.lower() in text:

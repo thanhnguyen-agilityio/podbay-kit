@@ -42,7 +42,7 @@ Your steps are 1-4 and 6; step 5 is review 2, run by the orchestrator. Reply onl
 ## 3. Test
 - All three gates must pass on the final commit. Record commands and result lines.
 - **tests:** gates only. **L1:** the kittest test is the evidence.
-- **L2:** screenshots come from the existing ignored test `screenshots` (`PODBAY_SHOTS=<dir> cargo test --locked screenshots -- --ignored`, 20 PNGs, 11 s). Run it in a worktree of `origin/develop` (`<scratch>/shots-develop`, dir `<scratch>/shots/develop`) and in yours after your last code commit (`<scratch>/shots/branch`). Compare the PNGs; keep the changed screens. A screen the test does not cover gets a new case in the `screenshots` list in `src/ui/tests.rs`. A later code change means retaking them.
+- **L2:** screenshots come from the gallery walk (`cargo run --locked -p podbay-gallery -- --walk <dir>`, every page on made-up data). Run it in a worktree of `origin/develop` (`<scratch>/shots-develop`, dir `<scratch>/shots/develop`) and in yours after your last code commit (`<scratch>/shots/branch`). Compare the PNGs; keep the changed screens. A screen the gallery does not draw gets a new gallery scenario (made-up data only). A later code change means retaking them.
 - **L3** (needs real tmux, `claude` or peers): you cannot drive the desktop. Mark it **unverified** and write exact manual steps for the reviewer (build command, what to open, what to click, what to expect). Still do L1 for the part kittest can reach.
 - Tick off every path from your plan's list with its check. Only a failed on-demand check, or code showing the path cannot be reached (cite file:line), justifies **unverified**.
 - Keep every failure's output: test name, assertion, trimmed log. A failure without its log does not count.

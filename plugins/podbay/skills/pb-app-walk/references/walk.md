@@ -56,7 +56,7 @@ OSA
 
    Terminal: `tell application "Terminal" to get contents of selected tab of window id ((item 1 of argv) as integer)` in the same frame.
 
-3. **Type the walk command** (args `<id> "<command>"`), `/podbay:pb-app-walk full` or `/podbay:pb-app-walk release <x.y.z>`. Type it only at Claude's input prompt, never at a shell prompt.
+3. **Type the walk command** (args `<id> "<command>"`; `<release folder>` is the absolute path of `.podbay/release/<x.y.z>/` in the checkout where `pb-release` runs), `/podbay:pb-app-walk full` or `/podbay:pb-app-walk release <x.y.z> <release folder>`. Type it only at Claude's input prompt, never at a shell prompt.
 
    ```applescript
    on run argv

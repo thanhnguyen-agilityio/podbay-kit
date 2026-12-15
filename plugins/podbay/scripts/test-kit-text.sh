@@ -326,6 +326,13 @@ step  "pb-release step 3b: the release build is the plain Local build" skills/pb
 step  "pb-release step 3b: ~/.local/bin installed from the bundle, byte-identical" skills/pb-release/SKILL.md 3 'byte-identical'
 lacks "pb-release: no longer says the release build goes through pb-run" skills/pb-release/SKILL.md 'Local build of this head through .pb-run.'
 has   "pb-run: the plain Local build is pb-release step 3b's, not a variant" skills/pb-run/SKILL.md 'except .pb-release. step 3b'
+has   "walk.md: the typed release command carries the release folder" $AW 'pb-app-walk release <x\.y\.z> <release folder>'
+lacks "walk.md: no release command without the folder" $AW 'pb-app-walk release <x\.y\.z>`'
+lacks "pb-release: no release walk command without the folder" skills/pb-release/SKILL.md 'pb-app-walk release <x\.y\.z>`'
+lacks "release-checklist: no release walk command without the folder" reference/release-checklist.md 'pb-app-walk release <x\.y\.z>`'
+step  "pb-release step 2: pb-ci --full gets --base <prev>" skills/pb-release/SKILL.md 2 'pb-ci --full --base <prev>'
+step  "pb-release step 2: a rerun means step 3a runs again" skills/pb-release/SKILL.md 2 'step 3a runs again'
+for f in templates/CLAUDE.md skills/pb-fix/references/worker.md; do lacks "$f: no removed screenshot writer command" $f 'cargo test (--locked )?screenshots'; done
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'
 for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done
