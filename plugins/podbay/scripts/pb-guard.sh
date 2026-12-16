@@ -478,6 +478,7 @@ if [[ "$J" =~ $UPW ]]; then
   case "$J" in *'$'*|*'`'*) UPWHY="it has a \$ variable or command substitution" ;; esac
   [[ "$J" =~ $UPLOOP ]] && UPWHY="it is in a loop"
   case "$J" in *';'*|*'&'*|*'|'*) UPWHY="it is chained or piped (; & && || |)" ;; esac
+  case "$J" in *'>&'*|*'&>'*) UPWHY="it has a redirect with & (2>&1 or &>); run the command with nothing after it" ;; esac
   [ "$UPBAD" = 1 ] && block "pb-upload.sh must run as its own command: $UPWHY. Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional), on one line, from the checkout root, with no cd first. No loop, chain (; && ||), pipe, new line, \$ variable or command substitution. To write text that only names the script (a note, a task list), use the Edit or Write tool, not a shell command or heredoc."
 fi
 # up_script_ok <path>: this plugin's pb-upload.sh, or a real (not linked) pb-upload.sh in a version folder (digits and
@@ -485,7 +486,7 @@ fi
 up_script_ok() {
   local s="$1" d v
   { [ "$s" = "$UPS" ] || [ "$s" = "$LDIR/pb-upload.sh" ]; } && return 0
-  case "$s" in /*/pb-upload.sh) ;; *) return 1 ;; esac
+  case "$s" in */../*|*/./*) return 1 ;; /*/pb-upload.sh) ;; *) return 1 ;; esac
   [ -f "$s" ] && [ ! -L "$s" ] || return 1
   d="$(cd "${s%/*}" 2>/dev/null && pwd -P)" || return 1
   [ "${d##*/}" = scripts ] || return 1
@@ -496,7 +497,7 @@ up_script_ok() {
 }
 if [[ "$J" =~ $UPW ]]; then
   UPS="$HERE/pb-upload.sh"; LDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  UPREAD='^(cat|head|tail|wc|shasum)( -[A-Za-z0-9]+)*( [A-Za-z0-9._/-]+)+$'
+  UPREAD='^(cat|head|tail|wc|shasum)( -[A-Za-eg-z0-9]+)*( [A-Za-z0-9._/][A-Za-z0-9._/-]*)+$'
   if [[ "$UC" =~ $UPREAD ]]; then
     :
   else

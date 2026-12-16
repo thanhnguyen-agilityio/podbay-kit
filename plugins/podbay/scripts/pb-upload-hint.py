@@ -112,6 +112,10 @@ def main():
     dest = None
     if pic:
         src = pic if os.path.isabs(pic) else os.path.join(cwd, pic)
+        if not os.path.isfile(src) and top and not os.path.isabs(pic) and os.path.isfile(os.path.join(top, pic)):
+            src = os.path.join(top, pic)
+            pic = src
+            why.append("the session is not in the checkout root, so a relative picture path is read from %s" % cwd)
         check = ""
         try:
             r = subprocess.run(["bash", ups, "--check", pic], cwd=cwd, capture_output=True, text=True, timeout=20)
@@ -123,6 +127,8 @@ def main():
         plain_ok = not check and PLAIN.match(pic) and "/../" not in "/%s/" % pic and "/./" not in "/%s/" % pic
         if plain_ok:
             dest = pic
+        elif os.path.isfile(src) and top and not check and os.path.realpath(src).startswith(top + "/.podbay/") and PLAIN.match(os.path.realpath(src)):
+            dest = os.path.realpath(src)
         elif os.path.isfile(src) and top:
             name = os.path.basename(src)
             stem, ext = os.path.splitext(name)
@@ -137,6 +143,9 @@ def main():
                 steps.append("re-save it as a plain picture: mkdir -p %s, then sips -s format %s %s --out %s" % (shlex.quote(shots), fmt, shlex.quote(os.path.realpath(src)), dest))
             else:
                 steps.append("copy it to a plain name in this checkout: mkdir -p %s, then cp %s %s" % (shlex.quote(shots), shlex.quote(os.path.realpath(src)), dest))
+    if any(w.startswith("it is not an upload") for w in why):
+        print("pb-upload.sh: " + "; ".join(why) + ".")
+        return
     cmd = "bash %s %s" % (ups, dest or "<picture in .podbay/shots/ with a plain name>")
     if proj:
         cmd += " " + proj

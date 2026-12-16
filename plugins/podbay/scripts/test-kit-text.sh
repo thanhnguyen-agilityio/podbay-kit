@@ -658,6 +658,9 @@ for f in skills/pb-mr/SKILL.md skills/pb-review/SKILL.md skills/pb-run/SKILL.md 
 done
 has   "README: a near miss is blocked with the exact command, never asked" ../../README.md 'blocked, never asked'
 has   "README: another version folder with the same script passes" ../../README.md 'byte-identical'
+has   "README: names the plain reads the guard passes" ../../README.md 'plain read of the script \(`cat`, `head`, `tail`, `wc` or `shasum`'
+lacks "README: no grep read claim" ../../README.md '`grep` and the like'
+has   "contract: the script path may be a ~/ path or another version folder" reference/contract.md 'a `~/` path or another version folder with the same script'
 lacks "README: no near miss goes to the prompt" ../../README.md 'goes to the permission prompt, and is blocked where no prompt'
 lacks "no upload command with glab api or a token header file is left in skill text" reference/preflight.md 'PRIVATE-TOKEN|glab config get token'
 lacks "routing.md has no glab api uploads command" skills/pb-verify/references/routing.md 'glab api -X POST projects/<id>/uploads'
