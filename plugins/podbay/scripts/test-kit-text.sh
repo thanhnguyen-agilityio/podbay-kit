@@ -373,7 +373,7 @@ step  "pb-app-walk: home-check before each build, setup or install step" $A 4 'p
 has   "walk.md: path-check sees only the PATH it is given" $AW 'path-check sees only the PATH'
 has   "feature-map-rows.md: --mrs needs a merge-commit workflow" $FR 'merge-commit workflow'
 has   "feature-map-rows.md: the first column of a verify.md row is the bare id" $FR 'first column.*bare row id'
-step  "pb-release step 3: the walk never uses the plain Local build" skills/pb-release/SKILL.md 3 'the walk never uses this build'
+step  "pb-release step 3: the stand-in walk never uses the plain Local build; the real-app walk does" skills/pb-release/SKILL.md 3 'the stand-in walk never uses this build; the real-app walk does'
 step  "pb-release step 3: a re-run rewrites the head lines of state.md and verify.md" skills/pb-release/SKILL.md 3 'head:. line in .state\.md. and .verify\.md.'
 step  "pb-app-walk: the snapshot covers the installed app's login service plist" $A 3 'login service'
 step  "pb-app-walk: the variant suffix protects the login service" $A 4 'its own login service'
@@ -425,6 +425,9 @@ has   "real.md: remove only accounts the walk added" $R "never one of the person
 has   "real.md: the list must match at the end" $R 'must match the starting list'
 has   "real.md: account folders are never read by path" $R 'never read, copied or listed by path'
 has   "real.md: the status line comes back, checked in the app" $R "status line.*the app's own status"
+has   "real.md: the data backup holds no .claude folder and no credentials or tokens" $R 'never includes a .\.claude. folder or a file that holds credentials or tokens'
+has   "real.md: no picture while the person types" $R 'no screenshot or picture while the person types'
+has   "real.md: the orchestrator's login check is the guard for the default folder" $R 'the login check \(rule 5\) is the only guard'
 has   "walk.md: Needs a person goes to the real-app walk next" $AW 'real-app walk \(real\.md\)'
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'

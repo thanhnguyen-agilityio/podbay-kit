@@ -507,7 +507,28 @@ check allow "claude credentials: a diff that shows such lines" "git diff origin/
 check allow "claude credentials: a log search for the name" "git log -p -S .credentials.json"
 check allow "claude credentials: a commit message that names the file" "git commit -m \"Mention .credentials.json in the docs\""
 check allow "claude credentials: rg for the keychain item name in code" "rg \"Claude Code-credentials\" crates/"
-check allow "claude credentials: a -w inside a quoted value is not the flag" "security find-generic-password -s foo -j \"x -wide\""
+# Round 2: quotes, extra path segments, cd forms, globs, variables, case and keychain flag forms.
+MSG_RE="Claude credentials"
+for c in 'cat "$HOME"/.claude/.credentials.json' 'cat ~/".claude"/.credentials.json' "cat ~/.claude/'.credentials.json'" 'cat ~/.claude/.cr""edentials.json' 'cat $(echo ~)/.claude/.credentials.json' 'cat ~someuser/.claude/.credentials.json' \
+         'cat ~//.claude/.credentials.json' 'cat ~/./.claude/.credentials.json' 'cat ~/.claude//.credentials.json' 'cat ~/.claude/./.credentials.json' 'cat ~/x/../.claude/.credentials.json' \
+         'cd ~ && cat .claude/.credentials.json' 'cd && cat .claude/.credentials.json' 'pushd ~/.claude; cat .credentials.json' 'cd -- ~/.claude; cat .credentials.json' 'cd .. && cd .. ; cat .claude/.credentials.json' \
+         'cat ../.claude/.credentials.json' 'cat ../../../../../.claude/.credentials.json' \
+         'cat ~/.cla*/.cred*' 'cat ~/.c*/.credentials.json' 'cat ~/.claude/.c[r]edentials.json' 'd=.claude; cat ~/$d/.credentials.json' 'f=.credentials.json; cat ~/.claude/$f' \
+         'cat $HOME/.claude/.CREDENTIALS.json' 'cat ~/.CLAUDE/.credentials.json' \
+         'security find-generic-password -ws foo' 'security find-generic-password -s x -wa' 'security "find-generic-password" -s x -w' "security 'dump-keychain'" 'security -v find-generic-password -s foo -w' \
+         "security find-generic-password -s 'Claude Code'-credentials" "security find-generic-password -s Claude' 'Code-credentials" 'security find-internet-password -s x -g2>&1' "security find-generic-password -s foo -j 'a;b' -w"; do
+  check block "claude credentials (round 2): $c" "$c"
+done
+HOME="$FH" CWDX="$FH" check block "claude credentials (round 2): a glob from the home folder" "cat .claude/*"
+HOME="$FH" CWDX="$FH" check block "claude credentials (round 2): a bracket glob from the home folder" "cat .claude/.[c]redentials.json"
+mkdir -p "$FH/Library"
+HOME="$FH" CWDX="$FH/Library" check block "claude credentials (round 2): .. from a home folder" "cat ../.claude/.credentials.json"
+MSG_RE=""
+mkdir -p "$FH/.claude/plugins/cache"
+HOME="$FH" CWDX="$FH/.claude/plugins/cache" check allow "claude credentials: a script run from the plugin cache" "bash scripts/x.sh"
+HOME="$FH" CWDX="$FH/.claude/plugins/cache" check allow "claude credentials: ls in the plugin cache" "ls"
+HOME="$FH" CWDX="$FH/.claude/plugins/cache" check block "claude credentials: a recursive search from inside the home .claude folder" "rg token .."
+check allow "claude credentials: cd into a repo folder, then search for the name" "cd crates && git grep -n \".credentials.json\""
 check allow "claude credentials: listing the Claude folder is fine" "ls ~/.claude/projects"
 check allow "claude credentials: a keychain search without the secret is fine" "security find-generic-password -s other"
 check block "token file: cat" "cat ~/.config/pb-upload-token"

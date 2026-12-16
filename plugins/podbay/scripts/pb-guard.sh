@@ -93,22 +93,13 @@ case "$TOOL" in mcp__*[Cc]hrome*__file_upload|mcp__*[Cc]hrome*__upload_image|mcp
 CMD="$(cat "$CMDF")"
 [ -n "$CMD" ] || exit 0
 
-# 0c. Claude credentials and keychain secrets are never read, copied or stored. Blocked: a command that reaches the real
-#    credentials file under a home .claude folder (by a home path, from inside that folder or the home folder, or after a
-#    cd into it; any command, since a search there prints the secret too), a `security` command that names the Claude
-#    keychain item, a keychain dump or export, or a keychain secret printed with -w or -g. A search, diff or log in a
-#    repo that only names the file passes. The command is read as one line, so a flag on the next line still counts.
-CJ="$(printf '%s' "$CMD" | tr '\n\r' '  ' | sed 's/\\ / /g')"
-HOMEP="(~|\\\$HOME|\\\$\\{HOME\\}|${HOME//./\\.}|/Users/[^/[:space:]\"']+|/home/[^/[:space:]\"']+|/root)"
-CWDP="$(cd "$CWD" 2>/dev/null && pwd -P)"; HOMEPH="$(cd "$HOME" 2>/dev/null && pwd -P)"
-CRED=0
-printf '%s' "$CJ" | grep -Eq "${HOMEP}/\\.claude/\\.cred" && CRED=1
-case "$CWDP" in "$HOMEPH/.claude"|"$HOMEPH/.claude/"*) CRED=1 ;; esac
-[ -n "$HOMEPH" ] && [ "$CWDP" = "$HOMEPH" ] && printf '%s' "$CJ" | grep -Eq '(^|[[:space:]"'"'"'])(\./)?\.claude/\.cred' && CRED=1
-printf '%s' "$CJ" | grep -Eq "(^|[[:space:];&|(])cd[[:space:]]+[\"']?${HOMEP}/\\.claude" && printf '%s' "$CJ" | grep -Eq '\.cred' && CRED=1
-printf '%s' "$CJ" | grep -Eiq 'security[[:space:]][^;&|]*Claude Code-credentials|security[[:space:]]+(dump-keychain|export)([[:space:]]|$)|security[[:space:]]+find-(generic|internet)-password[^;&|]*[[:space:]]-[a-zA-Z]*[wg]([[:space:]]|$)' && CRED=1
-if [ "$CRED" = 1 ]; then
-  block "Claude credentials and keychain secrets are never read, copied or stored. When a step needs a password, a code or a sign-in, the person does it, and the session waits. A search in a repo that only names the file is fine; run it from the repo, not from a home .claude folder."
+# 0c. Claude credentials and keychain secrets are never read, copied or stored (scripts/pb-cred-check.py). Blocked: a
+#    command that could reach the real credentials file under a home .claude folder (any home spelling, quotes, case, extra
+#    path segments, globs or variables in the path, a cd or pushd into it, or a reading or recursive command run inside
+#    that folder), a security command that names the Claude keychain item, a keychain dump or export, or a keychain secret
+#    printed with -w or -g. A search, diff or log in a repo that only names the file passes. Fails closed.
+if ! CMD="$CMD" CWD="$CWD" python3 -I "$HERE/pb-cred-check.py" >/dev/null 2>&1; then
+  block "Claude credentials and keychain secrets are never read, copied or stored. When a step needs a password, a code or a sign-in, the person does it, and the session waits. A search in a repo that only names the file is fine; run it from the repo, not from a home .claude folder, with a plain path."
 fi
 
 # resolve <path> <base>: print the absolute physical path, or fail if it has variables or does not exist.
