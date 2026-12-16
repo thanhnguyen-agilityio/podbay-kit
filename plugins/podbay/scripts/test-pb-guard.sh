@@ -487,7 +487,12 @@ check block "claude credentials: any keychain secret printed with -w" "security 
 check block "claude credentials: keychain secret printed with -g" "security find-internet-password -s gitlab.example.com -g"
 check block "claude credentials: keychain dump" "security dump-keychain"
 check block "claude credentials: keychain export" "security export -k login.keychain -o $D/k"
+check block "claude credentials: -w on the next line" "security find-generic-password -s other
+ -w"
+check block "claude credentials: a glob for the credentials file" "cat ~/.claude/.cred*"
+check block "claude credentials: a glob with the last letter left out" "cat \$HOME/.claude/.credentials.jso?"
 MSG_RE=""
+check allow "claude credentials: a -w inside a quoted value is not the flag" "security find-generic-password -s foo -j \"x -wide\""
 check allow "claude credentials: listing the Claude folder is fine" "ls ~/.claude/projects"
 check allow "claude credentials: a keychain search without the secret is fine" "security find-generic-password -s other"
 check block "token file: cat" "cat ~/.config/pb-upload-token"

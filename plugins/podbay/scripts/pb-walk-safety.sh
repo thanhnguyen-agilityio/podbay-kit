@@ -56,6 +56,7 @@ case "$cmd" in
     p1="$(pid_on "$port")"
     if [ "$restarted" = 1 ]; then
       if [ "$p1" = none ] && [ "$p0" != none ]; then echo "walk-safety: CHANGED: the real service on port $port is not running (it ran with pid $p0 before the walk)"; bad=1; fi
+      if [ "$p1" != none ] && [ "$p0" = none ]; then echo "walk-safety: CHANGED: the real service on port $port runs (pid $p1), but it did not run before the walk"; bad=1; fi
     else
       [ "$p0" = "$p1" ] || { echo "walk-safety: CHANGED: the real service on port $port restarted or stopped (pid $p0 -> $p1)"; bad=1; }
     fi

@@ -315,6 +315,9 @@ printf '5151\n' > "$W/pid"; ws check "$RS" --restarted-ok
 ws check "$RS"; [ "$rc" = 1 ] && ok "walk safety: plain check still refuses a new PID" || bad "walk safety: plain check new pid (rc $rc)"
 rm -f "$W/pid"; ws check "$RS" --restarted-ok
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not running' && ok "walk safety: check --restarted-ok refuses a stopped service" || bad "walk safety: restarted-ok stopped (rc $rc, $out)"
+rm -f "$W/pid"; RS2="$W/rstate2"; ws snapshot "$RS2" "$W/podbay-local" 7881
+printf '6161\n' > "$W/pid"; ws check "$RS2" --restarted-ok
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'did not run before' && ok "walk safety: check --restarted-ok refuses a service that did not run before the walk" || bad "walk safety: restarted-ok started (rc $rc, $out)"
 printf '4242\n' > "$W/pid"; ws check "$RS" --bogus; [ "$rc" = 2 ] && ok "walk safety: check with an unknown option is a usage error" || bad "walk safety: check option (rc $rc)"
 hc "$TH"; [ "$rc" = 0 ] && ok "walk safety: home-check passes a throw-away home" || bad "walk safety: home-check throw-away (rc $rc, $out)"
 hc "$RH"; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED' && ok "walk safety: home-check refuses the real home folder" || bad "walk safety: home-check real (rc $rc)"

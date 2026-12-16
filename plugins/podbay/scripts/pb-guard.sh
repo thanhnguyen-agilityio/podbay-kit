@@ -94,9 +94,10 @@ CMD="$(cat "$CMDF")"
 
 # 0c. Claude credentials and keychain secrets are never read, copied or stored: any command naming the Claude credentials
 #    file or keychain item, a keychain dump or export, or a keychain secret printed with -w or -g is blocked.
-CREDRE='\.credentials\.json|Claude Code-credentials|security[[:space:]]+(dump-keychain|export)([[:space:]]|$)|security[[:space:]]+find-(generic|internet)-password[^;&|]*[[:space:]]-[a-zA-Z]*[wg]'
-if printf '%s' "$CMD" | grep -Eiq "$CREDRE"; then
-  block "Claude credentials and keychain secrets are never read, copied or stored. When a step needs a password, a code or a sign-in, the person does it, and the session waits."
+#    The command is read as one line, so a flag on the next line still counts.
+CREDRE='\.claude/\.cred|\.credentials\.json|Claude Code-credentials|security[[:space:]]+(dump-keychain|export)([[:space:]]|$)|security[[:space:]]+find-(generic|internet)-password[^;&|]*[[:space:]]-[a-zA-Z]*[wg]([[:space:]]|$)'
+if printf '%s' "$CMD" | tr '\n\r' '  ' | sed 's/\\ / /g' | grep -Eiq "$CREDRE"; then
+  block "Claude credentials and keychain secrets are never read, copied or stored. When a step needs a password, a code or a sign-in, the person does it, and the session waits. To write text that only names the credentials file, use the Edit or Write tool."
 fi
 
 # resolve <path> <base>: print the absolute physical path, or fail if it has variables or does not exist.

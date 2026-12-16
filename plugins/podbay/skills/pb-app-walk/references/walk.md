@@ -4,6 +4,8 @@ Read by `pb-app-walk`. The per-area table, the setup script and the stand-ins ar
 
 ## Safety rules
 
+These rules are for the stand-in walk (`full` and `release`). `real` mode is the one exception: it uses the real app, the real service and real accounts, under its own rules in real.md.
+
 These kept the real apps safe on the first walk. Keep them as they are.
 
 1. **Never open the packaged app with the real home folder.** Opening it with the real home folder once replaced the installed Pod Bay-local: it relinks `~/.local/bin/podbay-local` and restarts the real service. It was undone, but only because it was noticed. Start every window with the throw-away machine's home (the notes README's `win`).
