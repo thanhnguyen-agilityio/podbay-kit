@@ -23,6 +23,8 @@ case "$cmd" in
   snapshot)
     state="${2:-}"; bin="${3:-}"; port="${4:-}"
     [ -n "$state" ] && [ -n "$bin" ] && [[ "$port" =~ ^[0-9]+$ ]] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || usage
+    case "$state" in /*) ;; *) usage ;; esac
+    for p in "$bin" "${@:5}"; do case "$p" in /*) ;; *) echo "walk-safety: give an absolute program path, not $p"; exit 2 ;; esac; done
     [ -d "$(dirname "$state")" ] || { echo "walk-safety: no folder $(dirname "$state") for the state file"; exit 2; }
     [ ! -e "$state" ] || { echo "walk-safety: $state exists; use a new file for each walk"; exit 1; }
     shift 4; progs=("$bin" "$@"); seen=""
@@ -73,15 +75,15 @@ case "$cmd" in
       if [ -L "$fb/$t" ]; then
         echo "walk-safety: REFUSED: stand-in $t is a link to $(readlink "$fb/$t"); a stand-in must be a file of its own"; bad=1
       elif [ -f "$fb/$t" ]; then
-        body="$(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' "$fb/$t")"
+        body="$(sed -e '/^[[:space:]]*#/d' "$fb/$t")"
         bypath="(^|[[:space:]\"'=(;&|])(~|\\\$\\{?[A-Za-z_][A-Za-z0-9_]*\\}?)?(/[^[:space:]\"';&|]*)?/$t([[:space:]\"';&|)]|\$)"
-        byname="(^|[[:space:];&|(])(command[[:space:]]+-p|env([[:space:]]+-[A-Za-z]+)*([[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*)[[:space:]]+$t([[:space:]]|\$)"
+        byname="(^|[[:space:];&|(])([^[:space:]]*/)?(command[[:space:]]+-p|PATH=[^[:space:]]*|env([[:space:]]+-[A-Za-z]+)*([[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*)[[:space:]]+$t([[:space:]]|\$)"
         if printf '%s\n' "$body" | grep -Eiq "$bypath" || printf '%s\n' "$body" | grep -Eq "$byname"; then
           echo "walk-safety: REFUSED: stand-in $t calls a real tool by its path"; bad=1
         fi
       fi
     done
-    [ "$bad" = 0 ] && echo "walk-safety: OK: $* reach only the stand-ins in $fb (or nothing)"
+    [ "$bad" = 0 ] && echo "walk-safety: OK: no real tool on this PATH for $*; each resolves to a stand-in in $fb or to nothing"
     exit "$bad" ;;
   bundle-check)
     wapp="${2:-}"; iapp="${3:-}"; [ -n "$wapp" ] && [ -n "$iapp" ] || usage

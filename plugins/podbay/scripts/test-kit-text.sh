@@ -375,6 +375,9 @@ has   "feature-map-rows.md: --mrs needs a merge-commit workflow" $FR 'merge-comm
 has   "feature-map-rows.md: the first column of a verify.md row is the bare id" $FR 'first column.*bare row id'
 step  "pb-release step 3: the walk never uses the plain Local build" skills/pb-release/SKILL.md 3 'the walk never uses this build'
 step  "pb-release step 3: a re-run rewrites the head lines of state.md and verify.md" skills/pb-release/SKILL.md 3 'head:. line in .state\.md. and .verify\.md.'
+step  "pb-app-walk: the snapshot covers the installed app's login service plist" $A 3 'login service'
+step  "pb-app-walk: the variant suffix protects the login service" $A 4 'its own login service'
+has   "pb-run: the leftover rule is for a new suffix" skills/pb-run/SKILL.md 'a new suffix with no leftovers'
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'
 for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done

@@ -114,6 +114,10 @@ run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0
 printf 'release: 1.1.0\nhead: %s\nverify-head: %s\n' "$(mg rev-parse develop)" "$(mg rev-parse develop~1)" > "$V/state.md"
 run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0 --mrs 41,43
 [ "$rc" = 0 ] && grep -q '!41' "$D/err" && printf '%s\n' "$out" | grep -q '^| A-01 ' && ! printf '%s\n' "$out" | grep -q '^| B-01 ' && ok "rows: on a re-run an MR merged before the verify head is noted, not an error" || bad "rows: --since-verify with --mrs (rc $rc, $(cat "$D/err"))"
+run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0 --mrs 42,43
+[ "$rc" = 0 ] && grep -q '!42' "$D/err" && ! printf '%s\n' "$out" | grep -q '^| D-01 ' && ok "rows: on a re-run, a row matched only by an MR merged before the verify head is left out" || bad "rows: re-run keeps an old MR's row (rc $rc, $(printf '%s\n' "$out" | grep '^| D-01'))"
+run rows "$D/features.json" "$M" --since-verify "$V" v1.0.0 develop --release 1.1.0
+[ "$rc" = 2 ] && ok "rows: --since-verify together with a tag is an error" || bad "rows: --since-verify plus tag (rc $rc)"
 printf 'release: 1.1.0\nhead: x\n' > "$V/state.md"; run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0
 [ "$rc" = 2 ] && grep -q 'verify-head' "$D/err" && ok "rows: --since-verify without a verify-head line is an error" || bad "rows: --since-verify no line (rc $rc)"
 
@@ -132,6 +136,11 @@ cp "$D/fm.md" "$F/feature-map.md"; printf 'release: 1.1.0\nhead: 0123456789abcde
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'verify.md is for head' && ok "check: a verify.md from another head is refused" || bad "check: stale verify.md (rc $rc, $out)"
 printf 'release: 1.1.0\nhead: %s\n\n## Manual tier (pb-app-walk)\n\n| row | result | evidence |\n|---|---|---|\n| B-01 | pass | shot.png |\n' "$HEAD" > "$F/verify.md"
 run pending "$F"; [ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q '^B-01' && printf '%s\n' "$out" | grep -q '^H-01' && ok "pending: lists the Walk rows with no result under the Manual tier heading" || bad "pending ($out)"
+printf '| H-01 | not run: not reached | |\n' >> "$F/verify.md"
+run pending "$F"; [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^H-01' && ok "pending: a row marked not reached is still pending" || bad "pending: not reached ($out)"
+cp "$F/feature-map.md" "$D/fm-keep.md"; printf 'release: 1.1.0\nhead: %s\n\n| id | area |\n' "$HEAD" > "$F/feature-map.md"
+run pending "$F"; [ "$rc" = 2 ] && grep -q '## Walk' "$D/err" && ok "pending: a feature-map.md without a Walk table is an error" || bad "pending: no Walk table (rc $rc)"
+cp "$D/fm-keep.md" "$F/feature-map.md"
 run check "rel/1.1.0" 1.1.0 "$HEAD"; [ "$rc" = 2 ] && ok "check: a relative folder path is refused" || bad "check: relative path (rc $rc)"
 run; [ "$rc" = 2 ] && ok "usage: no command is a usage error" || bad "usage (rc $rc)"
 

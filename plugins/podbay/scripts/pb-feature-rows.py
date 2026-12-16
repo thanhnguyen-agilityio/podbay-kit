@@ -106,7 +106,9 @@ def rows_cmd(argv):
         else:
             pos.append(argv[i])
             i += 1
-    if "--since-verify" in opt and len(pos) == 3:
+    if "--since-verify" in opt and len(pos) != 3:
+        die("--since-verify takes the place of the previous tag: rows <data file> <checkout> --since-verify <release folder> <head> --release <x.y.z>")
+    if "--since-verify" in opt:
         vh = header(os.path.join(opt["--since-verify"], "state.md"), ("verify-head",))
         if not vh or not vh.get("verify-head"):
             die("no verify-head: line in %s" % os.path.join(opt["--since-verify"], "state.md"))
@@ -148,6 +150,7 @@ def rows_cmd(argv):
                 pairs.append((sha + "^1", sha))
                 seen |= nums
         missing = sorted(mrs - seen)
+        mrs = seen
         if missing and "--since-verify" in opt:
             print("feature-rows: %s merged before the verify head; left out of this re-run" % ", ".join("!%d" % n for n in missing), file=sys.stderr)
         elif missing:
@@ -275,14 +278,18 @@ def pending_cmd(argv):
         fm = open(os.path.join(argv[0], "feature-map.md"), encoding="utf-8").read()
     except OSError as e:
         die("cannot read feature-map.md: %s" % e)
-    walk = fm.split("## Walk", 1)[1].split("\n## ", 1)[0] if "## Walk" in fm else ""
+    if "## Walk" not in fm:
+        die("feature-map.md has no ## Walk table; write it again with pb-feature-rows.py rows")
+    walk = fm.split("## Walk", 1)[1].split("\n## ", 1)[0]
     try:
         v = open(os.path.join(argv[0], "verify.md"), encoding="utf-8").read()
     except OSError:
         v = ""
     done = set()
     if "## Manual tier (pb-app-walk)" in v:
-        done = set(table_ids(v.split("## Manual tier (pb-app-walk)", 1)[1].split("\n## ", 1)[0]))
+        sec = v.split("## Manual tier (pb-app-walk)", 1)[1].split("\n## ", 1)[0]
+        reached = "\n".join(l for l in sec.splitlines() if "not reached" not in l)
+        done = set(table_ids(reached))
     rows = [l for l in walk.splitlines() if l.startswith("| ") and not l.startswith("| id ")]
     left = [l for l in rows if l.split("|")[1].strip() not in done]
     for l in left:

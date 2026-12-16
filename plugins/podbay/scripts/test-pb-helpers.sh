@@ -292,6 +292,14 @@ for form in 'exec ~/.local/bin/claude "$@"' 'exec "$HOME/.local/bin/claude" "$@"
   printf '#!/bin/sh\n%s\n' "$form" > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
   [ "$rc" = 1 ] && ok "walk safety: path-check refuses a stand-in that runs: $form" || bad "walk safety: missed real call: $form (rc $rc)"
 done
+for form in '/usr/bin/env claude "$@"' 'PATH=/opt/real:$PATH claude "$@"' 'echo "x #"; /opt/real/claude "$@"'; do
+  printf '#!/bin/sh\n%s\n' "$form" > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+  [ "$rc" = 1 ] && ok "walk safety: path-check refuses a stand-in that runs: $form" || bad "walk safety: missed real call: $form (rc $rc)"
+done
+printf '#!/bin/sh\necho fake\n' > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'OK: no real tool on this PATH for claude' && ok "walk safety: path-check OK names the tools" || bad "walk safety: path-check OK text ($out)"
+ws snapshot "relative-state" "$W/podbay-local" 7881; [ "$rc" = 2 ] && ok "walk safety: a relative state file is a usage error" || bad "walk safety: relative state (rc $rc)"
+ws snapshot "$W/state-rel" "podbay-local" 7881; [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'absolute' && ok "walk safety: a relative program path is refused" || bad "walk safety: relative program (rc $rc, $out)"
 printf '#!/bin/sh\n# the real one is /usr/local/bin/claude\ncat /work/claude/state.json\ncat /x/claude.md\n' > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
 [ "$rc" = 0 ] && ok "walk safety: a comment, a folder or a file named like the tool is not a real call" || bad "walk safety: path-check false positive (rc $rc, $out)"
 rm "$FB/claude"; ln -s "$RB/claude" "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
