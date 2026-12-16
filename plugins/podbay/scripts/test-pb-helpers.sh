@@ -238,7 +238,7 @@ ws snapshot "$W/state" "$W/podbay-local" 7881
 ws check "$W/state"
 [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '^walk-safety: OK' && ok "walk safety: nothing changed: OK" || bad "walk safety: unchanged check (rc $rc, $out)"
 printf 'real-v2\n' > "$W/podbay-local"; ws check "$W/state"
-[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'binary changed' && ok "walk safety: a replaced real binary fails the check" || bad "walk safety: binary change (rc $rc, $out)"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'program changed' && ok "walk safety: a replaced real binary fails the check" || bad "walk safety: binary change (rc $rc, $out)"
 printf 'real-v1\n' > "$W/podbay-local"; echo 5151 > "$W/pid"; ws check "$W/state"
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'restarted' && ok "walk safety: a restarted real service (new PID) fails the check" || bad "walk safety: PID change (rc $rc, $out)"
 echo 4242 > "$W/pid"; rm "$W/podbay-local"; ws check "$W/state"
@@ -247,7 +247,7 @@ printf 'real-v1\n' > "$W/podbay-local"
 printf 'copied during the walk' > "$W/clip"; ws restore-clipboard "$W/state"
 [ "$rc" = 0 ] && [ "$(cat "$W/clip")" = 'my clipboard' ] && ok "walk safety: the saved clipboard is put back" || bad "walk safety: clipboard ($(cat "$W/clip"), rc $rc)"
 rm -f "$W/pid"; ws snapshot "$W/state2" "$W/none" 7881
-[ "$rc" = 0 ] && grep -q '^port 7881 pid none$' "$W/state2" && grep -q '^binary missing ' "$W/state2" && ok "walk safety: no real app installed or running is recorded, not an error" || bad "walk safety: nothing installed (rc $rc, $out)"
+[ "$rc" = 0 ] && grep -q '^port 7881 pid none$' "$W/state2" && grep -q "^binary	missing	" "$W/state2" && ok "walk safety: no real app installed or running is recorded, not an error" || bad "walk safety: nothing installed (rc $rc, $out)"
 ws check "$W/state2"; [ "$rc" = 0 ] && ok "... and still nothing after the walk passes" || bad "walk safety: nothing-installed check (rc $rc, $out)"
 ws snapshot "$W/state" "$W/podbay-local" 7881; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'exists' && ok "walk safety: snapshot never overwrites an earlier one" || bad "walk safety: overwrite (rc $rc, $out)"
 ws snapshot "$W/state3" "$W/podbay-local" seven; [ "$rc" = 2 ] && ok "walk safety: a port that is not a number is a usage error" || bad "walk safety: bad port (rc $rc)"
@@ -265,6 +265,62 @@ rm -f "$W/pid"; ws snapshot "$W/state-np" "$W/podbay-local" 7881
 echo 4242 > "$W/pid"; ws snapshot "$W/state-st" "$W/podbay-local" 7881; rm -f "$W/pid"; ws check "$W/state-st"
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'pid 4242 -> none' && ok "walk safety: a stopped real service fails the check" || bad "walk safety: stopped service (rc $rc, $out)"
 ws check "$W/no-such-state"; [ "$rc" = 2 ] && ok "walk safety: check without a snapshot is a usage error" || bad "walk safety: missing state (rc $rc)"
+# The real program is a link into the app bundle: a snapshot records the link and the program it points to, with one clipboard copy.
+mkdir -p "$W/App.app/Contents/MacOS"; printf 'app-v1\n' > "$W/App.app/Contents/MacOS/prog"; ln -s "$W/App.app/Contents/MacOS/prog" "$W/realbin"
+echo 4242 > "$W/pid"; printf 'clip-once' > "$W/clip"; ws snapshot "$W/state-b" "$W/realbin" 7881
+[ "$rc" = 0 ] && [ "$(grep -c "^binary	" "$W/state-b")" = 2 ] && grep -q "	$(cd "$W" && pwd -P)/App.app/Contents/MacOS/prog$" "$W/state-b" && ok "walk safety: a linked program is snapshot with the program it points to" || bad "walk safety: link target not recorded ($(cat "$W/state-b" 2>/dev/null))"
+[ "$(ls "$W"/state-b* | wc -l | tr -d ' ')" = 2 ] && ok "walk safety: ... with one clipboard copy" || bad "walk safety: clipboard copies ($(ls "$W"/state-b*))"
+printf 'app-v2\n' > "$W/App.app/Contents/MacOS/prog"; ws check "$W/state-b"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q "CHANGED: .*App.app/Contents/MacOS/prog" && ok "walk safety: a replaced program inside the bundle fails the check" || bad "walk safety: bundle program change (rc $rc, $out)"
+printf 'app-v1\n' > "$W/App.app/Contents/MacOS/prog"; printf 'other\n' > "$W/other-bin"; ws snapshot "$W/state-m" "$W/podbay-local" 7881 "$W/other-bin"
+printf 'other-2\n' > "$W/other-bin"; ws check "$W/state-m"
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'other-bin' && ok "walk safety: extra programs after the port are snapshot too" || bad "walk safety: extra binary (rc $rc, $out)"
+# path-check: the walk machines must reach the stand-ins, never the real tools.
+FB="$W/fakebin"; RB="$W/realtools"; mkdir -p "$FB" "$RB"
+for t in claude gh glab tailscale; do printf '#!/bin/sh\necho real\n' > "$RB/$t"; printf '#!/bin/sh\necho fake\n' > "$FB/$t"; done; chmod +x "$FB"/* "$RB"/*
+ws path-check "$FB" "$FB:$RB:/usr/bin:/bin" claude gh glab tailscale
+[ "$rc" = 0 ] && ok "walk safety: path-check passes when every tool resolves to a stand-in" || bad "walk safety: path-check good PATH (rc $rc, $out)"
+ws path-check "$FB" "$RB:$FB:/usr/bin:/bin" claude gh glab tailscale
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q "REFUSED: claude resolves to $(cd "$RB" && pwd -P)/claude" && ok "walk safety: path-check refuses a real tool before the stand-ins on PATH" || bad "walk safety: path-check real first (rc $rc, $out)"
+rm "$FB/glab"; ws path-check "$FB" "$FB:$RB" glab
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED: glab' && ok "walk safety: path-check refuses a real tool with no stand-in" || bad "walk safety: path-check missing stand-in (rc $rc, $out)"
+ws path-check "$FB" "$FB:/usr/bin" glab; [ "$rc" = 0 ] && ok "walk safety: a tool found nowhere on PATH is fine" || bad "walk safety: path-check absent tool (rc $rc, $out)"
+printf '#!/bin/sh\nexec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"\n' > "$FB/tailscale"
+ws path-check "$FB" "$FB:$RB" tailscale
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED: stand-in tailscale calls a real tool' && ok "walk safety: path-check refuses a stand-in that calls the real tool" || bad "walk safety: stand-in exec real (rc $rc, $out)"
+for form in 'exec ~/.local/bin/claude "$@"' 'exec "$HOME/.local/bin/claude" "$@"' 'exec ${REAL}/claude "$@"' 'command -p claude "$@"' 'env -i claude "$@"'; do
+  printf '#!/bin/sh\n%s\n' "$form" > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+  [ "$rc" = 1 ] && ok "walk safety: path-check refuses a stand-in that runs: $form" || bad "walk safety: missed real call: $form (rc $rc)"
+done
+for form in '/usr/bin/env claude "$@"' 'PATH=/opt/real:$PATH claude "$@"' 'echo "x #"; /opt/real/claude "$@"'; do
+  printf '#!/bin/sh\n%s\n' "$form" > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+  [ "$rc" = 1 ] && ok "walk safety: path-check refuses a stand-in that runs: $form" || bad "walk safety: missed real call: $form (rc $rc)"
+done
+printf '#!/bin/sh\necho fake\n' > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'OK: no real tool on this PATH for claude' && ok "walk safety: path-check OK names the tools" || bad "walk safety: path-check OK text ($out)"
+ws snapshot "relative-state" "$W/podbay-local" 7881; [ "$rc" = 2 ] && ok "walk safety: a relative state file is a usage error" || bad "walk safety: relative state (rc $rc)"
+ws snapshot "$W/state-rel" "podbay-local" 7881; [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'absolute' && ok "walk safety: a relative program path is refused" || bad "walk safety: relative program (rc $rc, $out)"
+printf '#!/bin/sh\n# the real one is /usr/local/bin/claude\ncat /work/claude/state.json\ncat /x/claude.md\n' > "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+[ "$rc" = 0 ] && ok "walk safety: a comment, a folder or a file named like the tool is not a real call" || bad "walk safety: path-check false positive (rc $rc, $out)"
+rm "$FB/claude"; ln -s "$RB/claude" "$FB/claude"; ws path-check "$FB" "$FB:$RB" claude
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED: stand-in claude is a link' && ok "walk safety: path-check refuses a stand-in that is a link to a real tool" || bad "walk safety: symlink stand-in (rc $rc, $out)"
+rm "$FB/claude"; printf '#!/bin/sh\necho fake\n' > "$FB/claude"; chmod +x "$FB/claude"
+# home-check: never the real home folder.
+RH="$W/realhome"; TH="$W/throwaway"; mkdir -p "$RH" "$TH"
+hc() { out="$(PB_WALK_REAL_HOME="$RH" bash "$WS" home-check "$@" 2>&1)"; rc=$?; }
+hc "$TH"; [ "$rc" = 0 ] && ok "walk safety: home-check passes a throw-away home" || bad "walk safety: home-check throw-away (rc $rc, $out)"
+hc "$RH"; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED' && ok "walk safety: home-check refuses the real home folder" || bad "walk safety: home-check real (rc $rc)"
+ln -s "$RH" "$W/homelink"; hc "$W/homelink"; [ "$rc" = 1 ] && ok "walk safety: home-check refuses a link to the real home" || bad "walk safety: home-check link (rc $rc)"
+hc "$W/nohome"; [ "$rc" = 2 ] && ok "walk safety: home-check of a missing folder is an error" || bad "walk safety: home-check missing (rc $rc)"
+ws snapshot "$W/no-such-dir/state" "$W/podbay-local" 7881; [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'no folder' && ok "walk safety: snapshot into a missing folder says so" || bad "walk safety: snapshot missing folder (rc $rc, $out)"
+ws path-check "$FB" "" claude; [ "$rc" = 2 ] && ok "walk safety: path-check without a PATH is a usage error" || bad "walk safety: path-check usage (rc $rc)"
+# bundle-check: the walk's app must not share the installed app's bundle id (and so its login service).
+mk_app() { mkdir -p "$1/Contents"; plutil -create xml1 "$1/Contents/Info.plist"; plutil -insert CFBundleIdentifier -string "$2" "$1/Contents/Info.plist"; }
+mk_app "$W/Walk.app" com.example.app-local-w; mk_app "$W/Installed.app" com.example.app-local; mk_app "$W/Same.app" com.example.app-local
+ws bundle-check "$W/Walk.app" "$W/Installed.app"; [ "$rc" = 0 ] && ok "walk safety: bundle-check passes a variant with its own bundle id" || bad "walk safety: bundle-check variant (rc $rc, $out)"
+ws bundle-check "$W/Same.app" "$W/Installed.app"; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED' && ok "walk safety: bundle-check refuses the installed app's bundle id" || bad "walk safety: bundle-check same id (rc $rc, $out)"
+ws bundle-check "$W/Walk.app" "$W/NotInstalled.app"; [ "$rc" = 0 ] && ok "walk safety: bundle-check passes when nothing is installed" || bad "walk safety: bundle-check nothing installed (rc $rc)"
+ws bundle-check "$W/Missing.app" "$W/Installed.app"; [ "$rc" = 2 ] && ok "walk safety: bundle-check without a bundle id in the walk app is an error" || bad "walk safety: bundle-check missing walk app (rc $rc)"
 ws bogus; [ "$rc" = 2 ] && ok "walk safety: an unknown command is a usage error" || bad "walk safety: unknown command (rc $rc)"
 
 echo "passed $pass, failed $fail"

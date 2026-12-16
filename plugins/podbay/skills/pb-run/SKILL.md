@@ -16,7 +16,7 @@ Until the app tags each tmux session with the environment that started it, a Loc
 ## Run
 
 1. Status first: `ps -axo pid,command | grep podbay | grep -v grep` and `lsof -nP -iTCP -sTCP:LISTEN | grep podbay`. Each variant's binary path shows its checkout.
-2. Pick a suffix and port for this checkout. Reuse the one already used for this checkout (look for `target-local-*` in it). Otherwise take a free pair: 1-2 lowercase letters/digits, port 7882 and up. 7880 (dev) and 7881 (plain local) are taken.
+2. Pick a suffix and port for this checkout. Reuse the one already used for this checkout (look for `target-local-*` in it). Otherwise take a free pair: 1-2 lowercase letters/digits, port 7882 and up, and a new suffix with no leftovers (no `~/.config/podbay-local-<suffix>` and no `~/.local/bin/podbay-local-<suffix>` from an earlier build; if there are leftovers, take another suffix or ask the user). 7880 (dev) and 7881 (plain local) are taken.
 3. If a variant with this suffix is running, stop its window first: `kill <pid>` of the `target-local-<suffix>/debug/podbay` process without `--headless`.
 4. The checkout must be clean (commit first). Run `<kit>/automation/local-variants/pb-local-build.sh <checkout> <suffix> <port> --run`.
 5. A new variant starts signed out. Tell the user to sign in in its window, or to run `podbay-local-<suffix> login`. Never type the password yourself.

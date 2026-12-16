@@ -3,6 +3,10 @@
 
 Usage:
   pb-feature-rows.py rows <data file> <checkout> <previous tag> <head> --release <x.y.z> [--mrs N,N] [--max-rows-per-string N]
+  pb-feature-rows.py rows <data file> <checkout> --since-verify <release folder> <head> --release <x.y.z> [...]
+      Prints feature-map.md; --mrs keeps only the changes of those MRs' merge commits; --since-verify starts at verify-head: in state.md.
+  pb-feature-rows.py pending <absolute release folder>
+      Lists the Walk rows of feature-map.md that have no result under "## Manual tier (pb-app-walk)" in verify.md.
       Prints feature-map.md (format in reference/feature-map-rows.md).
   pb-feature-rows.py check <absolute release folder> <x.y.z> <head sha>
       Exit 1 when state.md or feature-map.md in the folder is for another release or head.
@@ -96,17 +100,26 @@ def rows_cmd(argv):
     pos, opt = [], {}
     i = 0
     while i < len(argv):
-        if argv[i] in ("--release", "--mrs", "--max-rows-per-string") and i + 1 < len(argv):
+        if argv[i] in ("--release", "--mrs", "--max-rows-per-string", "--since-verify") and i + 1 < len(argv):
             opt[argv[i]] = argv[i + 1]
             i += 2
         else:
             pos.append(argv[i])
             i += 1
+    if "--since-verify" in opt and len(pos) != 3:
+        die("--since-verify takes the place of the previous tag: rows <data file> <checkout> --since-verify <release folder> <head> --release <x.y.z>")
+    if "--since-verify" in opt:
+        vh = header(os.path.join(opt["--since-verify"], "state.md"), ("verify-head",))
+        if not vh or not vh.get("verify-head"):
+            die("no verify-head: line in %s" % os.path.join(opt["--since-verify"], "state.md"))
+        pos = pos[:2] + [vh["verify-head"]] + pos[2:]
     if len(pos) != 4 or "--release" not in opt:
         die(__doc__.strip().splitlines()[3].strip())
     data_path, checkout, tag, head = pos
     release = opt["--release"]
     mrs = {int(x) for x in opt.get("--mrs", "").split(",") if x.strip().isdigit()}
+    if "--mrs" in opt and not mrs:
+        die("--mrs needs MR numbers, for example --mrs 41,43")
     cap = opt.get("--max-rows-per-string", "5")
     if not cap.isdigit() or int(cap) < 1:
         die("--max-rows-per-string needs a number of 1 or more")
@@ -125,8 +138,29 @@ def rows_cmd(argv):
             die("every row needs the text fields id, area, title and src: %r" % (r.get("id") if isinstance(r, dict) else r))
     head_sha = git(checkout, "rev-parse", "--verify", head + "^{commit}").strip()
     git(checkout, "rev-parse", "--verify", tag + "^{commit}")
-    changed = [f for f in git(checkout, "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", tag, head_sha).splitlines() if f]
-    lines = file_diff(checkout, tag, head_sha, changed)
+    pairs = [(tag, head_sha)]
+    if mrs:
+        pairs, seen = [], set()
+        for rec in git(checkout, "log", "--first-parent", "--merges", "--format=%H%x00%B%x01", "%s..%s" % (tag, head_sha)).split("\x01"):
+            if "\x00" not in rec:
+                continue
+            sha, body = rec.strip().split("\x00", 1)
+            nums = {int(n) for n in re.findall(r"See merge request \S*!(\d+)\b", body)} & mrs
+            if nums:
+                pairs.append((sha + "^1", sha))
+                seen |= nums
+        missing = sorted(mrs - seen)
+        mrs = seen
+        if missing and "--since-verify" in opt:
+            print("feature-rows: %s merged before the verify head; left out of this re-run" % ", ".join("!%d" % n for n in missing), file=sys.stderr)
+        elif missing:
+            die("no merge commit in %s..%s names %s" % (tag, head_sha, ", ".join("!%d" % n for n in missing)))
+    changed, lines = [], {}
+    for a, b in pairs:
+        ch = [f for f in git(checkout, "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", a, b).splitlines() if f]
+        for f, ls in file_diff(checkout, a, b, ch).items():
+            lines.setdefault(f, []).extend(ls)
+        changed += [f for f in ch if f not in changed]
     for f in changed:
         lines.setdefault(f, [])
     added, before = set(), set()
@@ -178,22 +212,30 @@ def rows_cmd(argv):
     print("head: %s" % head_sha)
     print("tag: %s" % tag)
     print("source: %s (%s)" % (os.path.abspath(data_path), data.get("base", "no base")))
-    print("rows: %d of %d" % (len(found), len(rows)))
+    print("rows: %d of %d (walk %d, file matches only %d)" % (len(found), len(rows), sum(1 for _, w in found if any(not x.startswith("file ") for x in w)), sum(1 for _, w in found if all(x.startswith("file ") for x in w))))
     print()
-    print("| id | area | title | why |")
-    print("|---|---|---|---|")
-    for r, why in found:
-        print("| %s | %s | %s | %s |" % (cell(r["id"]), cell(r["area"]), cell(r["title"]), cell("; ".join(why))))
+    walk = [(r, w) for r, w in found if any(not x.startswith("file ") for x in w)]
+    files = [(r, w) for r, w in found if all(x.startswith("file ") for x in w)]
+    for title, part in (("Walk", walk), ("File matches only", files)):
+        print("## %s" % title)
+        print()
+        print("| id | area | title | why |")
+        print("|---|---|---|---|")
+        for r, why in part:
+            print("| %s | %s | %s | %s |" % (cell(r["id"]), cell(r["area"]), cell(r["title"]), cell("; ".join(why))))
+        print()
     by = lambda k: sum(1 for _, w in found if any(x.startswith(k) for x in w))
     print("feature-rows: %d of %d rows; by file %d, by string %d, by mr %d" % (len(found), len(rows), by("file "), by("string "), by("mr ")), file=sys.stderr)
 
 
-def header(path):
+def header(path, keys=("release", "head")):
     vals = {}
     try:
         for line in open(path, encoding="utf-8"):
-            m = re.match(r"^(release|head): (\S+)\s*$", line)
-            if m and m.group(1) not in vals:
+            if line.startswith("## ") or line.startswith("|"):
+                break
+            m = re.match(r"^([a-z-]+): (\S+)\s*$", line)
+            if m and m.group(1) in keys and m.group(1) not in vals:
                 vals[m.group(1)] = m.group(2)
     except OSError:
         return None
@@ -207,7 +249,8 @@ def check_cmd(argv):
     if not os.path.isabs(folder):
         die("give the release folder as an absolute path, not %s" % folder)
     bad = []
-    for name in ("state.md", "feature-map.md"):
+    names = ["state.md", "feature-map.md"] + (["verify.md"] if os.path.exists(os.path.join(folder, "verify.md")) else [])
+    for name in names:
         vals = header(os.path.join(folder, name))
         if vals is None:
             bad.append("%s is missing in %s" % (name, folder))
@@ -224,6 +267,36 @@ def check_cmd(argv):
     sys.exit(1 if bad else 0)
 
 
+def table_ids(text):
+    return [l.split("|")[1].strip() for l in text.splitlines() if l.startswith("| ") and not l.startswith("| id ") and not l.startswith("| row ")]
+
+
+def pending_cmd(argv):
+    if len(argv) != 1 or not os.path.isabs(argv[0]):
+        die("usage: pb-feature-rows.py pending <absolute release folder>")
+    try:
+        fm = open(os.path.join(argv[0], "feature-map.md"), encoding="utf-8").read()
+    except OSError as e:
+        die("cannot read feature-map.md: %s" % e)
+    if "## Walk" not in fm:
+        die("feature-map.md has no ## Walk table; write it again with pb-feature-rows.py rows")
+    walk = fm.split("## Walk", 1)[1].split("\n## ", 1)[0]
+    try:
+        v = open(os.path.join(argv[0], "verify.md"), encoding="utf-8").read()
+    except OSError:
+        v = ""
+    done = set()
+    if "## Manual tier (pb-app-walk)" in v:
+        sec = v.split("## Manual tier (pb-app-walk)", 1)[1].split("\n## ", 1)[0]
+        reached = "\n".join(l for l in sec.splitlines() if "not reached" not in l)
+        done = set(table_ids(reached))
+    rows = [l for l in walk.splitlines() if l.startswith("| ") and not l.startswith("| id ")]
+    left = [l for l in rows if l.split("|")[1].strip() not in done]
+    for l in left:
+        print(" | ".join(c.strip() for c in l.strip("|").split("|")[:3]))
+    print("feature-rows: %d of %d walk rows have no result yet" % (len(left), len(rows)), file=sys.stderr)
+
+
 def main():
     a = sys.argv[1:]
     if not a:
@@ -232,6 +305,8 @@ def main():
         rows_cmd(a[1:])
     elif a[0] == "check":
         check_cmd(a[1:])
+    elif a[0] == "pending":
+        pending_cmd(a[1:])
     else:
         die("unknown command %s" % a[0])
 
