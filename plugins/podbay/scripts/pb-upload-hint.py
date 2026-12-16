@@ -62,6 +62,9 @@ def main():
                         words, idx = sub, j
                 except ValueError:
                     pass
+        if idx and words[0] in ("cp", "mv", "rm", "ln", "chmod", "chown", "touch", "sed", "perl", "install", "truncate", "dd", "tee", "cat", "head", "tail", "ls", "grep", "rg", "less", "file", "diff", "cmp", "wc", "shasum"):
+            why.append("it is not an upload: a command that names the script may only read it plainly (cat, head, tail, wc or shasum with plain options and paths); change the script's text with the Edit tool in the kit repo, never in the plugin cache")
+            idx = []
         if idx:
             i = idx[0]
             pre, rest = words[:i], words[i + 1:]

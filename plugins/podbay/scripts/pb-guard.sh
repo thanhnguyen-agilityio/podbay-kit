@@ -453,11 +453,15 @@ J="${CMD//"$BSNL"/}"
 J="${J%\\}"
 UC="${CMD%"${CMD##*[!$'\n']}"}"
 # 9b. pb-upload.sh, the plugin's own script, is the one quiet upload route. Only the exact command
-#    `bash <this plugin's scripts>/pb-upload.sh <file> [project]` passes: single spaces, unquoted plain characters, the
-#    script path equal to this plugin's own file (not a copy), no prefix, no second command, and the file accepted by the
-#    script's own `--check`. Any other command that names pb-upload goes to the prompt (ask_upload). The token file is
-#    read only by the script: any command that names it, or the host file (a rewritten host would receive the token), is blocked. Not caught: a path built with quotes or globs
-#    (`pb-up""load-token`), or a session's own script; the real limits are the per-machine token and its file mode.
+#    `bash <script> <file> [project]` passes: single spaces, unquoted plain characters, <script> this plugin's own file
+#    (not a copy), a `~/` path to it, or a real byte-identical pb-upload.sh in another version folder of the same cache
+#    root; no prefix, no second command, and the file accepted by the script's own `--check`. A plain read of the
+#    script (cat, head, tail, wc or shasum with plain options and plain paths only) passes on to the rules below. Any
+#    other command that names pb-upload is blocked, never asked (auto mode may have nobody at the prompt), with the
+#    failed condition and the exact command from pb-upload-hint.py. The token file is read only by the script: any
+#    command that names it, or the host file (a rewritten host would receive the token), is blocked. Not caught: a path
+#    built with quotes or globs (`pb-up""load-token`), or a session's own script; the real limits are the per-machine
+#    token and its file mode.
 case "$J" in *pb-upload-token*|*pb-upload-host*) block "The upload token and host files (pb-upload-token, pb-upload-host) are read only by pb-upload.sh, and only the person changes them. Do not read, copy, list or write them; run bash <plugin>/scripts/pb-upload.sh <picture in .podbay/> to upload." ;; esac
 # 9c. pb-upload.sh (as its own file name) in a compound command is blocked, not asked: ; && || |, a for, while or until
 #    loop, a new line or any other control character (tab, carriage return) inside the command (trailing newlines are fine; checked on the raw text, so a line continuation counts too), or any $ or backtick (variable or command
@@ -467,13 +471,13 @@ case "$J" in *pb-upload-token*|*pb-upload-host*) block "The upload token and hos
 UPW='(^|[^A-Za-z0-9_-])pb-upload\.sh'
 UPLOOP='(^|[[:space:];&|(`])(for[[:space:]]+([A-Za-z_][A-Za-z0-9_]*[[:space:]]+in([[:space:]]|$)|\(\()|(while|until)[[:space:]].*[[:space:];]do([[:space:]]|$))'
 if [[ "$J" =~ $UPW ]]; then
-  case "$J" in *';'*|*'&&'*|*'|'*|*'$'*|*'`'*) UPBAD=1 ;; *) UPBAD=0 ;; esac
+  case "$J" in *';'*|*'&'*|*'|'*|*'$'*|*'`'*) UPBAD=1 ;; *) UPBAD=0 ;; esac
   [[ "$J" =~ $UPLOOP ]] && UPBAD=1
   case "$UC" in *[[:cntrl:]]*) UPBAD=1 ;; esac
   UPWHY="it has a new line or another control character"
   case "$J" in *'$'*|*'`'*) UPWHY="it has a \$ variable or command substitution" ;; esac
   [[ "$J" =~ $UPLOOP ]] && UPWHY="it is in a loop"
-  case "$J" in *';'*|*'&&'*|*'|'*) UPWHY="it is chained or piped (; && || |)" ;; esac
+  case "$J" in *';'*|*'&'*|*'|'*) UPWHY="it is chained or piped (; & && || |)" ;; esac
   [ "$UPBAD" = 1 ] && block "pb-upload.sh must run as its own command: $UPWHY. Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional), on one line, from the checkout root, with no cd first. No loop, chain (; && ||), pipe, new line, \$ variable or command substitution. To write text that only names the script (a note, a task list), use the Edit or Write tool, not a shell command or heredoc."
 fi
 # up_script_ok <path>: this plugin's pb-upload.sh, or a real (not linked) pb-upload.sh in a version folder (digits and
@@ -492,8 +496,8 @@ up_script_ok() {
 }
 if [[ "$J" =~ $UPW ]]; then
   UPS="$HERE/pb-upload.sh"; LDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  UPREAD='^(cat|head|tail|less|grep|rg|wc|ls|file|shasum|diff|cmp)[[:space:]]'
-  if [[ "$UC" =~ $UPREAD ]] && [[ "$UC" != *'>'* ]]; then
+  UPREAD='^(cat|head|tail|wc|shasum)( -[A-Za-z0-9]+)*( [A-Za-z0-9._/-]+)+$'
+  if [[ "$UC" =~ $UPREAD ]]; then
     :
   else
     UPRE='^bash (~?[A-Za-z0-9._/-]+) ([A-Za-z0-9._/-]+)( ([A-Za-z0-9._/-]+))?$'
