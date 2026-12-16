@@ -120,5 +120,6 @@ What the walk cannot show, besides the list above:
 - Rows the notes README marks as not covered or still being tested.
 - Any row the walk marked not run.
 - Remote Control: the stand-ins cannot show it.
+- What `pb-walk-safety.sh path-check` cannot see: path-check sees only the PATH it is given, not the PATH of the app's login service or a tool the app calls by its absolute path; a stand-in folder first on PATH is the real guard.
 - The usage limits and a full account: the `claude` stand-in has no status line, so a limits reading needs a hand-made usage file.
 - Pictures of a machine that reached a real service hold real names and addresses: keep them local, never commit an unmasked picture, and mask before any upload.

@@ -110,7 +110,10 @@ run rows "$D/features.json" "$M" v1.0.0 develop --release 1.1.0 --mrs abc
 V="$D/rel-v/1.1.0"; mkdir -p "$V"; mid="$(mg rev-parse develop~1)"
 printf 'release: 1.1.0\nhead: %s\nverify-head: %s\n' "$(mg rev-parse develop)" "$mid" > "$V/state.md"
 run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0
-[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q "^tag: $mid$" && printf '%s\n' "$out" | grep -q '^| B-01 ' && ! printf '%s\n' "$out" | grep -q '^| A-01 ' && ok "rows: --since-verify starts at the verify head in state.md" || bad "rows: --since-verify (rc $rc, $(cat "$D/err"))"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q "^tag: $mid$" && printf '%s\n' "$out" | grep -q '^| A-01 ' && ! printf '%s\n' "$out" | grep -q '^| B-01 ' && ok "rows: --since-verify starts at the verify head in state.md" || bad "rows: --since-verify (rc $rc, $(cat "$D/err"))"
+printf 'release: 1.1.0\nhead: %s\nverify-head: %s\n' "$(mg rev-parse develop)" "$(mg rev-parse develop~1)" > "$V/state.md"
+run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0 --mrs 41,43
+[ "$rc" = 0 ] && grep -q '!41' "$D/err" && printf '%s\n' "$out" | grep -q '^| A-01 ' && ! printf '%s\n' "$out" | grep -q '^| B-01 ' && ok "rows: on a re-run an MR merged before the verify head is noted, not an error" || bad "rows: --since-verify with --mrs (rc $rc, $(cat "$D/err"))"
 printf 'release: 1.1.0\nhead: x\n' > "$V/state.md"; run rows "$D/features.json" "$M" --since-verify "$V" develop --release 1.1.0
 [ "$rc" = 2 ] && grep -q 'verify-head' "$D/err" && ok "rows: --since-verify without a verify-head line is an error" || bad "rows: --since-verify no line (rc $rc)"
 

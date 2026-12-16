@@ -6,10 +6,13 @@
 #        pb-walk-safety.sh restore-clipboard <state file>           (puts the saved clipboard back and deletes the saved copy)
 #        pb-walk-safety.sh path-check <stand-in folder> <PATH of the walk machines> <tool>...
 #            (exit 1 when a tool resolves outside the stand-in folder, or a stand-in calls a real tool by path)
+#            (it sees only the PATH it is given, not the PATH of the app's login service or tools called by absolute path)
 #        pb-walk-safety.sh bundle-check <walk app> <installed app>  (exit 1 when both have the same bundle id)
+#        pb-walk-safety.sh home-check <home folder for a build, setup or install step>
+#            (exit 1 when it is the real home folder, a link to it, or holds a keychain)
 # Exit: 0 unchanged or done, 1 something changed or refused, 2 usage.
 set -u
-usage() { sed -n 3,10p "$0" | sed 's/^# //'; exit 2; }
+usage() { sed -n 3,14p "$0" | sed 's/^# //'; exit 2; }
 hash_of() { local h; [ -f "$1" ] && h="$(shasum -a 256 "$1" 2>/dev/null)" && echo "${h%% *}" || echo missing; }
 link_of() { [ -L "$1" ] && readlink "$1" || echo none; }
 pid_on() { local p; p="$(lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $2; exit}')"; echo "${p:-none}"; }
@@ -20,6 +23,7 @@ case "$cmd" in
   snapshot)
     state="${2:-}"; bin="${3:-}"; port="${4:-}"
     [ -n "$state" ] && [ -n "$bin" ] && [[ "$port" =~ ^[0-9]+$ ]] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || usage
+    [ -d "$(dirname "$state")" ] || { echo "walk-safety: no folder $(dirname "$state") for the state file"; exit 2; }
     [ ! -e "$state" ] || { echo "walk-safety: $state exists; use a new file for each walk"; exit 1; }
     shift 4; progs=("$bin" "$@"); seen=""
     ( umask 077
@@ -66,8 +70,15 @@ case "$cmd" in
       if [ -n "$found" ] && [ "$(dirname "$found")" != "$fb" ]; then
         echo "walk-safety: REFUSED: $t resolves to $found, not to a stand-in in $fb"; bad=1
       fi
-      if [ -f "$fb/$t" ] && grep -Eiq "(^|[[:space:]\"'=(])/[^[:space:]\"']*/$t([./[:space:]\"']|\$)" "$fb/$t"; then
-        echo "walk-safety: REFUSED: stand-in $t calls a real tool by its path"; bad=1
+      if [ -L "$fb/$t" ]; then
+        echo "walk-safety: REFUSED: stand-in $t is a link to $(readlink "$fb/$t"); a stand-in must be a file of its own"; bad=1
+      elif [ -f "$fb/$t" ]; then
+        body="$(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' "$fb/$t")"
+        bypath="(^|[[:space:]\"'=(;&|])(~|\\\$\\{?[A-Za-z_][A-Za-z0-9_]*\\}?)?(/[^[:space:]\"';&|]*)?/$t([[:space:]\"';&|)]|\$)"
+        byname="(^|[[:space:];&|(])(command[[:space:]]+-p|env([[:space:]]+-[A-Za-z]+)*([[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*)[[:space:]]+$t([[:space:]]|\$)"
+        if printf '%s\n' "$body" | grep -Eiq "$bypath" || printf '%s\n' "$body" | grep -Eq "$byname"; then
+          echo "walk-safety: REFUSED: stand-in $t calls a real tool by its path"; bad=1
+        fi
       fi
     done
     [ "$bad" = 0 ] && echo "walk-safety: OK: $* reach only the stand-ins in $fb (or nothing)"
@@ -80,5 +91,17 @@ case "$cmd" in
       echo "walk-safety: REFUSED: $wapp has the installed app's bundle id $w; build a variant of its own"; exit 1
     fi
     echo "walk-safety: OK: $wapp ($w) is not the installed app (${i:-none installed})" ;;
+  home-check)
+    h="${2:-}"; [ -n "$h" ] || usage
+    [ -d "$h" ] || { echo "walk-safety: no folder $h"; exit 2; }
+    real="${PB_WALK_REAL_HOME:-$(python3 -c 'import os,pwd; print(pwd.getpwuid(os.getuid()).pw_dir)')}"
+    hp="$(cd "$h" && pwd -P)"; rp="$(cd "$real" 2>/dev/null && pwd -P)"
+    if [ -n "$rp" ] && [ "$hp" = "$rp" ]; then
+      echo "walk-safety: REFUSED: $h is the real home folder; set HOME to a throw-away folder for every build, setup and install step"; exit 1
+    fi
+    if [ -d "$hp/Library/Keychains" ]; then
+      echo "walk-safety: REFUSED: $h holds a keychain, so it is a real user's home; use a new empty folder"; exit 1
+    fi
+    echo "walk-safety: OK: $h is a throw-away home, not the real one ($rp)" ;;
   *) usage ;;
 esac

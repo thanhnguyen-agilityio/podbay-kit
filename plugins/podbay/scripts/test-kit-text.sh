@@ -369,6 +369,12 @@ has   "feature-map-rows.md: re-run since the last verify head" $FR '--since-veri
 has   "feature-map-rows.md: verify.md starts with release and head lines" $FR 'verify\.md.*starts with .release:'
 step  "pb-release step 3: verify.md starts with release and head lines and a Manual tier heading" skills/pb-release/SKILL.md 3 '## Manual tier \(pb-app-walk\)'
 step  "pb-release step 3: records verify-head: in state.md" skills/pb-release/SKILL.md 3 'verify-head: <sha>'
+step  "pb-app-walk: home-check before each build, setup or install step" $A 4 'pb-walk-safety\.sh home-check'
+has   "walk.md: path-check sees only the PATH it is given" $AW 'path-check sees only the PATH'
+has   "feature-map-rows.md: --mrs needs a merge-commit workflow" $FR 'merge-commit workflow'
+has   "feature-map-rows.md: the first column of a verify.md row is the bare id" $FR 'first column.*bare row id'
+step  "pb-release step 3: the walk never uses the plain Local build" skills/pb-release/SKILL.md 3 'the walk never uses this build'
+step  "pb-release step 3: a re-run rewrites the head lines of state.md and verify.md" skills/pb-release/SKILL.md 3 'head:. line in .state\.md. and .verify\.md.'
 lacks "pb-app-walk: never claims 100%" $A '100 ?%'
 lacks "walk.md: never claims 100%" $AW '100 ?%'
 for f in setup.sh stand-ins; do [ ! -e "$ROOT/skills/pb-app-walk/$f" ] && ok "pb-app-walk: $f stays in the notes repo" || bad "pb-app-walk: $f was copied into the kit"; done

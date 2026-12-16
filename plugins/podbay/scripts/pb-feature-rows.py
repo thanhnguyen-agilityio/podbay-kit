@@ -116,6 +116,8 @@ def rows_cmd(argv):
     data_path, checkout, tag, head = pos
     release = opt["--release"]
     mrs = {int(x) for x in opt.get("--mrs", "").split(",") if x.strip().isdigit()}
+    if "--mrs" in opt and not mrs:
+        die("--mrs needs MR numbers, for example --mrs 41,43")
     cap = opt.get("--max-rows-per-string", "5")
     if not cap.isdigit() or int(cap) < 1:
         die("--max-rows-per-string needs a number of 1 or more")
@@ -141,12 +143,14 @@ def rows_cmd(argv):
             if "\x00" not in rec:
                 continue
             sha, body = rec.strip().split("\x00", 1)
-            nums = {int(n) for n in re.findall(r"!(\d+)\b", body)} & mrs
+            nums = {int(n) for n in re.findall(r"See merge request \S*!(\d+)\b", body)} & mrs
             if nums:
                 pairs.append((sha + "^1", sha))
                 seen |= nums
         missing = sorted(mrs - seen)
-        if missing:
+        if missing and "--since-verify" in opt:
+            print("feature-rows: %s merged before the verify head; left out of this re-run" % ", ".join("!%d" % n for n in missing), file=sys.stderr)
+        elif missing:
             die("no merge commit in %s..%s names %s" % (tag, head_sha, ", ".join("!%d" % n for n in missing)))
     changed, lines = [], {}
     for a, b in pairs:
