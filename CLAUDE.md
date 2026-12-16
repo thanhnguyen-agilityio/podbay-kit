@@ -5,10 +5,10 @@ Claude Code plugin marketplace (`podbay-kit`) with one plugin, `podbay`: skills,
 ## Commands
 - `claude plugin validate .` and `claude plugin validate plugins/podbay` : both must pass. Only the missing-icon/LICENSE warning is expected.
 - `bash plugins/podbay/scripts/test-pb-guard.sh` : the guard's tests; 430 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 821 pass, 0 fail (822 with `PB_PRIVATE_NAMES` set to a local list of private names).
+- `bash plugins/podbay/scripts/test-kit-text.sh` : rules in skill and reference text; 829 pass, 0 fail (830 with `PB_PRIVATE_NAMES` set to a local list of private names).
 - `bash plugins/podbay/scripts/test-pb-upload.sh` : `scripts/pb-upload.sh` (picture upload) with a fake `curl` and a fake token and host file in a temp HOME; never a real token; 89 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-ci.sh` : pb-ci's layout check (`skills/pb-ci/layout.sh`) on a fake `crates/` workspace and its in-container steps (`inner.sh`, `scope.sh`) with a fake `cargo` and `cargo nextest`, and `entry.sh` with a fake `setpriv`; no Docker; 249 pass, 0 fail.
-- `bash plugins/podbay/scripts/test-pb-helpers.sh` : pb-ci's Docker start (`skills/pb-ci/docker-up.sh`), the window screenshot helper (`scripts/pb-shot.sh`) the tier 3 real-window check (`skills/pb-verify/ui-window-check.sh`) and the review round setting (`scripts/pb-review-rounds.sh`) and the app-walk safety snapshot (`scripts/pb-walk-safety.sh`); 103 pass, 0 fail.
+- `bash plugins/podbay/scripts/test-pb-helpers.sh` : pb-ci's Docker start (`skills/pb-ci/docker-up.sh`), the window screenshot helper (`scripts/pb-shot.sh`) the tier 3 real-window check (`skills/pb-verify/ui-window-check.sh`) and the review round setting (`scripts/pb-review-rounds.sh`) and the app-walk safety snapshot (`scripts/pb-walk-safety.sh`); 108 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-changelog.sh` : `scripts/pb-changelog-join.py` (checks and joins the `changelog.d/<ticket>.md` CHANGELOG fragments that pb-mr checks and pb-release joins); 34 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-feature-rows.sh` : `scripts/pb-feature-rows.py` (a release's Feature Map rows from the feature data file, and the release folder check) on a fake git repo and fake data; 43 pass, 0 fail.
 - `bash plugins/podbay/scripts/test-pb-group-check.sh` : the group MR gate (`scripts/pb-group-check.sh`) with a fake `glab`; 25 pass, 0 fail.
