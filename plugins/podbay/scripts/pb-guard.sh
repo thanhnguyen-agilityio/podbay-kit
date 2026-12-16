@@ -4,6 +4,8 @@
 # Sibling scripts (publish-check.sh, private-ref-check.sh) are resolved from this script's own directory.
 # Exit 0 = allow. Exit 2 = block, with the reason and the allowed route on stderr.
 # Blocks:
+#   0. Claude credentials and keychain secrets: the Claude credentials file or keychain item, a keychain dump or export,
+#      or a keychain secret printed with -w or -g (rule 0c).
 #   1. cargo fmt / rustfmt anywhere in the command (the code is not rustfmt-formatted).
 #   2. git push with --force, -f, --force-with-lease, +refspec, --all or --mirror.
 #   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop). A push to main or master is allowed only when env PB_KIT_REPO is set to an existing repo path and the push targets a checkout inside it or one whose origin URL equals its origin URL (git -C <path>, or cd into it first). A repo named podbay, podbay-kit or podbay-claude-kit is never allowed. Unset: never allowed.
@@ -89,6 +91,13 @@ case "$TOOL" in mcp__*[Cc]hrome*__file_upload|mcp__*[Cc]hrome*__upload_image|mcp
 [ "$TOOL" = "Bash" ] || exit 0
 CMD="$(cat "$CMDF")"
 [ -n "$CMD" ] || exit 0
+
+# 0c. Claude credentials and keychain secrets are never read, copied or stored: any command naming the Claude credentials
+#    file or keychain item, a keychain dump or export, or a keychain secret printed with -w or -g is blocked.
+CREDRE='\.credentials\.json|Claude Code-credentials|security[[:space:]]+(dump-keychain|export)([[:space:]]|$)|security[[:space:]]+find-(generic|internet)-password[^;&|]*[[:space:]]-[a-zA-Z]*[wg]'
+if printf '%s' "$CMD" | grep -Eiq "$CREDRE"; then
+  block "Claude credentials and keychain secrets are never read, copied or stored. When a step needs a password, a code or a sign-in, the person does it, and the session waits."
+fi
 
 # resolve <path> <base>: print the absolute physical path, or fail if it has variables or does not exist.
 resolve() {

@@ -101,7 +101,7 @@ OSA
 
 ## Needs a person
 
-Every report ends with this list, as rows a person checks:
+Every report ends with this list. In a release, the real-app walk (real.md) takes these rows next, on the real built app; only Tailscale with two machines, Windows, older machines and Update stay with a person. In `full` mode they are rows a person checks:
 
 - A real Claude sign-in and real sessions (the walk uses a stand-in; a person types the password and the code).
 - Windows and Linux (the walk runs on one Mac).

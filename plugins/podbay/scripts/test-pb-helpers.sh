@@ -308,6 +308,14 @@ rm "$FB/claude"; printf '#!/bin/sh\necho fake\n' > "$FB/claude"; chmod +x "$FB/c
 # home-check: never the real home folder.
 RH="$W/realhome"; TH="$W/throwaway"; mkdir -p "$RH" "$TH"
 hc() { out="$(PB_WALK_REAL_HOME="$RH" bash "$WS" home-check "$@" 2>&1)"; rc=$?; }
+# check --restarted-ok: the real-app walk may restart the service; it must run again, with the same program.
+RS="$W/rstate"; ws snapshot "$RS" "$W/podbay-local" 7881
+printf '5151\n' > "$W/pid"; ws check "$RS" --restarted-ok
+[ "$rc" = 0 ] && ok "walk safety: check --restarted-ok accepts a new PID on the port" || bad "walk safety: restarted ok (rc $rc, $out)"
+ws check "$RS"; [ "$rc" = 1 ] && ok "walk safety: plain check still refuses a new PID" || bad "walk safety: plain check new pid (rc $rc)"
+rm -f "$W/pid"; ws check "$RS" --restarted-ok
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not running' && ok "walk safety: check --restarted-ok refuses a stopped service" || bad "walk safety: restarted-ok stopped (rc $rc, $out)"
+printf '4242\n' > "$W/pid"; ws check "$RS" --bogus; [ "$rc" = 2 ] && ok "walk safety: check with an unknown option is a usage error" || bad "walk safety: check option (rc $rc)"
 hc "$TH"; [ "$rc" = 0 ] && ok "walk safety: home-check passes a throw-away home" || bad "walk safety: home-check throw-away (rc $rc, $out)"
 hc "$RH"; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED' && ok "walk safety: home-check refuses the real home folder" || bad "walk safety: home-check real (rc $rc)"
 ln -s "$RH" "$W/homelink"; hc "$W/homelink"; [ "$rc" = 1 ] && ok "walk safety: home-check refuses a link to the real home" || bad "walk safety: home-check link (rc $rc)"
