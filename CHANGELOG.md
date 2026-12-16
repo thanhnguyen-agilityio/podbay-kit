@@ -2,11 +2,15 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
-## podbay 0.20.0 - 2026-12-15
+## podbay 0.20.0 - 2026-12-16
 
 - App walk safety, from the first real release walk. `pb-walk-safety.sh path-check` refuses to start a walk when the machines would reach a real `claude`, `gh`, `glab` or `tailscale`, or a stand-in calls a real tool by path. `bundle-check` refuses a walk app with the installed app's bundle id: the walk builds a `pb-run` variant, never the plain Local build. Every build, setup and install step runs with a throw-away `HOME`, and the real app is checked right after the build. `snapshot` follows a link into the app bundle and records both, with one clipboard copy, and takes more programs after the port.
 - The rest of the walk's problems: the computer-use tools load first; release pictures go into the release folder; the walk uses its own cargo target and a suffix with no leftovers (`pb-run` step 2 too); windows are placed with System Events and brought to the front before clicks; the screenshot scale is measured, not assumed; a row with two paths is two rows; Remote Control and usage limits are not walk rows; unmasked pictures are never committed. `verify.md` starts with `release:` and `head:` lines (checked by `pb-feature-rows.py check`) and has a `## Manual tier (pb-app-walk)` heading; `pb-feature-rows.py pending` lists the rows still to walk, so a long walk runs in parts.
 - `pb-feature-rows.py`: `--mrs` now keeps only the changes of those MRs' merge commits (an unknown MR is an error), `--since-verify <release folder>` starts at `verify-head:` in `state.md` for a re-run, and the file splits into `## Walk` (string and MR matches, walked by default) and `## File matches only` (the host adds rows from there). Both window paths are tested: Terminal, and iTerm with an extra Enter and a check for "esc to interrupt".
+
+## podbay 0.19.1 - 2026-12-16
+
+- pb-guard no longer sends a near-miss `pb-upload.sh` command to the permission prompt, where in auto mode it waited all night with nobody there. A `~/` path to the script passes, and so does a real, byte-identical `pb-upload.sh` in another version folder of the same plugin cache (skill text from an older version). Any other command that runs the script is blocked, never asked: the message (`scripts/pb-upload-hint.py`) says which condition failed (quotes, a comment or redirect, a wrapper, a picture outside the checkout's `.podbay/`, a picture that fails the check) and gives a copy or re-save step and the exact command. The chain block names its reason too, and a read of the script passes. Skills and references give the form the guard accepts, built from `${CLAUDE_PLUGIN_ROOT}`.
 
 ## podbay 0.19.0 - 2026-12-15
 
