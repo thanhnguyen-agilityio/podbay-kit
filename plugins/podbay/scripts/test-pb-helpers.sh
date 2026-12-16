@@ -308,6 +308,31 @@ rm "$FB/claude"; printf '#!/bin/sh\necho fake\n' > "$FB/claude"; chmod +x "$FB/c
 # home-check: never the real home folder.
 RH="$W/realhome"; TH="$W/throwaway"; mkdir -p "$RH" "$TH"
 hc() { out="$(PB_WALK_REAL_HOME="$RH" bash "$WS" home-check "$@" 2>&1)"; rc=$?; }
+# check --restarted-ok: the real-app walk may restart the service; it must run again, with the same program.
+RS="$W/rstate"; ws snapshot "$RS" "$W/podbay-local" 7881
+printf '5151\n' > "$W/pid"; ws check "$RS" --restarted-ok
+[ "$rc" = 0 ] && ok "walk safety: check --restarted-ok accepts a new PID on the port" || bad "walk safety: restarted ok (rc $rc, $out)"
+ws check "$RS"; [ "$rc" = 1 ] && ok "walk safety: plain check still refuses a new PID" || bad "walk safety: plain check new pid (rc $rc)"
+rm -f "$W/pid"; ws check "$RS" --restarted-ok
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'not running' && ok "walk safety: check --restarted-ok refuses a stopped service" || bad "walk safety: restarted-ok stopped (rc $rc, $out)"
+rm -f "$W/pid"; RS2="$W/rstate2"; ws snapshot "$RS2" "$W/podbay-local" 7881
+printf '6161\n' > "$W/pid"; ws check "$RS2" --restarted-ok
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'did not run before' && ok "walk safety: check --restarted-ok refuses a service that did not run before the walk" || bad "walk safety: restarted-ok started (rc $rc, $out)"
+# The form of the program: a link must stay a link to the same target; a byte-identical copy in its place is a change.
+mkdir -p "$W/app/bin"; printf 'prog v1\n' > "$W/app/bin/prog"; ln -s "$W/app/bin/prog" "$W/lprog"
+printf '4242\n' > "$W/pid"; ws snapshot "$W/fstate" "$W/lprog" 7881
+rm "$W/lprog"; cp "$W/app/bin/prog" "$W/lprog"; ws check "$W/fstate" --restarted-ok
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'relinked' && ok "walk safety: a copy in place of the link is a change of form" || bad "walk safety: copy for link (rc $rc, $out)"
+rm "$W/lprog"; ln -s "$W/app/bin/prog" "$W/lprog"; ws check "$W/fstate" --restarted-ok
+[ "$rc" = 0 ] && ok "walk safety: the same link back passes" || bad "walk safety: link restored (rc $rc, $out)"
+# Not installed is a state: nothing there before, nothing there after.
+rm -f "$W/pid"; ws snapshot "$W/nstate" "$W/none-prog" 7881 "$W/none.plist"
+[ "$rc" = 0 ] && grep -q "missing	none	$W/none.plist" "$W/nstate" && ok "walk safety: a program and plist that are not installed are recorded as missing" || bad "walk safety: not installed snapshot (rc $rc, $out)"
+ws check "$W/nstate" --restarted-ok; [ "$rc" = 0 ] && ok "walk safety: not installed before and after passes" || bad "walk safety: not installed after (rc $rc, $out)"
+printf 'x\n' > "$W/none-prog"; ws check "$W/nstate" --restarted-ok
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'none-prog' && ok "walk safety: a program left installed after the walk is a change" || bad "walk safety: left installed (rc $rc, $out)"
+rm -f "$W/none-prog"
+printf '4242\n' > "$W/pid"; ws check "$RS" --bogus; [ "$rc" = 2 ] && ok "walk safety: check with an unknown option is a usage error" || bad "walk safety: check option (rc $rc)"
 hc "$TH"; [ "$rc" = 0 ] && ok "walk safety: home-check passes a throw-away home" || bad "walk safety: home-check throw-away (rc $rc, $out)"
 hc "$RH"; [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'REFUSED' && ok "walk safety: home-check refuses the real home folder" || bad "walk safety: home-check real (rc $rc)"
 ln -s "$RH" "$W/homelink"; hc "$W/homelink"; [ "$rc" = 1 ] && ok "walk safety: home-check refuses a link to the real home" || bad "walk safety: home-check link (rc $rc)"
