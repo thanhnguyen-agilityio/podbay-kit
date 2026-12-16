@@ -4,8 +4,9 @@
 # Sibling scripts (publish-check.sh, private-ref-check.sh) are resolved from this script's own directory.
 # Exit 0 = allow. Exit 2 = block, with the reason and the allowed route on stderr.
 # Blocks:
-#   0. Claude credentials and keychain secrets: the Claude credentials file or keychain item, a keychain dump or export,
-#      or a keychain secret printed with -w or -g (rule 0c).
+#   0. Claude credentials and keychain secrets: any command that reaches the real credentials file under a home .claude
+#      folder, a security command naming the Claude keychain item, a keychain dump or export, or a keychain secret printed
+#      with -w or -g (rule 0c). A search, diff or log in a repo that only names the file passes.
 #   1. cargo fmt / rustfmt anywhere in the command (the code is not rustfmt-formatted).
 #   2. git push with --force, -f, --force-with-lease, +refspec, --all or --mirror.
 #   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop). A push to main or master is allowed only when env PB_KIT_REPO is set to an existing repo path and the push targets a checkout inside it or one whose origin URL equals its origin URL (git -C <path>, or cd into it first). A repo named podbay, podbay-kit or podbay-claude-kit is never allowed. Unset: never allowed.
@@ -92,12 +93,22 @@ case "$TOOL" in mcp__*[Cc]hrome*__file_upload|mcp__*[Cc]hrome*__upload_image|mcp
 CMD="$(cat "$CMDF")"
 [ -n "$CMD" ] || exit 0
 
-# 0c. Claude credentials and keychain secrets are never read, copied or stored: any command naming the Claude credentials
-#    file or keychain item, a keychain dump or export, or a keychain secret printed with -w or -g is blocked.
-#    The command is read as one line, so a flag on the next line still counts.
-CREDRE='\.claude/\.cred|\.credentials\.json|Claude Code-credentials|security[[:space:]]+(dump-keychain|export)([[:space:]]|$)|security[[:space:]]+find-(generic|internet)-password[^;&|]*[[:space:]]-[a-zA-Z]*[wg]([[:space:]]|$)'
-if printf '%s' "$CMD" | tr '\n\r' '  ' | sed 's/\\ / /g' | grep -Eiq "$CREDRE"; then
-  block "Claude credentials and keychain secrets are never read, copied or stored. When a step needs a password, a code or a sign-in, the person does it, and the session waits. To write text that only names the credentials file, use the Edit or Write tool."
+# 0c. Claude credentials and keychain secrets are never read, copied or stored. Blocked: a command that reaches the real
+#    credentials file under a home .claude folder (by a home path, from inside that folder or the home folder, or after a
+#    cd into it; any command, since a search there prints the secret too), a `security` command that names the Claude
+#    keychain item, a keychain dump or export, or a keychain secret printed with -w or -g. A search, diff or log in a
+#    repo that only names the file passes. The command is read as one line, so a flag on the next line still counts.
+CJ="$(printf '%s' "$CMD" | tr '\n\r' '  ' | sed 's/\\ / /g')"
+HOMEP="(~|\\\$HOME|\\\$\\{HOME\\}|${HOME//./\\.}|/Users/[^/[:space:]\"']+|/home/[^/[:space:]\"']+|/root)"
+CWDP="$(cd "$CWD" 2>/dev/null && pwd -P)"; HOMEPH="$(cd "$HOME" 2>/dev/null && pwd -P)"
+CRED=0
+printf '%s' "$CJ" | grep -Eq "${HOMEP}/\\.claude/\\.cred" && CRED=1
+case "$CWDP" in "$HOMEPH/.claude"|"$HOMEPH/.claude/"*) CRED=1 ;; esac
+[ -n "$HOMEPH" ] && [ "$CWDP" = "$HOMEPH" ] && printf '%s' "$CJ" | grep -Eq '(^|[[:space:]"'"'"'])(\./)?\.claude/\.cred' && CRED=1
+printf '%s' "$CJ" | grep -Eq "(^|[[:space:];&|(])cd[[:space:]]+[\"']?${HOMEP}/\\.claude" && printf '%s' "$CJ" | grep -Eq '\.cred' && CRED=1
+printf '%s' "$CJ" | grep -Eiq 'security[[:space:]][^;&|]*Claude Code-credentials|security[[:space:]]+(dump-keychain|export)([[:space:]]|$)|security[[:space:]]+find-(generic|internet)-password[^;&|]*[[:space:]]-[a-zA-Z]*[wg]([[:space:]]|$)' && CRED=1
+if [ "$CRED" = 1 ]; then
+  block "Claude credentials and keychain secrets are never read, copied or stored. When a step needs a password, a code or a sign-in, the person does it, and the session waits. A search in a repo that only names the file is fine; run it from the repo, not from a home .claude folder."
 fi
 
 # resolve <path> <base>: print the absolute physical path, or fail if it has variables or does not exist.
