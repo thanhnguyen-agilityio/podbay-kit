@@ -647,6 +647,18 @@ for f in skills/pb-mr/SKILL.md skills/pb-review/SKILL.md skills/pb-run/SKILL.md 
   has "$f carries the one-upload-per-command line" "$f" "$UPONE"
 done
 has   "pb-orchestrator brief carries the one-upload-per-command line" skills/pb-orchestrator/SKILL.md "[Bb]rief.*$UPONE"
+# 0.19.1: the form pb-guard lets through quietly, and what to do when it blocks; the path is built from ${CLAUDE_PLUGIN_ROOT}.
+UPFORM="The picture sits in this checkout's \`\.podbay/\` with a plain name \(letters, digits, \`\.\`, \`_\`, \`-\`\); copy any other picture into \`\.podbay/shots/\` first\. No quotes, \`cd\`, comment or redirect; when pb-guard blocks the command, run the command its message gives\."
+for f in skills/pb-mr/SKILL.md skills/pb-review/SKILL.md skills/pb-run/SKILL.md skills/pb-verify/SKILL.md \
+         skills/pb-verify/references/routing.md skills/pb-verify/references/installed.md skills/pb-orchestrator/SKILL.md \
+         skills/pb-fix/SKILL.md skills/pb-fix/references/worker.md skills/pb-triage/references/verified.md \
+         skills/pb-triage/references/file.md reference/contract.md reference/preflight.md; do
+  has   "$f gives the form pb-guard lets through" "$f" "$UPFORM"
+  lacks "$f builds the upload path from \${CLAUDE_PLUGIN_ROOT}, never <plugin>" "$f" '<plugin>/scripts/pb-upload'
+done
+has   "README: a near miss is blocked with the exact command, never asked" ../../README.md 'blocked, never asked'
+has   "README: another version folder with the same script passes" ../../README.md 'byte-identical'
+lacks "README: no near miss goes to the prompt" ../../README.md 'goes to the permission prompt, and is blocked where no prompt'
 lacks "no upload command with glab api or a token header file is left in skill text" reference/preflight.md 'PRIVATE-TOKEN|glab config get token'
 lacks "routing.md has no glab api uploads command" skills/pb-verify/references/routing.md 'glab api -X POST projects/<id>/uploads'
 lacks "verified.md has no glab api uploads command" skills/pb-triage/references/verified.md 'glab api -X POST projects/<id>/uploads'

@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.19.1 - 2026-12-16
+
+- pb-guard no longer sends a near-miss `pb-upload.sh` command to the permission prompt, where in auto mode it waited all night with nobody there. A `~/` path to the script passes, and so does a real, byte-identical `pb-upload.sh` in another version folder of the same plugin cache (skill text from an older version). Any other command that runs the script is blocked, never asked: the message (`scripts/pb-upload-hint.py`) says which condition failed (quotes, a comment or redirect, a wrapper, a picture outside the checkout's `.podbay/`, a picture that fails the check) and gives a copy or re-save step and the exact command. The chain block names its reason too, and a read of the script passes. Skills and references give the form the guard accepts, built from `${CLAUDE_PLUGIN_ROOT}`.
+
 ## podbay 0.19.0 - 2026-12-15
 
 - A release's Feature Map rows now come from the project's feature data file, never the page text: new `scripts/pb-feature-rows.py rows` matches rows by changed source files (with their symbols), by UI strings added since the previous tag (common strings left out) and by an optional `mr` column, and writes `.podbay/release/<x.y.z>/feature-map.md` with the reason for each row. `pb-release` step 3a writes it (the page update moves to `feature-map-update.md`); `pb-app-walk release` reads it. Format, matching and data-file contract in the new `reference/feature-map-rows.md`; the data file's path is the `features:` team value in `.podbay/release.md`. The release folder stays in the checkout where `pb-release` runs: `state.md` starts with `release:` and `head:` lines, `pb-app-walk release` takes the folder's absolute path, and `pb-feature-rows.py check` refuses a folder for another release or head. Found by the first real release walk.

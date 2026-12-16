@@ -23,10 +23,13 @@
 #      with "ask", so the person's permission prompt decides; checked after every block. In a mode with no prompt for
 #      the person (bypassPermissions, dontAsk, unknown) they are blocked. Accepted false asks: a GET of an upload
 #      endpoint, `glab release create` without files, a curl POST to an API URL built from a variable.
-#      Exception (9b): the exact command `bash <this plugin>/scripts/pb-upload.sh <file> [project]` passes quietly when
-#      the script's own --check accepts the file; any other command naming pb-upload.sh asks; any command naming the
-#      upload token file or host file is blocked. (9c) A command naming pb-upload.sh with ; && || |, a for, while or
-#      until loop, or a $ or backtick is blocked, and the message prints the one form to copy.
+#      Exception (9b): the exact command `bash <script> <file> [project]` passes quietly when <script> is this plugin's
+#      pb-upload.sh (or a `~/` path to it, or a real, byte-identical pb-upload.sh in another version folder of the same
+#      cache root) and the script's own --check accepts the file. Any other command that runs pb-upload.sh is blocked,
+#      never asked, with the failed condition and the exact command to run (pb-upload-hint.py); a read of the script
+#      (cat, grep, ... with no >) passes. Any command naming the upload token file or host file is blocked. (9c) A
+#      command naming pb-upload.sh with ; && || |, a for, while or until loop, or a $ or backtick is blocked, and the
+#      message names the reason and prints the one form to copy.
 # Compound commands are split on && || ; | & and newlines; each piece is checked. Parsing is loose and errs toward blocking.
 # A bare `git push` (or `git push <remote> HEAD`) is checked against the target checkout's current branch.
 # Not enforced: wrappers (bash script.sh, eval), python calls to the API, and curl to the API other than uploads.
@@ -467,22 +470,48 @@ if [[ "$J" =~ $UPW ]]; then
   case "$J" in *';'*|*'&&'*|*'|'*|*'$'*|*'`'*) UPBAD=1 ;; *) UPBAD=0 ;; esac
   [[ "$J" =~ $UPLOOP ]] && UPBAD=1
   case "$UC" in *[[:cntrl:]]*) UPBAD=1 ;; esac
-  [ "$UPBAD" = 1 ] && block "Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional), on one line, from the checkout root, with no cd first. No loop, chain (; && ||), pipe, new line, \$ variable or command substitution. To write text that only names the script (a note, a task list), use the Edit or Write tool, not a shell command or heredoc."
+  UPWHY="it has a new line or another control character"
+  case "$J" in *'$'*|*'`'*) UPWHY="it has a \$ variable or command substitution" ;; esac
+  [[ "$J" =~ $UPLOOP ]] && UPWHY="it is in a loop"
+  case "$J" in *';'*|*'&&'*|*'|'*) UPWHY="it is chained or piped (; && || |)" ;; esac
+  [ "$UPBAD" = 1 ] && block "pb-upload.sh must run as its own command: $UPWHY. Run pb-upload.sh alone, one file per command, literal path: bash $HERE/pb-upload.sh .podbay/shots/<file>.png <group>/<project> (the project is optional), on one line, from the checkout root, with no cd first. No loop, chain (; && ||), pipe, new line, \$ variable or command substitution. To write text that only names the script (a note, a task list), use the Edit or Write tool, not a shell command or heredoc."
 fi
-if printf '%s' "$J" | grep -Fq 'pb-upload.sh'; then
+# up_script_ok <path>: this plugin's pb-upload.sh, or a real (not linked) pb-upload.sh in a version folder (digits and
+#    dots) of the same cache root whose bytes equal this one, so the quiet route always runs this version's code.
+up_script_ok() {
+  local s="$1" d v
+  { [ "$s" = "$UPS" ] || [ "$s" = "$LDIR/pb-upload.sh" ]; } && return 0
+  case "$s" in /*/pb-upload.sh) ;; *) return 1 ;; esac
+  [ -f "$s" ] && [ ! -L "$s" ] || return 1
+  d="$(cd "${s%/*}" 2>/dev/null && pwd -P)" || return 1
+  [ "${d##*/}" = scripts ] || return 1
+  v="$(dirname "$d")"; v="${v##*/}"
+  [[ "$v" =~ ^[0-9]+(\.[0-9]+)+$ ]] || return 1
+  [ "$(dirname "$(dirname "$d")")" = "$(dirname "$(dirname "$HERE")")" ] || return 1
+  cmp -s "$s" "$UPS"
+}
+if [[ "$J" =~ $UPW ]]; then
   UPS="$HERE/pb-upload.sh"; LDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  UPRE='^bash ([A-Za-z0-9._/-]+) ([A-Za-z0-9._/-]+)( ([A-Za-z0-9._/-]+))?$'
-  UPPROJ='^([0-9]+|[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)+)$'
-  if [ -f "$UPS" ] && [ ! -L "$UPS" ] && [[ "$UC" =~ $UPRE ]]; then
-    us="${BASH_REMATCH[1]}"; uf="${BASH_REMATCH[2]}"; up="${BASH_REMATCH[4]}"
-    if { [ "$us" = "$UPS" ] || [ "$us" = "$LDIR/pb-upload.sh" ]; } &&
-       [[ "$uf" != -* ]] && [[ "/$uf/" != */../* ]] && [[ "/$uf/" != */./* ]] &&
-       { [ -z "$up" ] || [[ "$up" =~ $UPPROJ ]]; } &&
-       ( cd "$CWD" 2>/dev/null && bash "$UPS" --check "$uf" ) >/dev/null 2>&1; then
-      exit 0
+  UPREAD='^(cat|head|tail|less|grep|rg|wc|ls|file|shasum|diff|cmp)[[:space:]]'
+  if [[ "$UC" =~ $UPREAD ]] && [[ "$UC" != *'>'* ]]; then
+    :
+  else
+    UPRE='^bash (~?[A-Za-z0-9._/-]+) ([A-Za-z0-9._/-]+)( ([A-Za-z0-9._/-]+))?$'
+    UPPROJ='^([0-9]+|[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)+)$'
+    if [ -f "$UPS" ] && [ ! -L "$UPS" ] && [[ "$UC" =~ $UPRE ]]; then
+      us="${BASH_REMATCH[1]}"; uf="${BASH_REMATCH[2]}"; up="${BASH_REMATCH[4]}"
+      case "$us" in "~/"*) us="$HOME/${us#"~/"}" ;; "~"*) us="" ;; esac
+      if [ -n "$us" ] && up_script_ok "$us" &&
+         [[ "$uf" != -* ]] && [[ "/$uf/" != */../* ]] && [[ "/$uf/" != */./* ]] &&
+         { [ -z "$up" ] || [[ "$up" =~ $UPPROJ ]]; } &&
+         ( cd "$CWD" 2>/dev/null && bash "$UPS" --check "$uf" ) >/dev/null 2>&1; then
+        exit 0
+      fi
     fi
+    UPHINT="$(UC="$UC" UPS="$UPS" CWD="$CWD" python3 -I "$HERE/pb-upload-hint.py" 2>/dev/null)"
+    [ -n "$UPHINT" ] || UPHINT="pb-upload.sh did not run quietly: the command is not the one quiet form. Run exactly this, alone: bash $UPS <picture in .podbay/shots/ with a plain name> [<group>/<project>]"
+    block "$UPHINT"
   fi
-  ask_upload
 fi
 CMDW='(^|[[:space:];&|(`])'
 GL="${CMDW}([^[:space:]]*/)?glab[[:space:]]"
