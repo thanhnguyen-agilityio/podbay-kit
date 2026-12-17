@@ -2,7 +2,8 @@
 # Keeps an app walk away from the real installed app and the real tools.
 # Usage: pb-walk-safety.sh snapshot <absolute state file> <real program> <real port> [<more programs>...]
 #            (before the walk; never overwrites; a program that is a link is recorded with the program it points to; one clipboard copy, text only)
-#        pb-walk-safety.sh check <state file>                       (during and after the walk; exit 1 on any change)
+#        pb-walk-safety.sh check <state file> [--restarted-ok]      (during and after the walk; exit 1 on any change;
+#            --restarted-ok: after a real-app walk restored the service, a new PID is fine, a stopped service is not)
 #        pb-walk-safety.sh restore-clipboard <state file>           (puts the saved clipboard back and deletes the saved copy)
 #        pb-walk-safety.sh path-check <stand-in folder> <PATH of the walk machines> <tool>...
 #            (exit 1 when a tool resolves outside the stand-in folder, or a stand-in calls a real tool by path)
@@ -43,6 +44,7 @@ case "$cmd" in
     : ;;
   check)
     state="${2:-}"; [ -n "$state" ] || usage
+    restarted=0; case "${3:-}" in "") ;; --restarted-ok) restarted=1 ;; *) usage ;; esac
     [ -f "$state" ] || { echo "walk-safety: no snapshot at $state"; exit 2; }
     bad=0
     while IFS=$'\t' read -r _ h0 l0 bin; do
@@ -52,7 +54,12 @@ case "$cmd" in
     done < <(grep $'^binary\t' "$state")
     read -r _ port _ p0 < <(grep '^port ' "$state")
     p1="$(pid_on "$port")"
-    [ "$p0" = "$p1" ] || { echo "walk-safety: CHANGED: the real service on port $port restarted or stopped (pid $p0 -> $p1)"; bad=1; }
+    if [ "$restarted" = 1 ]; then
+      if [ "$p1" = none ] && [ "$p0" != none ]; then echo "walk-safety: CHANGED: the real service on port $port is not running (it ran with pid $p0 before the walk)"; bad=1; fi
+      if [ "$p1" != none ] && [ "$p0" = none ]; then echo "walk-safety: CHANGED: the real service on port $port runs (pid $p1), but it did not run before the walk"; bad=1; fi
+    else
+      [ "$p0" = "$p1" ] || { echo "walk-safety: CHANGED: the real service on port $port restarted or stopped (pid $p0 -> $p1)"; bad=1; }
+    fi
     [ "$bad" = 0 ] && echo "walk-safety: OK: the real programs and the service on port $port are as before the walk"
     exit "$bad" ;;
   restore-clipboard)

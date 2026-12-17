@@ -4,6 +4,9 @@
 # Sibling scripts (publish-check.sh, private-ref-check.sh) are resolved from this script's own directory.
 # Exit 0 = allow. Exit 2 = block, with the reason and the allowed route on stderr.
 # Blocks:
+#   0. Claude credentials and keychain secrets: any command that reaches the real credentials file under a home .claude
+#      folder, a security command naming the Claude keychain item, a keychain dump or export, or a keychain secret printed
+#      with -w or -g (rule 0c). A search, diff or log in a repo that only names the file passes.
 #   1. cargo fmt / rustfmt anywhere in the command (the code is not rustfmt-formatted).
 #   2. git push with --force, -f, --force-with-lease, +refspec, --all or --mirror.
 #   3. git push to a branch in PB_NO_PUSH (pb-targets.sh: main, master, develop). A push to main or master is allowed only when env PB_KIT_REPO is set to an existing repo path and the push targets a checkout inside it or one whose origin URL equals its origin URL (git -C <path>, or cd into it first). A repo named podbay, podbay-kit or podbay-claude-kit is never allowed. Unset: never allowed.
@@ -89,6 +92,15 @@ case "$TOOL" in mcp__*[Cc]hrome*__file_upload|mcp__*[Cc]hrome*__upload_image|mcp
 [ "$TOOL" = "Bash" ] || exit 0
 CMD="$(cat "$CMDF")"
 [ -n "$CMD" ] || exit 0
+
+# 0c. Claude credentials and keychain secrets are never read, copied or stored (scripts/pb-cred-check.py). Blocked: a
+#    command that could reach the real credentials file under a home .claude folder (any home spelling, quotes, case, extra
+#    path segments, globs or variables in the path, a cd or pushd into it, or a reading or recursive command run inside
+#    that folder), a security command that names the Claude keychain item, a keychain dump or export, or a keychain secret
+#    printed with -w or -g. A search, diff or log in a repo that only names the file passes. Fails closed.
+if ! CMD="$CMD" CWD="$CWD" python3 -I "$HERE/pb-cred-check.py" >/dev/null 2>&1; then
+  block "Claude credentials and keychain secrets are never read, copied or stored. When a step needs a password, a code or a sign-in, the person does it, and the session waits. A search in a repo that only names the file is fine; run it from the repo, not from a home .claude folder, with a plain path."
+fi
 
 # resolve <path> <base>: print the absolute physical path, or fail if it has variables or does not exist.
 resolve() {
