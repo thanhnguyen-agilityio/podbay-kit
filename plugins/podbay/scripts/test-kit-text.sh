@@ -870,13 +870,20 @@ has   "pb-bug-batch: disk numbers are defaults the team may override" $BR 'defau
 has   "pb-bug-batch: team values file is .podbay/bug-batch.md" $BR '\.podbay/bug-batch\.md'
 lacks "pb-bug-batch: no private names, hosts or machine paths" $BB 'M2|[Mm]ac-mini|/Users/|/home/'
 lacks "pb-bug-batch run.md: no private names, hosts or machine paths" $BR 'M2|[Mm]ac-mini|/Users/|/home/|#[0-9]{3}\b'
-has   "pb-bug-batch template: every team value key is listed" templates/bug-batch.example.md '^after-develop-merge: on-dev'
+has   "pb-bug-batch template: after-develop-merge defaults to on-dev" templates/bug-batch.example.md '^after-develop-merge: on-dev'
 has   "pb-fix batch mode points to pb-bug-batch" skills/pb-fix/references/batch.md 'pb-bug-batch'
 has   "pb-bug-batch points to pb-fix batch mode" $BB 'pb-fix.*batch mode'
 
 has   "pb-bug-batch: a new question during a fix does not block, the worker writes assumed in the MR" $BR 'does not block.*assumed <X>'
 has   "pb-bug-batch: a worker that cannot decide parks the ticket and the question joins the next batched ask" $BR 'parks that ticket.*next batched ask'
-has   "pb-bug-batch: assumptions are listed for the whole-batch reviews" $BR 'assumption.*whole-batch reviews'
+has   "pb-bug-batch: assumptions go on the report page and the group MR" $BR 'every assumption on the batch report page and in the group MR'
+has   "pb-bug-batch: the worker writes each assumption on the ticket too" $BR 'assumed <X>" in the MR and on the ticket'
+lacks "pb-bug-batch: no assumption list goes into a reviewer prompt" $BR 'reviewers the list of assumptions'
+lacks "pb-bug-batch SKILL.md: no assumption list goes into a reviewer prompt" $BB 'given the list of assumptions'
+has   "pb-bug-batch: a merge conflict is aborted, never resolved by the orchestrator" $BR 'On any conflict: `git merge --abort`, push nothing'
+has   "pb-bug-batch: ticket status changes only when a lane starts" $BB 'Ticket status changes only when a ticket.s lane starts'
+has   "pb-bug-batch: --from-step is defined" $BB '^`--from-step <k>` resumes'
+for k in tracker process-page lessons questions-at test-machine after-develop-merge; do has "pb-bug-batch template lists $k" templates/bug-batch.example.md "^$k: "; done
 has   "pb-bug-batch: the batch grill is one of the person's three stops" $BB 'Only three things stop the run'
 has   "pb-bug-batch: one batch grill with numbered product questions and a proposed default" $BB 'ONE grill with the person'
 has   "pb-bug-batch run.md: the batch grill asks product questions only, each with a default" $BR 'one numbered list of product and behaviour questions.*proposed default'
@@ -906,7 +913,7 @@ has   "pb-bug-batch: each ticket gets a fresh session even when a checkout is sh
 has   "pb-bug-batch: a too-vague ticket leaves this batch" $BR 'leaves this batch'
 has   "pb-bug-batch: repro target is a build of the batch branch (SKILL.md)" $BB 'equals the develop head'
 has   "pb-bug-batch: repro target is a build of the batch branch (run.md)" $BR 'equals the develop head'
-for f in templates/bug-batch.example.md evals/bug-batch-not-reproducible/prompt.md evals/bug-batch-not-reproducible/graders/criteria.md; do lacks "pb-bug-batch: no private names or paths in $f" "$f" 'M2|[Mm]ac-mini|/Users/|/home/|[Tt]hanh'; done
+for f in templates/bug-batch.example.md evals/bug-batch-not-reproducible/prompt.md evals/bug-batch-not-reproducible/graders/criteria.md; do lacks "pb-bug-batch: no private names or paths in $f" "$f" 'M2|[Mm]ac-mini|/Users/|/home/'; done
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

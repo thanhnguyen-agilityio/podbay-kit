@@ -36,10 +36,13 @@ A missing file or key: ask once and stop that step. Read the file named by `less
 - Leave out: too hard, Windows-only, design-system-owned, already fixed by a merged MR, child tickets of an epic, spikes and epics.
 - Show the list with a reason per leave-out and stop for approval. This is the first ask.
 
-## 2. Branch and ticket status
-Create `int/bugs-<n>` from `origin/develop` unless the person names a branch. For each ticket, run the "A session starts the ticket" command of contract, Ticket status: label `In Process` and add `<ticket-assignee>` from `.podbay/orchestrator.md`. Check each ticket on GitLab right before its start.
+## 3. Branch
+Create `int/bugs-<n>` from `origin/develop` unless the person names a branch. Ticket status does not change here: a ticket that is not reproduced or too vague leaves the batch without a status change.
 
-## 3. Lanes, disk and builds
+## Ticket status (step 6)
+When a ticket's lane starts, run the "A session starts the ticket" command of contract, Ticket status: label `In Process` and add `<ticket-assignee>` from `.podbay/orchestrator.md`. Check the ticket on GitLab right before its start.
+
+## Lanes, disk and builds (step 6)
 - Related tickets may share a lane checkout and its `CARGO_TARGET_DIR`, one ticket at a time, one branch and one MR per ticket. Each ticket gets a fresh session (or `/clear`): the handoff is the ticket and the MR, not a long conversation.
 - Each lane has its own `CARGO_TARGET_DIR`: a shared one mixes the builds with no error. Also `CARGO_INCREMENTAL=0`.
 - At most 2 builds at once; queue the rest.
@@ -63,8 +66,8 @@ One grill with the person for the whole batch, after the repro pre-check and bef
 Send by `SendMessage`. The first line says the task in one sentence. The brief carries the fixed lines of `pb-orchestrator` step 4, never dropped, and:
 - Model: Sonnet (the brief names it).
 - Grill first (`tools:grilling`) on the ticket, its comments, the repro evidence and the batch grill answers, and answer from the ticket. There is no second grill with the person.
-- A new product question found during a fix does not block. The worker takes the safest choice, writes "assumed <X>" in the MR and goes on. If it truly cannot decide, it parks that ticket, takes the next one and tells the orchestrator; the question joins the next batched ask (times from `questions-at:`, urgent ones at once).
-- The orchestrator lists every assumption for the whole-batch reviews (step 9) and on the batch report page.
+- A new product question found during a fix does not block. The worker takes the safest choice, writes "assumed <X>" in the MR and on the ticket, and goes on. If it truly cannot decide, it parks that ticket, takes the next one and tells the orchestrator; the question joins the next batched ask (times from `questions-at:`, urgent ones at once).
+- The orchestrator lists every assumption on the batch report page and in the group MR. The whole-batch reviews (step 9) see the assumptions on the tickets, where an isolated reviewer reads decisions; no extra list goes into a reviewer's prompt (contract, isolated review).
 - A failing test first, then the fix, a `changelog.d` fragment and before-and-after pictures. A change nobody can see gets the line `no visual evidence: <reason>`, alone on its own line.
 - Retest: run the repro steps on the app again, then the regression tests of the area (UI and mesh tests of the changed crates). Both results go into the MR.
 - Ticket too large (several areas, or needs decisions): stop, write the split and the open questions on the ticket, fix only the small parts and write `Refs #N` in the MR, never `Closes`.
@@ -87,12 +90,14 @@ Never merge into `develop` or `main`. For each lane MR:
    - `git merge --no-ff <the exact head sha merge-check printed>`
    - `git push origin int/bugs-<n>` (by name; never another branch, never `develop` or `main`)
 
+   On any conflict: `git merge --abort`, push nothing, and never resolve it yourself (the orchestrator writes no app code). Brief the lane to rebase onto `origin/int/bugs-<n>`; then contract Rounds items 3 and 4 apply, and merge-check runs again on the new head.
+
    Never merge a branch name. The `--no-ff` merge of the lane head keeps the lane's commits (the MR's squash setting does not apply), so GitLab marks the lane MR as merged; that is intended.
 3. Put each `carry:` line it printed into the group's notes for the group MR.
 4. Merge in order; a later lane rebases when it conflicts.
 
 ## 9. After the last merge
-- Give both reviewers the list of assumptions. Two independent isolated reviews (`pb-review` on `develop...int/bugs-<n>`), each a fresh Opus agent, one on the main machine and one on the test machine (`test-machine:`).
+- Two independent isolated reviews (`pb-review` on `develop...int/bugs-<n>`), each a fresh Opus agent that gets only the tickets, the diff and the repo path (the assumptions are on the tickets), one on the main machine and one on the test machine (`test-machine:`).
 - Real-app verify on the test machine: build a `pb-run` variant of the `int/bugs-<n>` head, then `/podbay:pb-verify` per ticket. Use `pb-app-walk` only when a fix needs clicks pb-verify cannot do.
 - Any blocker or should-fix from the reviews or the verify gets a follow-up fix MR into the batch branch (`Follow-up for !<n>`). Then the checks repeat on the new head.
 
@@ -108,7 +113,7 @@ The tickets are the `Closes #<n>` lines of the lane MRs merged into `int/bugs-<n
 
 Then have the artifacts session update the tracker (`tracker:`), and add new lessons to the file named by `lessons:`.
 
-## Batch report page
+## Batch report page (step 2)
 One report page per batch, made at the start and updated at each step by the artifacts session: tickets, MRs, results, not-reproduced tickets, open items, review and verify status, the assumptions, and what waits for the person. One line near the top links `process-page:`. Its link goes into the group MR.
 
 ## Human final review
@@ -119,7 +124,7 @@ The batch report page has a "Human final review" checkbox for each bug: the pers
 - Claude never ticks a box.
 
 ## Token cuts
-- Fresh context per ticket (section 3).
+- Fresh context per ticket ("Lanes, disk and builds").
 - Fewer overlapping checks: no per-lane re-reviews beyond the contract Rounds, and the two whole-batch reviews run once, after the last merge. Every MR still gets its own `pb-review`; the saving is fresh context per ticket and Haiku for mechanical work.
 - Models: Opus for advice, plans and review decisions; Sonnet for lanes that write code; Haiku for mechanical work (repro checks, test reruns, screenshots, uploads, status reads, GitLab notes).
 - Reproduce before any lane, so a ticket that does not reproduce costs no lane.
