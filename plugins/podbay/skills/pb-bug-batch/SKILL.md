@@ -20,14 +20,14 @@ A product question found later, during a fix, never blocks a lane (step 6). It j
 1. **Pick** at most 15 open bugs, in the order and with the leave-outs of `run.md`. Show the list with a reason per leave-out. **STOP until the person approves.**
 2. **Batch report page.** The artifacts session makes one page per batch and updates it after each step (`tracker:`). Each bug has a "Human final review" box: Claude never ticks it, and the batch closes only when every box is ticked.
 3. **Open the branch** `int/bugs-<n>` from `origin/develop`. Label each ticket `In Process` and add `<ticket-assignee>` (`.podbay/orchestrator.md`), with the command in contract, Ticket status.
-4. **Reproduce first, before any grill.** Haiku agents reproduce each ticket on the latest app. Not reproducible: no grill, no lane; post the note with a picture and the orchestrator closes the ticket. Too vague: ask one short "how do I reproduce this" question. Reproduced: post the steps with pictures; only these go on to the batch grill.
+4. **Reproduce first, before any grill.** Haiku agents reproduce each ticket on the latest app: at this step the batch branch equals the develop head, so that is a build of `int/bugs-<n>`. Not reproducible: no grill, no lane; post the note with a picture and the orchestrator closes the ticket. Too vague: ask one short "how do I reproduce this" question; the ticket leaves this batch unless the answer comes before the batch grill. Reproduced: post the steps with pictures; only these go on to the batch grill.
 5. **Batch grill:** ONE grill with the person, before any lane. The orchestrator reads each reproduced ticket's repro result and builds one numbered list of product and behaviour questions, each with a proposed default, so the person can answer "ok" or correct it. Workers decide technical questions. The answers go into each ticket. **STOP until the person answers.**
 6. **Lanes:** one fresh Sonnet session per reproduced ticket, with the lane brief in `run.md` (the fixed lines of `pb-orchestrator` step 4, never dropped). The worker grills from the ticket, with no second grill with the person; a new question during a fix does not block (the worker writes "assumed <X>" in the MR). Disk and build limits are in `run.md`.
-7. **Review.** `pb-review` per MR (Opus) only for large or sensitive MRs; a small fix gets one review per lane. At most `review.max_rounds` rounds, then a fix-check (contract, Rounds).
-8. **Merge into the batch branch.** Run `${CLAUDE_PLUGIN_ROOT}/scripts/pb-merge-check.sh <iid> -R <repo> --checkout <author checkout>` first. A Draft MR cannot be merged through the API, so merge locally with `git merge --no-ff <the head sha merge-check printed>` and push `int/bugs-<n>`; never merge a branch name. Put the `carry:` lines into the group's notes. Never merge into `develop` or `main`.
+7. **Review.** Every lane MR gets `pb-review` (Opus, as `pb-review` requires), with the contract's Rounds: at most `review.max_rounds` rounds, then a fix-check. A small fix often ends after round 1.
+8. **Merge into the batch branch.** Run `${CLAUDE_PLUGIN_ROOT}/scripts/pb-merge-check.sh <iid> -R <repo> --checkout <author checkout>` first. A Draft MR cannot be merged through the API, so this skill merges locally (an exception to the pinned `glab mr merge`, valid only here; steps in `run.md`): `git merge --no-ff <the head sha merge-check printed>` on `int/bugs-<n>`, then `git push origin int/bugs-<n>`; never merge a branch name. Put the `carry:` lines into the group's notes. Never merge into `develop` or `main`.
 9. **After the last merge.** Two independent whole-batch isolated reviews, given the list of assumptions (fresh Opus agents, `develop...int/bugs-<n>`), one on the main machine and one on the test machine. Then a real-app verify of every fix on the test machine (a `pb-run` variant of the batch head, then `/podbay:pb-verify` per ticket). A blocker or should-fix gets a follow-up fix MR into the batch branch.
 10. **Group MR.** After `pb-ci --full` passes on the batch branch head, open a Draft group MR into `develop` through `pb-mr`. Open items at the top, batch report page linked. Never mark it ready, approve or merge it. **The person merges it.**
-11. **After the person's merge.** Per `after-develop-merge:` (default `on-dev`): move each `Closes #<n>` ticket to `On Dev`, or close it. `Refs` tickets stay open. Update the tracker and add new lessons to the lessons file.
+11. **After the person's merge.** Per `after-develop-merge:` (default `on-dev`): move each `Closes #<n>` ticket (from the lane MRs merged into the batch branch: `glab mr list -R <repo> --merged --target-branch int/bugs-<n> --per-page 100`) to `On Dev`, or close it. `Refs` tickets stay open. Update the tracker and add new lessons to the lessons file.
 
 ## Model per step
 | Step | Model |
@@ -35,6 +35,6 @@ A product question found later, during a fix, never blocks a lane (step 6). It j
 | Orchestrator: plan, decide, read results | Opus |
 | Reproduce check | Haiku (Sonnet for a hard one) |
 | Lane worker (grill and code) | Sonnet |
-| Per-MR review (large or sensitive only) | Opus |
+| Per-MR isolated review (pb-review) | Opus, every MR |
 | Two whole-batch reviews | Opus, fresh agent each |
 | Mechanical work: reruns, screenshots, uploads, GitLab notes | Haiku |

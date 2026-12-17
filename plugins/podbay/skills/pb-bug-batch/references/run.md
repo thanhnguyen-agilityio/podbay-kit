@@ -40,17 +40,17 @@ A missing file or key: ask once and stop that step. Read the file named by `less
 Create `int/bugs-<n>` from `origin/develop` unless the person names a branch. For each ticket, run the "A session starts the ticket" command of contract, Ticket status: label `In Process` and add `<ticket-assignee>` from `.podbay/orchestrator.md`. Check each ticket on GitLab right before its start.
 
 ## 3. Lanes, disk and builds
-- One session per lane of related bugs, one ticket at a time, one branch and one MR per ticket. A fresh session (or `/clear`) per ticket: the handoff is the ticket and the MR, not a long conversation.
+- Related tickets may share a lane checkout and its `CARGO_TARGET_DIR`, one ticket at a time, one branch and one MR per ticket. Each ticket gets a fresh session (or `/clear`): the handoff is the ticket and the MR, not a long conversation.
 - Each lane has its own `CARGO_TARGET_DIR`: a shared one mixes the builds with no error. Also `CARGO_INCREMENTAL=0`.
 - At most 2 builds at once; queue the rest.
 - About 13 GB of disk per lane. Warn under 30 GB free. No new build under 25 GB. Check disk before each start.
 - Fix or quarantine known flaky tests early (pb-ci's quarantine), so pb-ci needs no reruns.
 
 ## 4. Reproduce first
-- Reproduce on the batch branch (develop plus the batch so far), with real app code: a Local build, the gallery on the real UI code, or the CLI with throw-away folders. A unit test alone is not a repro.
+- Reproduce on the batch branch: at this step it equals the develop head, so "the latest app" is a build of `int/bugs-<n>`. Use real app code: a Local build, the gallery on the real UI code, or the CLI with throw-away folders. A unit test alone is not a repro.
 - Haiku agents do the pre-check for every ticket before any lane starts; Sonnet for a hard one.
 - **Not reproducible:** post a note with the commit, the steps, what was seen and a picture. The orchestrator closes the ticket. No MR, no grill, no lane. This is an exception to the contract rule "never close the ticket", valid only inside this skill; the approved batch list covers it.
-- **Too vague:** one short "how do I reproduce this" question on the ticket, not a full grill.
+- **Too vague:** one short "how do I reproduce this" question on the ticket, not a full grill. The ticket leaves this batch (list it on the report page) unless the answer comes before the batch grill; it may join the next batch.
 - **Reproduced:** post a note that says how the bug happens, with pictures, before any code.
 
 ## 5. Batch grill
@@ -73,13 +73,21 @@ Send by `SendMessage`. The first line says the task in one sentence. The brief c
 - Ticket status as in the contract. The MR target is `int/bugs-<n>`.
 
 ## 7. Review
-- Per-MR `pb-review` (Opus) only for large or sensitive MRs (paths from `${CLAUDE_PLUGIN_ROOT}/scripts/pb-tier.sh`: network, Cargo and dependencies, service). A small fix gets one review per lane.
+- Every lane MR gets `pb-review` (Opus, as `pb-review` requires): `pb-merge-check.sh` needs an isolated review of each MR's own head. A small fix often ends after round 1 (contract, Rounds item 2: stop early when there is no blocker or should-fix). Risk tiers and sensitive paths come from `${CLAUDE_PLUGIN_ROOT}/scripts/pb-tier.sh`.
 - Rounds: `review.max_rounds` from `${CLAUDE_PLUGIN_ROOT}/scripts/pb-review-rounds.sh` (default 2). Round 1; if it finds something, fix and run round 2 on the final head; then a fix-check (contract, Rounds). A fix-check that is not clean goes to the person, unless Rounds item 7 lets `int/*` carry it.
 
 ## 8. Merge into the batch branch
 Never merge into `develop` or `main`. For each lane MR:
 1. `git fetch origin` in the author checkout, then `${CLAUDE_PLUGIN_ROOT}/scripts/pb-merge-check.sh <iid> -R <repo> --checkout <author checkout>`. Merge only on "merge-check: OK".
-2. A Draft MR cannot be merged through the API. Merge locally: `git merge --no-ff <the exact head sha merge-check printed>` on `int/bugs-<n>`, then push it. Never merge a branch name.
+2. A Draft MR cannot be merged through the API. So this is an exception to the pinned `glab mr merge <iid> -R <repo> --sha <head>` route of contract Gate 2 and `pb-orchestrator`, valid only in this skill. In the orchestrator's own checkout of the repo:
+   - `git fetch origin`
+   - `git switch int/bugs-<n>`
+   - `git merge --ff-only origin/int/bugs-<n>`
+   - check that `git branch --show-current` prints `int/bugs-<n>`
+   - `git merge --no-ff <the exact head sha merge-check printed>`
+   - `git push origin int/bugs-<n>` (by name; never another branch, never `develop` or `main`)
+
+   Never merge a branch name. The `--no-ff` merge of the lane head keeps the lane's commits (the MR's squash setting does not apply), so GitLab marks the lane MR as merged; that is intended.
 3. Put each `carry:` line it printed into the group's notes for the group MR.
 4. Merge in order; a later lane rebases when it conflicts.
 
@@ -93,8 +101,9 @@ After `pb-ci --full` passes on the batch branch head, open a Draft MR into `deve
 
 ## 11. After the person's merge
 Per `after-develop-merge:` in `.podbay/bug-batch.md`, default `on-dev`:
-- `on-dev`: move each `Closes #<n>` ticket to `On Dev` (contract, Ticket status); never close it.
-- `close`: close each `Closes #<n>` ticket.
+The tickets are the `Closes #<n>` lines of the lane MRs merged into `int/bugs-<n>` (`glab mr list -R <repo> --merged --target-branch int/bugs-<n> --per-page 100`).
+- `on-dev`: move each one to `On Dev` (contract, Ticket status); never close it.
+- `close`: close each one. This is a second exception to contract Ticket status ("On Dev ... never close the ticket at that point"), valid only in this skill and only when the team value says `close`. `pb-release`'s later close step then finds these tickets already closed, which is expected.
 - Tickets in `Refs` lines always stay open.
 
 Then have the artifacts session update the tracker (`tracker:`), and add new lessons to the file named by `lessons:`.
@@ -111,7 +120,7 @@ The batch report page has a "Human final review" checkbox for each bug: the pers
 
 ## Token cuts
 - Fresh context per ticket (section 3).
-- Fewer overlapping checks: per-MR review only for large or sensitive MRs.
+- Fewer overlapping checks: no per-lane re-reviews beyond the contract Rounds, and the two whole-batch reviews run once, after the last merge. Every MR still gets its own `pb-review`; the saving is fresh context per ticket and Haiku for mechanical work.
 - Models: Opus for advice, plans and review decisions; Sonnet for lanes that write code; Haiku for mechanical work (repro checks, test reruns, screenshots, uploads, status reads, GitLab notes).
 - Reproduce before any lane, so a ticket that does not reproduce costs no lane.
 - Two whole-batch reviews and one real-app verify replace review loops at group level.

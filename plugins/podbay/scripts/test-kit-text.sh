@@ -860,7 +860,10 @@ has   "pb-bug-batch: not reproducible means no grill and no lane, the orchestrat
 has   "pb-bug-batch: closing a not-reproducible ticket is an exception only inside this skill" $BR 'exception to the contract.*only inside this skill'
 has   "pb-bug-batch: after-develop-merge defaults to on-dev" $BR 'after-develop-merge.*default .on-dev.'
 has   "pb-bug-batch: Refs tickets always stay open" $BR 'Refs.*always stay open'
-has   "pb-bug-batch: only two things wait for the person" $BB '^## What waits for the person'
+has   "pb-bug-batch: three things wait for the person: the list, the batch grill, the group MR merge" $BB '^## What waits for the person'
+has   "pb-bug-batch: stop 1 is the batch list" $BB '1\. The batch list'
+has   "pb-bug-batch: stop 2 is the batch grill" $BB '2\. The batch grill'
+has   "pb-bug-batch: stop 3 is the merge of the group MR into develop" $BB '3\. The merge of the group MR into .develop.'
 has   "pb-bug-batch: the group MR is a Draft after pb-ci --full, never merged" $BB 'pb-ci --full.*Draft group MR.*[Nn]ever mark it ready'
 has   "pb-bug-batch: two whole-batch reviews on fresh Opus agents" $BR '[Tt]wo independent isolated reviews'
 has   "pb-bug-batch: disk numbers are defaults the team may override" $BR 'defaults the team may override'
@@ -882,6 +885,28 @@ has   "pb-bug-batch: no second grill with the person in a lane" $BR 'no second g
 has   "pb-bug-batch: Claude never ticks the Human final review box" $BB 'Human final review.*Claude never ticks it'
 has   "pb-bug-batch: the batch closes only when every Human final review box is ticked" $BB 'closes only when every box is ticked'
 has   "pb-bug-batch run.md: a tick is stored with who and when, can be unticked, and no republish overwrites it" $BR 'Human final review.*who ticked it and when.*unticked.*overwrites'
+
+# pb-bug-batch review round 1 fixes.
+has   "pb-bug-batch: every lane MR gets pb-review (Opus)" $BB '[Ee]very lane MR gets .pb-review.'
+has   "pb-bug-batch run.md: every lane MR gets pb-review, a small fix often ends after round 1" $BR '[Ee]very lane MR gets .pb-review.*round 1'
+lacks "pb-bug-batch: no skipped per-MR review (SKILL.md)" $BB 'only for large or sensitive|one review per lane'
+lacks "pb-bug-batch: no skipped per-MR review (run.md)" $BR 'only for large or sensitive|one review per lane'
+has   "pb-bug-batch: model table says Opus, every MR" $BB 'Per-MR isolated review \(pb-review\) \| Opus, every MR'
+has   "pb-bug-batch: the local merge is an exception to the pinned glab merge, only in this skill" $BR 'exception to the pinned .glab mr merge.*only in this skill'
+has   "pb-bug-batch: push the batch branch by name" $BR 'git push origin int/bugs-<n>'
+has   "pb-bug-batch: switch and fast-forward the batch branch before the merge" $BR 'git merge --ff-only origin/int/bugs-<n>'
+has   "pb-bug-batch: check the current branch before the merge" $BR 'git branch --show-current'
+has   "pb-bug-batch: the no-ff merge keeps the lane commits and GitLab marks the MR merged" $BR 'marks the lane MR as merged'
+has   "pb-bug-batch: close is a second exception to Ticket status, only when the team value says close" $BR 'second exception.*Ticket status.*only when'
+has   "pb-bug-batch: pb-release finds close tickets already closed" $BR 'already closed'
+has   "pb-bug-batch: Closes lines come from the MRs merged into the batch branch (SKILL.md)" $BB 'glab mr list -R <repo> --merged --target-branch int/bugs-<n>'
+has   "pb-bug-batch: Closes lines come from the MRs merged into the batch branch (run.md)" $BR 'glab mr list -R <repo> --merged --target-branch int/bugs-<n>'
+lacks "pb-bug-batch: no one session per lane of related bugs" $BR 'One session per lane of related'
+has   "pb-bug-batch: each ticket gets a fresh session even when a checkout is shared" $BR '[Ee]ach ticket gets a fresh session'
+has   "pb-bug-batch: a too-vague ticket leaves this batch" $BR 'leaves this batch'
+has   "pb-bug-batch: repro target is a build of the batch branch (SKILL.md)" $BB 'equals the develop head'
+has   "pb-bug-batch: repro target is a build of the batch branch (run.md)" $BR 'equals the develop head'
+for f in templates/bug-batch.example.md evals/bug-batch-not-reproducible/prompt.md evals/bug-batch-not-reproducible/graders/criteria.md; do lacks "pb-bug-batch: no private names or paths in $f" "$f" 'M2|[Mm]ac-mini|/Users/|/home/|[Tt]hanh'; done
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
