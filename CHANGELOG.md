@@ -2,6 +2,11 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.21.0 - 2026-12-17
+
+- New and experimental: `pb-bug-batch`, an orchestrator run for a whole bug batch. It picks up to 15 bugs (the person approves the list), opens an `int/bugs-<n>` branch, reproduces every bug first, holds one batch grill with the person (numbered product questions, each with a default; workers decide technical ones and write "assumed <X>" in the MR instead of blocking), runs one fresh Sonnet lane per reproduced ticket, merges lane MRs into the batch branch after `pb-merge-check.sh` by the printed head sha, runs two independent whole-batch Opus reviews and a real-app verify, then opens one Draft group MR into `develop` for the person to merge. A ticket that does not reproduce gets a note with a picture and the orchestrator closes it, with no grill and no lane (an exception to the contract, valid only in this skill). After the person's merge, `after-develop-merge:` in `.podbay/bug-batch.md` moves the tickets to On Dev (default) or closes them. Long rules in `skills/pb-bug-batch/references/run.md`, team values in `templates/bug-batch.example.md`. `pb-fix` batch mode stays; each points to the other. Treat it as unproven until the first real batch has run with it.
+- Removed two stray files from the plugin folder, `relative-state` and `relative-state.clip`.
+
 ## podbay 0.20.0 - 2026-12-16
 
 - App walk safety, from the first real release walk. `pb-walk-safety.sh path-check` refuses to start a walk when the machines would reach a real `claude`, `gh`, `glab` or `tailscale`, or a stand-in calls a real tool by path. `bundle-check` refuses a walk app with the installed app's bundle id: the walk builds a `pb-run` variant, never the plain Local build. Every build, setup and install step runs with a throw-away `HOME`, and the real app is checked right after the build. `snapshot` follows a link into the app bundle and records both, with one clipboard copy, and takes more programs after the port.

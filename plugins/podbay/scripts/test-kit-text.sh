@@ -565,7 +565,7 @@ has   "pb-shot.sh: caveat points to the tmux server" scripts/pb-shot.sh 'tmux se
 [ -d "$ROOT/evals/verify-ui-tiers" ] && ok "eval verify-ui-tiers exists" || bad "eval verify-ui-tiers exists"
 
 # Kit clean-up (0.7.0): one skill per flow step, no dangling names or paths.
-want="bootstrap pb-app-walk pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-status pb-triage pb-verify"
+want="bootstrap pb-app-walk pb-bug-batch pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-status pb-triage pb-verify"
 got="$(cd "$ROOT/skills" && ls -d */ | tr -d / | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
 [ "$got" = "$want" ] && ok "podbay skills are the standard set" || bad "podbay skills are the standard set (got: $got)"
 got="$(cd "$ROOT/../tools/skills" && ls -d */ | tr -d / | tr '\n' ' ' | sed 's/ $//')"
@@ -845,6 +845,43 @@ has   "pb-mr: no group MR while a blocker or should-fix has no follow-up" skills
 has   "mr-checklist: the group MR template lists tickets, pb-ci, reviews and carried findings" reference/mr-checklist.md 'Group MR'
 lacks "pb-guard header no longer says feat/* and feature/* only" scripts/pb-guard.sh 'PB_MERGE_OK \(pb-targets\.sh: feat/\*, feature/\*\)'
 for f in skills/pb-ci/SKILL.md reference/contract.md skills/pb-orchestrator/SKILL.md skills/pb-mr/SKILL.md reference/mr-checklist.md scripts/pb-group-check.sh skills/pb-ci/mesh-paths.txt; do lacks "no project ticket numbers in $f" "$f" '#3[0-9]{2}\b|!5[0-9]{2}\b'; done
+
+# pb-bug-batch (0.21.0): an orchestrator run for one bug batch.
+BB=skills/pb-bug-batch/SKILL.md
+BR=skills/pb-bug-batch/references/run.md
+has   "pb-bug-batch: only a person starts it (disable-model-invocation)" $BB '^disable-model-invocation: true'
+has   "pb-bug-batch: the description says new and experimental" $BB '^description: New and experimental until the first real batch has run'
+has   "pb-bug-batch: run as /podbay:pb-bug-batch" $BB '^description:.*Run as /podbay:pb-bug-batch'
+has   "pb-bug-batch: pb-merge-check runs before a merge into the batch branch" $BB 'pb-merge-check\.sh.*--checkout'
+has   "pb-bug-batch: merge by the printed sha, never a branch name" $BB 'git merge --no-ff <the head sha merge-check printed>'
+has   "pb-bug-batch: never merge a branch name" $BR '[Nn]ever merge a branch name'
+has   "pb-bug-batch: the carry lines go to the group MR" $BR 'carry:.*group MR'
+has   "pb-bug-batch: not reproducible means no grill and no lane, the orchestrator closes it" $BB 'Not reproducible: .*no grill, no lane.*orchestrator closes'
+has   "pb-bug-batch: closing a not-reproducible ticket is an exception only inside this skill" $BR 'exception to the contract.*only inside this skill'
+has   "pb-bug-batch: after-develop-merge defaults to on-dev" $BR 'after-develop-merge.*default .on-dev.'
+has   "pb-bug-batch: Refs tickets always stay open" $BR 'Refs.*always stay open'
+has   "pb-bug-batch: only two things wait for the person" $BB '^## What waits for the person'
+has   "pb-bug-batch: the group MR is a Draft after pb-ci --full, never merged" $BB 'pb-ci --full.*Draft group MR.*[Nn]ever mark it ready'
+has   "pb-bug-batch: two whole-batch reviews on fresh Opus agents" $BR '[Tt]wo independent isolated reviews'
+has   "pb-bug-batch: disk numbers are defaults the team may override" $BR 'defaults the team may override'
+has   "pb-bug-batch: team values file is .podbay/bug-batch.md" $BR '\.podbay/bug-batch\.md'
+lacks "pb-bug-batch: no private names, hosts or machine paths" $BB 'M2|[Mm]ac-mini|/Users/|/home/'
+lacks "pb-bug-batch run.md: no private names, hosts or machine paths" $BR 'M2|[Mm]ac-mini|/Users/|/home/|#[0-9]{3}\b'
+has   "pb-bug-batch template: every team value key is listed" templates/bug-batch.example.md '^after-develop-merge: on-dev'
+has   "pb-fix batch mode points to pb-bug-batch" skills/pb-fix/references/batch.md 'pb-bug-batch'
+has   "pb-bug-batch points to pb-fix batch mode" $BB 'pb-fix.*batch mode'
+
+has   "pb-bug-batch: a new question during a fix does not block, the worker writes assumed in the MR" $BR 'does not block.*assumed <X>'
+has   "pb-bug-batch: a worker that cannot decide parks the ticket and the question joins the next batched ask" $BR 'parks that ticket.*next batched ask'
+has   "pb-bug-batch: assumptions are listed for the whole-batch reviews" $BR 'assumption.*whole-batch reviews'
+has   "pb-bug-batch: the batch grill is one of the person's three stops" $BB 'Only three things stop the run'
+has   "pb-bug-batch: one batch grill with numbered product questions and a proposed default" $BB 'ONE grill with the person'
+has   "pb-bug-batch run.md: the batch grill asks product questions only, each with a default" $BR 'one numbered list of product and behaviour questions.*proposed default'
+has   "pb-bug-batch: no second grill with the person in a lane" $BR 'no second grill with the person'
+
+has   "pb-bug-batch: Claude never ticks the Human final review box" $BB 'Human final review.*Claude never ticks it'
+has   "pb-bug-batch: the batch closes only when every Human final review box is ticked" $BB 'closes only when every box is ticked'
+has   "pb-bug-batch run.md: a tick is stored with who and when, can be unticked, and no republish overwrites it" $BR 'Human final review.*who ticked it and when.*unticked.*overwrites'
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
