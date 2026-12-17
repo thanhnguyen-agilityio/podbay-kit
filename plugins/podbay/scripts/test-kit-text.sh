@@ -616,7 +616,7 @@ has   "pb-shot.sh: caveat points to the tmux server" scripts/pb-shot.sh 'tmux se
 [ -d "$ROOT/evals/verify-ui-tiers" ] && ok "eval verify-ui-tiers exists" || bad "eval verify-ui-tiers exists"
 
 # Kit clean-up (0.7.0): one skill per flow step, no dangling names or paths.
-want="bootstrap pb-app-walk pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-status pb-triage pb-verify"
+want="bootstrap pb-app-walk pb-bug-batch pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-status pb-triage pb-verify"
 got="$(cd "$ROOT/skills" && ls -d */ | tr -d / | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
 [ "$got" = "$want" ] && ok "podbay skills are the standard set" || bad "podbay skills are the standard set (got: $got)"
 got="$(cd "$ROOT/../tools/skills" && ls -d */ | tr -d / | tr '\n' ' ' | sed 's/ $//')"
@@ -896,6 +896,75 @@ has   "pb-mr: no group MR while a blocker or should-fix has no follow-up" skills
 has   "mr-checklist: the group MR template lists tickets, pb-ci, reviews and carried findings" reference/mr-checklist.md 'Group MR'
 lacks "pb-guard header no longer says feat/* and feature/* only" scripts/pb-guard.sh 'PB_MERGE_OK \(pb-targets\.sh: feat/\*, feature/\*\)'
 for f in skills/pb-ci/SKILL.md reference/contract.md skills/pb-orchestrator/SKILL.md skills/pb-mr/SKILL.md reference/mr-checklist.md scripts/pb-group-check.sh skills/pb-ci/mesh-paths.txt; do lacks "no project ticket numbers in $f" "$f" '#3[0-9]{2}\b|!5[0-9]{2}\b'; done
+
+# pb-bug-batch (0.22.0): an orchestrator run for one bug batch.
+BB=skills/pb-bug-batch/SKILL.md
+BR=skills/pb-bug-batch/references/run.md
+has   "pb-bug-batch: only a person starts it (disable-model-invocation)" $BB '^disable-model-invocation: true'
+has   "pb-bug-batch: the description says new and experimental" $BB '^description: New and experimental until the first real batch has run'
+has   "pb-bug-batch: run as /podbay:pb-bug-batch" $BB '^description:.*Run as /podbay:pb-bug-batch'
+has   "pb-bug-batch: pb-merge-check runs before a merge into the batch branch" $BB 'pb-merge-check\.sh.*--checkout'
+has   "pb-bug-batch: merge by the printed sha, never a branch name" $BB 'git merge --no-ff <the head sha merge-check printed>'
+has   "pb-bug-batch: never merge a branch name" $BR '[Nn]ever merge a branch name'
+has   "pb-bug-batch: the carry lines go to the group MR" $BR 'carry:.*group MR'
+has   "pb-bug-batch: not reproducible means no grill and no lane, the orchestrator closes it" $BB 'Not reproducible: .*no grill, no lane.*orchestrator closes'
+has   "pb-bug-batch: closing a not-reproducible ticket is an exception only inside this skill" $BR 'exception to the contract.*only inside this skill'
+has   "pb-bug-batch: after-develop-merge defaults to on-dev" $BR 'after-develop-merge.*default .on-dev.'
+has   "pb-bug-batch: Refs tickets always stay open" $BR 'Refs.*always stay open'
+has   "pb-bug-batch: three things wait for the person: the list, the batch grill, the group MR merge" $BB '^## What waits for the person'
+has   "pb-bug-batch: stop 1 is the batch list" $BB '1\. The batch list'
+has   "pb-bug-batch: stop 2 is the batch grill" $BB '2\. The batch grill'
+has   "pb-bug-batch: stop 3 is the merge of the group MR into develop" $BB '3\. The merge of the group MR into .develop.'
+has   "pb-bug-batch: the group MR is a Draft after pb-ci --full, never merged" $BB 'pb-ci --full.*Draft group MR.*[Nn]ever mark it ready'
+has   "pb-bug-batch: two whole-batch reviews on fresh Opus agents" $BR '[Tt]wo independent isolated reviews'
+has   "pb-bug-batch: disk numbers are defaults the team may override" $BR 'defaults the team may override'
+has   "pb-bug-batch: team values file is .podbay/bug-batch.md" $BR '\.podbay/bug-batch\.md'
+lacks "pb-bug-batch: no private names, hosts or machine paths" $BB 'M2|[Mm]ac-mini|/Users/|/home/'
+lacks "pb-bug-batch run.md: no private names, hosts or machine paths" $BR 'M2|[Mm]ac-mini|/Users/|/home/|#[0-9]{3}\b'
+has   "pb-bug-batch template: after-develop-merge defaults to on-dev" templates/bug-batch.example.md '^after-develop-merge: on-dev'
+has   "pb-fix batch mode points to pb-bug-batch" skills/pb-fix/references/batch.md 'pb-bug-batch'
+has   "pb-bug-batch points to pb-fix batch mode" $BB 'pb-fix.*batch mode'
+
+has   "pb-bug-batch: a new question during a fix does not block, the worker writes assumed in the MR" $BR 'does not block.*assumed <X>'
+has   "pb-bug-batch: a worker that cannot decide parks the ticket and the question joins the next batched ask" $BR 'parks that ticket.*next batched ask'
+has   "pb-bug-batch: assumptions go on the report page and the group MR" $BR 'every assumption on the batch report page and in the group MR'
+has   "pb-bug-batch: the worker writes each assumption on the ticket too" $BR 'assumed <X>" in the MR and on the ticket'
+lacks "pb-bug-batch: no assumption list goes into a reviewer prompt" $BR 'reviewers the list of assumptions'
+lacks "pb-bug-batch SKILL.md: no assumption list goes into a reviewer prompt" $BB 'given the list of assumptions'
+has   "pb-bug-batch: a merge conflict is aborted, never resolved by the orchestrator" $BR 'On any conflict: `git merge --abort`, push nothing'
+has   "pb-bug-batch: ticket status changes only when a lane starts" $BB 'Ticket status changes only when a ticket.s lane starts'
+has   "pb-bug-batch: --from-step is defined" $BB '^`--from-step <k>` resumes'
+for k in tracker process-page lessons questions-at test-machine after-develop-merge; do has "pb-bug-batch template lists $k" templates/bug-batch.example.md "^$k: "; done
+has   "pb-bug-batch: the batch grill is one of the person's three stops" $BB 'Only three things stop the run'
+has   "pb-bug-batch: one batch grill with numbered product questions and a proposed default" $BB 'ONE grill with the person'
+has   "pb-bug-batch run.md: the batch grill asks product questions only, each with a default" $BR 'one numbered list of product and behaviour questions.*proposed default'
+has   "pb-bug-batch: no second grill with the person in a lane" $BR 'no second grill with the person'
+
+has   "pb-bug-batch: Claude never ticks the Human final review box" $BB 'Human final review.*Claude never ticks it'
+has   "pb-bug-batch: the batch closes only when every Human final review box is ticked" $BB 'closes only when every box is ticked'
+has   "pb-bug-batch run.md: a tick is stored with who and when, can be unticked, and no republish overwrites it" $BR 'Human final review.*who ticked it and when.*unticked.*overwrites'
+
+# pb-bug-batch review round 1 fixes.
+has   "pb-bug-batch: every lane MR gets pb-review (Opus)" $BB '[Ee]very lane MR gets .pb-review.'
+has   "pb-bug-batch run.md: every lane MR gets pb-review, a small fix often ends after round 1" $BR '[Ee]very lane MR gets .pb-review.*round 1'
+lacks "pb-bug-batch: no skipped per-MR review (SKILL.md)" $BB 'only for large or sensitive|one review per lane'
+lacks "pb-bug-batch: no skipped per-MR review (run.md)" $BR 'only for large or sensitive|one review per lane'
+has   "pb-bug-batch: model table says Opus, every MR" $BB 'Per-MR isolated review \(pb-review\) \| Opus, every MR'
+has   "pb-bug-batch: the local merge is an exception to the pinned glab merge, only in this skill" $BR 'exception to the pinned .glab mr merge.*only in this skill'
+has   "pb-bug-batch: push the batch branch by name" $BR 'git push origin int/bugs-<n>'
+has   "pb-bug-batch: switch and fast-forward the batch branch before the merge" $BR 'git merge --ff-only origin/int/bugs-<n>'
+has   "pb-bug-batch: check the current branch before the merge" $BR 'git branch --show-current'
+has   "pb-bug-batch: the no-ff merge keeps the lane commits and GitLab marks the MR merged" $BR 'marks the lane MR as merged'
+has   "pb-bug-batch: close is a second exception to Ticket status, only when the team value says close" $BR 'second exception.*Ticket status.*only when'
+has   "pb-bug-batch: pb-release finds close tickets already closed" $BR 'already closed'
+has   "pb-bug-batch: Closes lines come from the MRs merged into the batch branch (SKILL.md)" $BB 'glab mr list -R <repo> --merged --target-branch int/bugs-<n>'
+has   "pb-bug-batch: Closes lines come from the MRs merged into the batch branch (run.md)" $BR 'glab mr list -R <repo> --merged --target-branch int/bugs-<n>'
+lacks "pb-bug-batch: no one session per lane of related bugs" $BR 'One session per lane of related'
+has   "pb-bug-batch: each ticket gets a fresh session even when a checkout is shared" $BR '[Ee]ach ticket gets a fresh session'
+has   "pb-bug-batch: a too-vague ticket leaves this batch" $BR 'leaves this batch'
+has   "pb-bug-batch: repro target is a build of the batch branch (SKILL.md)" $BB 'equals the develop head'
+has   "pb-bug-batch: repro target is a build of the batch branch (run.md)" $BR 'equals the develop head'
+for f in templates/bug-batch.example.md evals/bug-batch-not-reproducible/prompt.md evals/bug-batch-not-reproducible/graders/criteria.md; do lacks "pb-bug-batch: no private names or paths in $f" "$f" 'M2|[Mm]ac-mini|/Users/|/home/'; done
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
