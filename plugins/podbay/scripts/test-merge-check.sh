@@ -385,5 +385,34 @@ o="$(PB_FAST_LANE_MAX_LINES=1 "$FL" origin/int/grp "$NET_SHA" "$R")"; [ $? -eq 1
 o="$(PB_FAST_LANE_MAX_LINES=x "$FL" origin/int/grp "$FIX_SHA" "$R" 2>/dev/null)"; [ $? -eq 1 ] && [ "$o" = "fast-lane: no reason=bad-setting" ] && ok "pb-fast-lane: a bad setting means no fast lane" || bad "pb-fast-lane: bad setting ($o)"
 o="$(PB_FAST_LANE_MAX_LINES=50 "$FL" origin/int/grp "$FIX_SHA" "$R/nope" 2>/dev/null)"; [ $? -eq 2 ] && ok "pb-fast-lane: a git error exits 2" || bad "pb-fast-lane: git error ($o)"
 
+# Review round 2 fixes: scoped logs, the old fix-check after round 2, a re-check note in classic style.
+fc 39 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+PB_REVIEW_STYLE=recheck mc 0 "recheck: the old flow (round 2, then a fix-check after round 2) still passes" 39 "isolated fix-check covers head"
+fc 88 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+PB_FAST_LANE_MAX_LINES=50 mc 0 "fast lane: the old flow (fix-check after round 2) still passes" 88 "fix-check"
+fc 39 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(rck 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.**')" "$(fcn 2 "$HEAD_SHA" "$FIX_SHA")"
+mc 0 "classic: a stray re-check note with findings is ignored, not read as a fix-check" 39 "isolated fix-check covers head"
+fc 39 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(rck 1 "$HEAD_SHA" "$FIX_SHA")"
+PB_REVIEW_STYLE=recheck mc 1 "recheck: only a round 2 re-check counts" 39 "no isolated review of head"
+fc 39 "$FIX_SHA" "$(rnd 2 "$FIX_SHA")"
+scoped_log() { printf 'PBCI-HEAD sha=%s checkout=x target=y\npb-ci %s scope=info(base=abc,files=1,run=crates:podbay-ui,mode=scoped) build=pass clippy=pass test=pass smoke=skipped mesh=skipped loop=skipped total=1s\n' "$1" "${1:0:12}" > ".podbay/ci/${1:0:12}.log"; }
+scoped_log "$FIX_SHA"
+mc 1 "a scoped pb-ci log is refused by default" 39 "scoped"
+PB_LANE_CI=scoped mc 1 "a scoped pb-ci log is refused on a feat/* target even with PB_LANE_CI=scoped" 39 "scoped"
+fc 88 "$FIX_SHA" "$(rnd 2 "$FIX_SHA")"
+mc 1 "a scoped pb-ci log is refused on int/* without PB_LANE_CI=scoped" 88 "scoped"
+PB_LANE_CI=scoped mc 0 "a scoped pb-ci log passes on int/* with PB_LANE_CI=scoped" 88 "pb-ci passed"
+ci "$FIX_SHA" pass
+o="$(PB_FAST_LANE_MAX_LINES=50 "$FL" origin/int/grp "$NET_SHA" "$R")"; printf '%s' "$o" | grep -q 'reason=' && ok "pb-fast-lane: net path refused" || bad "net path ($o)"
+
+# pb-fast-lane built-in deny list and cap.
+FLR="$D/flrepo"; git init -q -b main "$FLR"; git -C "$FLR" -c user.name=t -c user.email=t@x commit -q --allow-empty -m base
+flc() { git -C "$FLR" switch -q -C "t$RANDOM" main; mkdir -p "$FLR/$(dirname "$1")"; echo x > "$FLR/$1"; git -C "$FLR" add -A; git -C "$FLR" -c user.name=t -c user.email=t@x commit -q -m c; o="$(PB_FAST_LANE_MAX_LINES=50 "$FL" main HEAD "$FLR" 2>/dev/null)"; }
+for f in "ops/deploy.sh" "crates/x/src/ops/run.rs" "crates/cli/src/network/peer.rs" "crates/core/src/mesh.rs" "crates/ui/src/accounts/list.rs" "dir with space/my account.rs"; do
+  flc "$f"; printf '%s' "$o" | grep -q '^fast-lane: no reason=' && ok "pb-fast-lane: built-in deny: $f" || bad "pb-fast-lane: built-in deny: $f ($o)"
+done
+flc "crates/ui/src/view.rs"; [ "$o" = "fast-lane: yes lines=1" ] && ok "pb-fast-lane: a plain UI file is in the fast lane" || bad "pb-fast-lane: plain UI file ($o)"
+o="$(PB_FAST_LANE_MAX_LINES=99999 "$FL" main HEAD "$FLR" 2>"$D/fl.err")"; grep -q 'capped at 200' "$D/fl.err" && [ "$o" = "fast-lane: yes lines=1" ] && ok "pb-fast-lane: the line limit is capped at 200" || bad "pb-fast-lane: cap ($o; $(cat "$D/fl.err"))"
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

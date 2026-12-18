@@ -8,4 +8,3 @@ after-develop-merge: on-dev
 decider: person
 escalate: security or privacy, possible data loss, credentials or provider terms, contacting teammates, kit or process changes, scope beyond the listed tickets
 grill-clear-repro: keep
-lane-ci: default
