@@ -616,7 +616,7 @@ has   "pb-shot.sh: caveat points to the tmux server" scripts/pb-shot.sh 'tmux se
 [ -d "$ROOT/evals/verify-ui-tiers" ] && ok "eval verify-ui-tiers exists" || bad "eval verify-ui-tiers exists"
 
 # Kit clean-up (0.7.0): one skill per flow step, no dangling names or paths.
-want="bootstrap pb-app-walk pb-bug-batch pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-status pb-triage pb-verify"
+want="bootstrap pb-app-walk pb-bug-batch pb-ci pb-explain-mr pb-fix pb-kickoff pb-mr pb-orchestrator pb-project-setup pb-release pb-review pb-review-sweep pb-run pb-status pb-triage pb-verify pb-verify-loop"
 got="$(cd "$ROOT/skills" && ls -d */ | tr -d / | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
 [ "$got" = "$want" ] && ok "podbay skills are the standard set" || bad "podbay skills are the standard set (got: $got)"
 got="$(cd "$ROOT/../tools/skills" && ls -d */ | tr -d / | tr '\n' ' ' | sed 's/ $//')"
@@ -911,10 +911,6 @@ has   "pb-bug-batch: not reproducible means no grill and no lane, the orchestrat
 has   "pb-bug-batch: closing a not-reproducible ticket is an exception only inside this skill" $BR 'exception to the contract.*only inside this skill'
 has   "pb-bug-batch: after-develop-merge defaults to on-dev" $BR 'after-develop-merge.*default .on-dev.'
 has   "pb-bug-batch: Refs tickets always stay open" $BR 'Refs.*always stay open'
-has   "pb-bug-batch: three things wait for the person: the list, the batch grill, the group MR merge" $BB '^## What waits for the person'
-has   "pb-bug-batch: stop 1 is the batch list" $BB '1\. The batch list'
-has   "pb-bug-batch: stop 2 is the batch grill" $BB '2\. The batch grill'
-has   "pb-bug-batch: stop 3 is the merge of the group MR into develop" $BB '3\. The merge of the group MR into .develop.'
 has   "pb-bug-batch: the group MR is a Draft after pb-ci --full, never merged" $BB 'pb-ci --full.*Draft group MR.*[Nn]ever mark it ready'
 has   "pb-bug-batch: two whole-batch reviews on fresh Opus agents" $BR '[Tt]wo independent isolated reviews'
 has   "pb-bug-batch: disk numbers are defaults the team may override" $BR 'defaults the team may override'
@@ -934,9 +930,8 @@ lacks "pb-bug-batch SKILL.md: no assumption list goes into a reviewer prompt" $B
 has   "pb-bug-batch: a merge conflict is aborted, never resolved by the orchestrator" $BR 'On any conflict: `git merge --abort`, push nothing'
 has   "pb-bug-batch: ticket status changes only when a lane starts" $BB 'Ticket status changes only when a ticket.s lane starts'
 has   "pb-bug-batch: --from-step is defined" $BB '^`--from-step <k>` resumes'
-for k in tracker process-page lessons questions-at test-machine after-develop-merge; do has "pb-bug-batch template lists $k" templates/bug-batch.example.md "^$k: "; done
-has   "pb-bug-batch: the batch grill is one of the person's three stops" $BB 'Only three things stop the run'
-has   "pb-bug-batch: one batch grill with numbered product questions and a proposed default" $BB 'ONE grill with the person'
+for k in tracker process-page lessons questions-at test-machine after-develop-merge decider escalate; do has "pb-bug-batch template lists $k" templates/bug-batch.example.md "^$k: "; done
+has   "pb-bug-batch: one batch grill with numbered product questions and a proposed default" $BB 'ONE grill with the decider'
 has   "pb-bug-batch run.md: the batch grill asks product questions only, each with a default" $BR 'one numbered list of product and behaviour questions.*proposed default'
 has   "pb-bug-batch: no second grill with the person in a lane" $BR 'no second grill with the person'
 
@@ -964,7 +959,75 @@ has   "pb-bug-batch: each ticket gets a fresh session even when a checkout is sh
 has   "pb-bug-batch: a too-vague ticket leaves this batch" $BR 'leaves this batch'
 has   "pb-bug-batch: repro target is a build of the batch branch (SKILL.md)" $BB 'equals the develop head'
 has   "pb-bug-batch: repro target is a build of the batch branch (run.md)" $BR 'equals the develop head'
-for f in templates/bug-batch.example.md evals/bug-batch-not-reproducible/prompt.md evals/bug-batch-not-reproducible/graders/criteria.md; do lacks "pb-bug-batch: no private names or paths in $f" "$f" 'M2|[Mm]ac-mini|/Users/|/home/'; done
+for f in templates/bug-batch.example.md evals/bug-batch-not-reproducible/prompt.md evals/bug-batch-not-reproducible/graders/criteria.md evals/bug-batch-decider/prompt.md evals/bug-batch-decider/graders/criteria.md templates/verify-loop.example.md skills/pb-verify-loop/SKILL.md evals/verify-loop-thresholds/prompt.md evals/verify-loop-thresholds/graders/criteria.md; do lacks "pb-bug-batch: no private names or paths in $f" "$f" 'M2|[Mm]ac-mini|/Users/|/home/'; done
+
+# pb-bug-batch (0.23.0): the decider, escalations, teammates, machine sleep.
+has   "pb-bug-batch: two things wait for the person" $BB '^## What waits for the person'
+has   "pb-bug-batch: only two stops for the person" $BB 'Only two things wait for the person'
+has   "pb-bug-batch: person stop 1 is the merge of the group MR into develop" $BB '1\. The merge of the group MR into .develop.'
+has   "pb-bug-batch: person stop 2 is the Human final review" $BB '2\. The Human final review'
+lacks "pb-bug-batch: no three stops any more" $BB 'three things'
+has   "pb-bug-batch: the batch list goes to the decider" $BB 'batch list \(step 1\) and the batch grill \(step 5\) go to the decider'
+has   "pb-bug-batch: step 1 waits for the decider" $BB 'Pick.*decider'
+has   "pb-bug-batch: step 5 is a grill with the decider" $BB 'Batch grill.*ONE grill with the decider'
+lacks "pb-bug-batch: no STOP until the person approves the list" $BB 'STOP until the person approves'
+lacks "pb-bug-batch: no STOP until the person answers the grill" $BB 'STOP until the person answers'
+has   "pb-bug-batch: decider key, supervisor or person, default person (SKILL.md)" $BB '`decider:`.*`supervisor`.*`person`.*default'
+has   "pb-bug-batch run.md: decider key, default person" $BR '`decider:`.*default `person`'
+has   "pb-bug-batch run.md: person is the decider when no supervisor session exists" $BR 'no supervisor session exists'
+has   "pb-bug-batch template: decider defaults to person" templates/bug-batch.example.md '^decider: person'
+has   "pb-bug-batch: each decision has question, options, proposed default and one line of why" $BR 'the question, the options, a proposed default and one line of why'
+has   "pb-bug-batch: decisions go to the decider in batches" $BR 'to the decider in batches'
+has   "pb-bug-batch: the orchestrator never decides alone" $BB '[Nn]ever decides alone'
+has   "pb-bug-batch: the orchestrator keeps working while it waits" $BR 'keeps working on other items while it waits'
+has   "pb-bug-batch: decided-by record on ticket, grill file and report page" $BR 'decided by <decider> for <person>.*ticket.*grill file.*batch report page'
+has   "pb-bug-batch: the grill file has a fixed path" $BR '\.podbay/bug-batch/<n>/grill\.md'
+has   "pb-bug-batch: the report page lists every decided-for item" $BR 'every decided-for item'
+has   "pb-bug-batch: escalate key, default list" $BR '`escalate:`.*security or privacy, possible data loss, credentials or provider terms, contacting teammates, kit or process changes, scope beyond the listed tickets'
+has   "pb-bug-batch template: escalate default list" templates/bug-batch.example.md '^escalate: security or privacy, possible data loss, credentials or provider terms, contacting teammates, kit or process changes, scope beyond the listed tickets'
+has   "pb-bug-batch: the decider does not decide escalations" $BR 'decider does not decide them'
+has   "pb-bug-batch: escalations are parked for the person and in the morning summary" $BB 'parked for the person.*morning summary'
+has   "pb-bug-batch run.md: the morning summary is defined" $BR '^## Morning summary'
+has   "pb-bug-batch: pick only tickets with no open MR, assigned to nobody or the person (SKILL.md)" $BB 'no open MR.*assigned to nobody or to the person'
+has   "pb-bug-batch run.md: pick only tickets with no open MR, assigned to nobody or the person" $BR 'no open MR.*assigned to nobody or to the person'
+lacks "pb-bug-batch run.md: no tickets assigned to others" $BR 'assigned to others'
+has   "pb-bug-batch: never comment on, ask or mention teammates without the person's OK (SKILL.md)" $BB '[Nn]ever comment on, ask or mention a teammate.*OK to that exact step'
+has   "pb-bug-batch: lane brief forbids teammate contact" $BR '^- [Nn]ever comment on, ask or mention a teammate'
+lacks "pb-bug-batch: a too-vague question is no longer posted on the ticket by the orchestrator" $BR 'one short "how do I reproduce this" question on the ticket'
+has   "pb-bug-batch: machine sleep parks every lane at a safe point with a resume note (SKILL.md)" $BB 'machine sleeps.*park every lane.*pushed, no build running.*resume note'
+has   "pb-bug-batch run.md: resume note path" $BR '\.podbay/bug-batch/<n>/resume\.md'
+has   "pb-bug-batch: --from-step reads the resume note" $BB '^`--from-step <k>`.*resume note'
+has   "pb-bug-batch: questions go to the decider at questions-at times" $BR '`questions-at:`.*decider'
+has   "pb-bug-batch: the merge exception is still only in this skill" $BR 'exception to the pinned .glab mr merge.*only in this skill'
+
+# pb-verify-loop (0.23.0): the weekly verify loop, a thin chain of existing skills.
+VL=skills/pb-verify-loop/SKILL.md
+has   "pb-verify-loop: only a person starts it" $VL '^disable-model-invocation: true'
+has   "pb-verify-loop: has an argument hint" $VL '^argument-hint: '
+has   "pb-verify-loop: run as /podbay:pb-verify-loop" $VL '^description:.*Run as /podbay:pb-verify-loop'
+has   "pb-verify-loop: adds no new mechanics" $VL 'adds no new mechanics'
+has   "pb-verify-loop: verify is pb-release step 3 on the develop head on the test machine" $VL 'pb-release.*step 3.*test machine.*develop'
+has   "pb-verify-loop: triage by the decider rule of pb-bug-batch" $VL 'decider rule of .pb-bug-batch.'
+has   "pb-verify-loop: confirmed findings only" $VL '[Cc]onfirmed findings only'
+has   "pb-verify-loop: dedupe, the same problem goes on the existing ticket" $VL 'same problem goes on the existing ticket'
+has   "pb-verify-loop: nits grouped into one ticket" $VL '[Nn]its.*one grouped ticket'
+has   "pb-verify-loop: a blocker gets its own lane at once" $VL '[Bb]locker.*own lane at once'
+has   "pb-verify-loop: should-fix batch at 5 or more, else next week" $VL '5 or more.*next week'
+has   "pb-verify-loop: the fix is pb-bug-batch with its 2 person stops" $VL 'pb-bug-batch.*2 person stops'
+has   "pb-verify-loop: one re-verify round on fixed items and the regression set" $VL '[Oo]ne re-verify round.*fixed items.*regression set'
+has   "pb-verify-loop: no second re-verify round" $VL '[Nn]o second re-verify round'
+has   "pb-verify-loop: stop and escalate list" $VL 'security, privacy, data loss, credentials, provider terms.*outside the verified build'
+has   "pb-verify-loop: escalated findings are parked for the person" $VL 'parked for the person'
+has   "pb-verify-loop: results-log key in .podbay/verify-loop.md" $VL '`results-log:`.*\.podbay/verify-loop\.md'
+has   "pb-verify-loop: one row appended per run" $VL 'appends one row'
+has   "pb-verify-loop: row fields" $VL 'date, develop sha, verified count, findings by severity, deduped, tickets filed, fixed, re-verify pass or fail, hours, tokens if known, notes'
+has   "pb-verify-loop: never rewrites old rows" $VL '[Nn]ever (rewrites|changes) an old row'
+has   "pb-verify-loop: never comments on or mentions teammates" $VL '[Nn]ever comment on, ask or mention a teammate'
+has   "pb-verify-template: results-log key" templates/verify-loop.example.md '^results-log: '
+lacks "pb-verify-loop: no private names" $VL 'M2|[Mm]ac-mini|/Users/|/home/'
+has   "README lists pb-verify-loop" ../../README.md '/podbay:pb-verify-loop'
+has   "marketplace lists pb-verify-loop" ../../.claude-plugin/marketplace.json 'pb-verify-loop'
+has   "CHANGELOG has a pb-verify-loop line" ../../CHANGELOG.md 'pb-verify-loop'
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

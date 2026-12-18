@@ -8,7 +8,7 @@
     {
       "name": "podbay",
       "source": "./plugins/podbay",
-      "description": "Pod Bay workflow kit: pb-triage, pb-fix, pb-review, pb-mr, pb-ci, pb-run, pb-verify, pb-release, pb-explain-mr, pb-orchestrator, pb-bug-batch (experimental), bootstrap, plus the pb-guard Bash hook."
+      "description": "Pod Bay workflow kit: pb-triage, pb-fix, pb-review, pb-mr, pb-ci, pb-run, pb-verify, pb-release, pb-explain-mr, pb-orchestrator, pb-bug-batch (experimental), pb-verify-loop, bootstrap, plus the pb-guard Bash hook."
     },
     {
       "name": "tools",

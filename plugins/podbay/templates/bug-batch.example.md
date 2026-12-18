@@ -5,3 +5,5 @@ lessons: ~/notes/lessons-inbox.md
 questions-at: 11:00, 16:00 (urgent questions go at once)
 test-machine: test-mac
 after-develop-merge: on-dev
+decider: person
+escalate: security or privacy, possible data loss, credentials or provider terms, contacting teammates, kit or process changes, scope beyond the listed tickets
