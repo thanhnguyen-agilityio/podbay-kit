@@ -6,7 +6,8 @@
 #     (feat/*, feature/*, int/*, but not */issue-*; main, master, develop are the person's),
 #   - an isolated review covers the head: a .podbay/review/*.md file whose "Reviewer:" line ends "head <sha prefix>",
 #     or an MR note headed "Isolated review, round <k>, commit <sha7>",
-#     or, after the last allowed round, a clean fix-check note "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>"
+#     or, after the last allowed round, a clean fix-check note (or a clean round 2 re-check note
+#     "Isolated review, round 2 (re-check), commit <sha7>, covers <base7>..<sha7>", read as the fix-check after round 1) "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>"
 #     whose base has a round <k> note, or a chain of two: a clean fix-check covering <first sha7>..<sha7> whose base is the
 #     commit of a first clean fix-check of the same round whose base has a round <k> note; at most two fix-checks per MR,
 #     and no fix-check on the MR that is not clean; on an int/* target (PB_INTEGRATION), a valid chain of fix-checks ending
@@ -17,6 +18,8 @@
 #   - the description shows visual evidence: a picture or video uploaded to GitLab (/uploads/<32 hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm),
 #     as a Markdown link or image, relative (/uploads/, /-/project/<id>/uploads/) or on the MR's own GitLab host, outside code (an unclosed fence runs to the end) and comments;
 #     or a line starting "no visual evidence: <reason>" with a reason of 3 different words or more, not counting <placeholder> spans (contract, Visual evidence). Every MR, every target.
+# The last allowed round is 1 for a light change, with PB_REVIEW_STYLE=recheck, or for a fast-lane change on an int/* target
+# (pb-fast-lane.sh); else review.max_rounds (pb-review-rounds.sh).
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
 # Then it prints the merge command, pinned to the head: glab mr merge <iid> -R <repo> --sha <head>.
 # Exit 0 pass, 1 a check failed, 2 bad usage or unreadable MR.
@@ -114,6 +117,14 @@ fi
 covers() { local x; for x in "$@"; do case "$sha" in "$x"*) return 0 ;; esac; done; return 1; }
 # The last allowed round: 1 for a light change, else review.max_rounds (pb-review-rounds.sh; contract, Rounds).
 if [ "$light" = 1 ]; then last=1; else last="$("$HERE/pb-review-rounds.sh" 2>/dev/null)"; fi
+# Review style recheck (PB_REVIEW_STYLE): round 2 is a re-check of the fixes and stands in for the fix-check after round 1.
+[ "$("$HERE/pb-review-rounds.sh" --style 2>/dev/null)" = recheck ] && last=1
+# Fast lane (pb-fast-lane.sh, off unless PB_FAST_LANE_MAX_LINES is set): on an int/* target, a small change with no
+# sensitive or denied path gets 1 review round.
+if pb_in_list "$target" "${PB_INTEGRATION:-}"; then
+  fl="$("$HERE/pb-fast-lane.sh" "origin/$target" "$sha" "$co" 2>/dev/null)"
+  case "$fl" in "fast-lane: yes"*) last=1; echo "      $fl (fast lane: 1 review round)" ;; esac
+fi
 # The Reviewer line may carry Markdown (**Reviewer:**, a list number) and end in a quote, dot or star.
 # A saved fix-check report (*-fc<k>.md, "Reviewer: ... fix-check <base>..<sha>") is never a review of the head.
 rev_shas="$(for f in "$co"/.podbay/review/*.md; do [ "${f%-fc[0-9].md}" != "$f" ] && continue; [ "${f%-fc[0-9][0-9].md}" != "$f" ] && continue; [ -f "$f" ] && cat "$f"; done | grep -E '^[^A-Za-z]*Reviewer[^A-Za-z].*head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE 'head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE '[0-9a-f]{7,40}')"
@@ -141,6 +152,9 @@ try:
     notes = [n.get("body") or "" for n in json.load(sys.stdin) if isinstance(n, dict)]
 except Exception:
     notes = []
+# A round 2 re-check note (review style recheck) is read as the fix-check after round 1.
+RECHECK = re.compile(r"^([#\s*]*)Isolated review, round (\d+) \(re-check\), commit", re.M)
+notes = [RECHECK.sub(lambda m: "%sIsolated fix-check, after round %d, commit" % (m.group(1), int(m.group(2)) - 1), b) for b in notes]
 ROUND = re.compile(r"^[#\s*`>]*Isolated review, round (\d+), commit ([0-9a-f]{7,40})(?![0-9a-f])(?!,\s*covers\b)", re.M)
 # A fix-check note: its first line loosely names a fix-check (any case, "fix check" too), or any line holds a heading
 # "isolated fix-check, after round" in any spelling or case.

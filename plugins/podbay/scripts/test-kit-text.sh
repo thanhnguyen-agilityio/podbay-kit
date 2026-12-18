@@ -1052,5 +1052,31 @@ has   "pb-verify-loop: step 9 verify counts as the re-verify" $VL 'step 9.*count
 has   "pb-verify-loop: escalate list includes every escalate: item" $VL 'every item in .escalate:.'
 has   "pb-verify-loop: the triage file records Approved by the decider" $VL 'Approved: <decider> for <person>'
 
+# Lighter gates (0.23.0): a team choice in local settings, default unchanged.
+has   "contract Rounds item 8: lighter gates are a team choice, unset keeps today's rules" reference/contract.md '8\. Lighter gates, a team choice in local settings.*unset keeps items 1 to 7'
+has   "contract: recheck style folds the fix-check into round 2" reference/contract.md 'PB_REVIEW_STYLE=recheck.*round 2 runs only when round 1 found a blocker or should-fix.*no separate one'
+has   "contract: the re-check heading" reference/contract.md 'Isolated review, round 2 \(re-check\), commit <sha7>, covers <base7>\.\.<sha7>'
+has   "contract: fast lane through pb-fast-lane.sh" reference/contract.md 'pb-fast-lane\.sh.*PB_FAST_LANE_DENY.*1 review round'
+has   "contract: pb-ci --full still once per group head" reference/contract.md 'pb-ci --full. still runs once on each group head'
+has   "contract: what never gets lighter" reference/contract.md 'Round 1, merge-check, the per-batch test-machine verify, person-only merges into .develop. and .main., masked pictures and the credential and terms checks never get lighter'
+has   "mr-checklist: the re-check heading" reference/mr-checklist.md 'Isolated review, round 2 \(re-check\)'
+has   "pb-review: reads the review style" skills/pb-review/SKILL.md 'pb-review-rounds\.sh --style'
+has   "pb-ci: --scoped in the argument hint" skills/pb-ci/SKILL.md '^argument-hint:.*--scoped'
+has   "pb-ci: --scoped has no smoke, mesh or loop" skills/pb-ci/SKILL.md '--scoped.*no smoke test, no mesh run and no loop'
+has   "pb-bug-batch run.md: lighter gates section" $BR '^## Lighter gates \(team choice\)'
+has   "pb-bug-batch run.md: fast lane skips the grill, 1 round, scoped, pictures only for UI" $BR 'fast-lane MR skips the worker.s grill, gets 1 review round.*pb-ci --scoped.*only for a UI change'
+has   "pb-bug-batch run.md: features keep the grill" $BR 'Features keep the grill'
+has   "pb-bug-batch run.md: what never gets lighter" $BR 'Never lighter: review round 1'
+has   "pb-bug-batch template: grill-clear-repro defaults to keep" templates/bug-batch.example.md '^grill-clear-repro: keep'
+has   "pb-bug-batch template: lane-ci defaults to default" templates/bug-batch.example.md '^lane-ci: default'
+has   "pb-bug-batch: merge windows" $BB 'merge-windows:.*30 minutes before'
+has   "pb-orchestrator: merge windows" skills/pb-orchestrator/SKILL.md 'merge-windows:.*30 minutes before.*pb-ci --full'
+has   "pb-verify-loop: verify findings skip the grill and ask the decider only real choices" $VL 'clear repro: no lane grill.*only real choices'
+has   "pb-verify-loop: small fixes take the fast lane" $VL 'fast lane: 1 review round and .pb-ci --scoped.'
+has   "pb-verify-loop: one full pb-ci on the bundle" $VL 'one .pb-ci --full. on the bundle'
+has   "pb-verify-loop: the bundle goes at the next merge window" $VL 'next merge window'
+has   "pb-verify-loop: row fields fast_lane and full_pbci" $VL '`fast_lane`.*`full_pbci`'
+lacks "pb-verify-loop: not the old field names" $VL 'fast_lane_count|full_ci_runs'
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

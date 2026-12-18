@@ -354,5 +354,36 @@ fc 99 "$FIX_SHA" "$(rnd 2 "$HEAD_SHA")" "$(fcn 2 "$HEAD_SHA" "$FIX2_SHA" "$OPEN_
 mc 1 "int/*: a chain whose second link goes backwards is blocked" 99 "fix-check"
 grep -q 'int/\*' "$MC" && ok "pb-merge-check.sh header names int/*" || bad "pb-merge-check.sh header lacks int/*"
 
+# Lighter gates (0.23.0): review style recheck (PB_REVIEW_STYLE) and the fast lane (PB_FAST_LANE_MAX_LINES, PB_FAST_LANE_DENY).
+rm -f .podbay/review/*.md; ci "$FIX_SHA" pass; ci "$FIX2_SHA" pass
+rck() { printf '## Isolated review, round %s (re-check), commit %s, covers %s..%s\nFresh agent, claude-opus-5-5, 2026-12-18. Input: the fix diff and the round 1 findings.\n\n%s' "$1" "${3:0:7}" "${2:0:7}" "${3:0:7}" "${4:-**Verdict: clean.**}"; }
+fc 39 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(rck 2 "$HEAD_SHA" "$FIX_SHA")"
+PB_REVIEW_STYLE=recheck mc 0 "recheck: a clean round 2 re-check after round 1 stands in for the fix-check: pass" 39 "isolated fix-check covers head"
+mc 1 "classic (default): a round 2 re-check note is not accepted" 39 "fix-check"
+fc 39 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(rck 2 "$HEAD_SHA" "$FIX_SHA" '**Verdict: findings.** src/ui/table.rs:1 drops the second row.')"
+PB_REVIEW_STYLE=recheck mc 1 "recheck: a re-check with findings is not clean: blocked, goes to a person" 39 "not clean"
+fc 39 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA")"
+PB_REVIEW_STYLE=recheck mc 0 "recheck: the old fix-check note after round 1 is still accepted" 39 "isolated fix-check covers head"
+fc 39 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(rnd 2 "$FIX_SHA")"
+PB_REVIEW_STYLE=recheck mc 0 "recheck: the old round 2 note on the head is still accepted" 39 "MR note"
+fc 39 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(rck 2 "$NET_SHA" "$FIX_SHA")"
+PB_REVIEW_STYLE=recheck mc 1 "recheck: a re-check whose base has no round 1 note: blocked" 39 "fix-check"
+fc 39 "$HEAD_SHA" "$(rnd 1 "$HEAD_SHA")"
+PB_REVIEW_STYLE=recheck mc 0 "recheck: round 1 on the head with no blocker or should-fix: pass" 39 "MR note"
+PB_REVIEW_STYLE=bogus mc 1 "a bad PB_REVIEW_STYLE falls back to classic" 26 "fix-check"
+fc 88 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA")"
+PB_FAST_LANE_MAX_LINES=50 mc 0 "fast lane on int/*: 1 review round, a fix-check after round 1: pass" 88 "fast lane"
+mc 1 "fast lane off (default): a fix-check after round 1 of 2: blocked" 88 "fix-check"
+PB_FAST_LANE_MAX_LINES=50 PB_FAST_LANE_DENY='src/UI/*' mc 1 "fast lane: a denied path (any case) means 2 rounds: blocked" 88 "fix-check"
+fc 23 "$FIX_SHA" "$(rnd 1 "$HEAD_SHA")" "$(fcn 1 "$HEAD_SHA" "$FIX_SHA")"
+PB_FAST_LANE_MAX_LINES=50 mc 1 "fast lane applies only on an int/* target" 23 "fix-check"
+FL="$HERE/pb-fast-lane.sh"
+o="$("$FL" origin/int/grp "$FIX_SHA" "$R")"; [ $? -eq 1 ] && [ "$o" = "fast-lane: no reason=off" ] && ok "pb-fast-lane: off by default" || bad "pb-fast-lane: off by default ($o)"
+o="$(PB_FAST_LANE_MAX_LINES=50 "$FL" origin/int/grp "$FIX_SHA" "$R")"; [ $? -eq 0 ] && [ "$o" = "fast-lane: yes lines=1" ] && ok "pb-fast-lane: a 1-line change is in the fast lane" || bad "pb-fast-lane: 1-line change ($o)"
+o="$(PB_FAST_LANE_MAX_LINES=50 "$FL" origin/int/grp "$NET_SHA" "$R")"; [ $? -eq 1 ] && printf '%s' "$o" | grep -q 'reason=sensitive:src/net/peer.rs' && ok "pb-fast-lane: a sensitive path (pb-tier.sh) is never in the fast lane" || bad "pb-fast-lane: sensitive path ($o)"
+o="$(PB_FAST_LANE_MAX_LINES=1 "$FL" origin/int/grp "$NET_SHA" "$R")"; [ $? -eq 1 ] && [ "$o" = "fast-lane: no reason=lines=2>1" ] && ok "pb-fast-lane: over the line limit is not in the fast lane" || bad "pb-fast-lane: line limit ($o)"
+o="$(PB_FAST_LANE_MAX_LINES=x "$FL" origin/int/grp "$FIX_SHA" "$R" 2>/dev/null)"; [ $? -eq 1 ] && [ "$o" = "fast-lane: no reason=bad-setting" ] && ok "pb-fast-lane: a bad setting means no fast lane" || bad "pb-fast-lane: bad setting ($o)"
+o="$(PB_FAST_LANE_MAX_LINES=50 "$FL" origin/int/grp "$FIX_SHA" "$R/nope" 2>/dev/null)"; [ $? -eq 2 ] && ok "pb-fast-lane: a git error exits 2" || bad "pb-fast-lane: git error ($o)"
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

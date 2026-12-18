@@ -456,6 +456,20 @@ done
 rc="$(PRE="$DEPS" run_ci "echo 'pub fn x() {}' > crates/ui/src/ui/view.rs" PBCI_FULL=1)"
 { calls_have "$NX --workspace --lib --bins" && calls_have "$NXW -p podbay-core --test pull_https" && calls_have "$MESH"; } && ok "crates: --full runs every test, mesh too" || bad "crates: --full ($(grep '^PBCI' "$D/io" | tr '\n' '|'))"
 want_line "crates: --full is named in the scope line" 'run=full:forced$'
+rc="$(PRE="$DEPS" run_ci "echo 'pub fn x() {}' > crates/ui/src/ui/view.rs" PBCI_SCOPED=1)"
+rc_is "scoped: a UI change passes" "$rc" 0
+want_line "scoped: the scope line names the changed crate only and the mode" '^PBCI scope info 0 base=[0-9a-f]{12},files=1,run=crates:podbay-ui,mode=scoped$'
+want_call "scoped: unit tests of the changed crate only, no reverse dependencies" "$SCOPED package(=podbay-ui)"
+want_line "scoped: no smoke test" '^PBCI smoke skipped 0 reason=scoped$'
+want_line "scoped: no mesh test" '^PBCI mesh skipped 0 reason=scoped$'
+want_line "scoped: no loop" '^PBCI loop skipped 0 reason=scoped$'
+{ ! grep -q -- '--test smoke' "$D/calls" && ! grep -q -- '--test mesh' "$D/calls"; } && ok "scoped: ... smoke and mesh do not run" || bad "scoped: smoke or mesh ran"
+want_line "scoped: the build still runs" '^PBCI build pass'
+want_line "scoped: one clippy pass still runs" '^PBCI clippy pass'
+rc="$(PRE="$DEPS" run_ci "echo 'pub fn x() {}' > crates/gallery/src/lib.rs && echo '// x' >> crates/core/build.rs" PBCI_SCOPED=1)"
+want_call "scoped: two changed crates run their own tests only" "$SCOPED package(=podbay-core) | package(=podbay-gallery)"
+rc="$(PRE="$DEPS" run_ci "echo x >> Cargo.lock" PBCI_SCOPED=1)"
+{ calls_have "$NX --workspace --lib --bins" && grep -q 'run=full:outside-crates,mode=scoped$' "$D/io" && grep -q '^PBCI mesh skipped 0 reason=scoped$' "$D/io"; } && ok "scoped: a change outside the crates runs every unit test but still no smoke, mesh or loop" || bad "scoped: outside-crates ($(grep '^PBCI' "$D/io" | tr '\n' '|'))"
 rc="$(PRE="$DEPS" run_ci "echo 'pub fn x() {}' > crates/ui/src/ui/view.rs" FAKE_META_FAIL=1)"
 { calls_have "$NX --workspace --lib --bins" && grep -q 'run=full:no-metadata$' "$D/io"; } && ok "crates: no cargo metadata means a full run" || bad "crates: no metadata ($(grep '^PBCI scope' "$D/io"))"
 rc="$(run_inner)"
@@ -572,7 +586,7 @@ grep -Eq '^ +.*\bprocps\b' "$SK/Dockerfile" && ok "Dockerfile: procps (kill) for
 # pb-ci.sh: --mesh, --base <ref> (default origin/develop) and the merge base, passed to the container.
 grep -q -- '--mesh' "$SK/pb-ci.sh" && grep -q -- '--base' "$SK/pb-ci.sh" && grep -q -- '--full' "$SK/pb-ci.sh" && ok "pb-ci.sh: takes --mesh, --full and --base" || bad "pb-ci.sh: no --mesh, --full or --base"
 grep -q 'origin/develop' "$SK/pb-ci.sh" && ok "pb-ci.sh: the base defaults to origin/develop" || bad "pb-ci.sh: no default base"
-for v in PBCI_BASE PBCI_MESH PBCI_FULL PBCI_LOOP_RUNS PBCI_LOOP_SECONDS; do grep -q -- "-e $v=" "$SK/pb-ci.sh" && ok "pb-ci.sh: passes $v to the container" || bad "pb-ci.sh: does not pass $v"; done
+for v in PBCI_BASE PBCI_MESH PBCI_FULL PBCI_SCOPED PBCI_LOOP_RUNS PBCI_LOOP_SECONDS; do grep -q -- "-e $v=" "$SK/pb-ci.sh" && ok "pb-ci.sh: passes $v to the container" || bad "pb-ci.sh: does not pass $v"; done
 B="$D/basefix"; rm -rf "$B"; mkdir -p "$B"; git -C "$B" init -q -b develop; git -C "$B" -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m one
 mb="$(git -C "$B" rev-parse HEAD)"; git -C "$B" switch -q -c feat/x; git -C "$B" -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m two
 git -C "$B" switch -q develop; git -C "$B" -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m three; git -C "$B" switch -q feat/x

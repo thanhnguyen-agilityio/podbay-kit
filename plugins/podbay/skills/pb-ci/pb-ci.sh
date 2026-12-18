@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
 # Local CI for Pod Bay in Docker (GitLab has no runner). Linux only: macOS-only code is not covered.
-# Usage: pb-ci.sh <podbay checkout> [--skip-mesh | --mesh | --full] [--base <ref>]   (base default: origin/develop)
+# Usage: pb-ci.sh <podbay checkout> [--skip-mesh | --mesh | --full | --scoped] [--base <ref>]   (base default: origin/develop)
 # Exit: 0 all gates pass, 1 a gate failed or the setup before the gates failed (setup=fail(<reason>), entry.sh), 2 dirty checkout, 3 layout changed, 4 no Docker or the image build failed or timed out.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-usage() { echo "usage: pb-ci.sh <podbay checkout> [--skip-mesh | --mesh | --full] [--base <ref>]"; exit 64; }
+usage() { echo "usage: pb-ci.sh <podbay checkout> [--skip-mesh | --mesh | --full | --scoped] [--base <ref>]"; exit 64; }
 [ $# -ge 1 ] || usage
 checkout="$(git -C "$1" rev-parse --show-toplevel)"; shift
-skip_mesh=0; force_mesh=0; full=0; base_ref=origin/develop
+skip_mesh=0; force_mesh=0; full=0; scoped=0; base_ref=origin/develop
 while [ $# -gt 0 ]; do
   case "$1" in
     --skip-mesh) skip_mesh=1 ;;
     --mesh) force_mesh=1 ;;
     --full) full=1 ;;
+    --scoped) scoped=1 ;;
     --base) [ $# -ge 2 ] || usage; base_ref="$2"; shift ;;
     *) usage ;;
   esac
   shift
 done
-[ $((skip_mesh + force_mesh + full)) -le 1 ] || usage
+[ $((skip_mesh + force_mesh + full + scoped)) -le 1 ] || usage
 
 if [ -n "$(git -C "$checkout" status --porcelain -- . ':(exclude).podbay')" ]; then
   echo "pb-ci: $checkout has uncommitted changes. Commit or stash them, so the result matches a commit."
@@ -79,7 +80,7 @@ set +e
 docker run --rm \
   -v "$checkout":/src:ro -v "$here":/ci:ro ${git_mount[@]+"${git_mount[@]}"} \
   -v "$target_vol":/target -v pb-ci-cargo-registry:/usr/local/cargo/registry -v pb-ci-cargo-git:/usr/local/cargo/git \
-  -e SKIP_MESH="$skip_mesh" -e PBCI_MESH="$force_mesh" -e PBCI_FULL="$full" -e PBCI_BASE="$base" \
+  -e SKIP_MESH="$skip_mesh" -e PBCI_MESH="$force_mesh" -e PBCI_FULL="$full" -e PBCI_SCOPED="$scoped" -e PBCI_BASE="$base" \
   -e PBCI_LOOP_RUNS="${PBCI_LOOP_RUNS:-10}" -e PBCI_LOOP_SECONDS="${PBCI_LOOP_SECONDS:-1200}" -e PBCI_SHA="$full_sha" -e PBCI_CHECKOUT="$checkout" -e PBCI_TARGET="$target_vol" "$image" bash /ci/entry.sh >"$log" 2>&1
 rc=$?
 set -e

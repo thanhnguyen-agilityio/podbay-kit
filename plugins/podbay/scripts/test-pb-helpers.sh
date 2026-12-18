@@ -212,6 +212,11 @@ for v in 0 -1 abc 2.5 " " 99999; do
   [ "$out" = 2 ] && [ $rc = 0 ] && grep -q 'PB_REVIEW_MAX_ROUNDS' "$D/rr.err" && grep -q 'using 2' "$D/rr.err" && ok "rounds: bad value '$v' falls back to 2 with a warning" || bad "rounds: bad value '$v' ($out, rc $rc, $(cat "$D/rr.err"))"
 done
 
+rs() { out="$(env -u PB_REVIEW_STYLE "$@" bash "$RR" --style 2>"$D/rr.err")"; rc=$?; }
+rs;                              [ "$out" = classic ] && [ $rc = 0 ] && [ ! -s "$D/rr.err" ] && ok "style: no setting gives classic, silently" || bad "style: default ($out)"
+rs PB_REVIEW_STYLE=recheck;      [ "$out" = recheck ] && ok "style: PB_REVIEW_STYLE=recheck gives recheck" || bad "style: recheck ($out)"
+rs PB_REVIEW_STYLE=fast;         [ "$out" = classic ] && grep -q 'PB_REVIEW_STYLE' "$D/rr.err" && ok "style: a bad value falls back to classic with a warning" || bad "style: bad value ($out)"
+
 # ---- pb-walk-safety.sh: the real app is untouched by an app walk (binary hash, PID on its port, clipboard) ----
 WS="$HERE/pb-walk-safety.sh"; W="$D/walk"; mkdir -p "$W/bin"
 printf 'real-v1\n' > "$W/podbay-local"

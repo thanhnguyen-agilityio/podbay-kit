@@ -30,6 +30,9 @@ flowchart LR
 - `decider:` `supervisor` (the supervisor session; its name comes from `.podbay/orchestrator.md`) or `person`; default `person`. The person is also the decider when no supervisor session exists.
 - `escalate:` what the decider never decides; default: security or privacy, possible data loss, credentials or provider terms, contacting teammates, kit or process changes, scope beyond the listed tickets. The default items always apply; the team may add more.
 
+- `grill-clear-repro:` `skip` or `keep`; default `keep`. With `skip`, a lane whose ticket has a clear repro (the step 4 note with steps) skips the worker's grill (Lighter gates).
+- `lane-ci:` `scoped` or `default`; default `default`. With `scoped`, each lane push runs `pb-ci --scoped` (Lighter gates).
+
 A missing file or key: ask once and stop that step. Read the file named by `lessons:` before each batch, and add new lessons there at the end.
 
 ## Decider
@@ -103,6 +106,14 @@ Send by `SendMessage`. The first line says the task in one sentence. The brief c
 - Pictures go up with the kit's upload script; if the upload fails, write it in the MR and go on.
 - Run `glab api` alone, never chained, and write ticket notes with the Edit tool to a file. The guard asks about some chained read-only calls, and a prompt nobody answers stalls a night worker.
 - Ticket status as in the contract. The MR target is `int/bugs-<n>`.
+
+## Lighter gates (team choice)
+A trial the team turns on in its local settings; unset, every step runs as above. Never lighter: review round 1, `pb-merge-check.sh`, the per-batch test-machine verify (step 9), person-only merges into `develop` and `main`, masked pictures, and the credential and terms checks.
+- **Fast lane:** on when `PB_FAST_LANE_MAX_LINES` is set (env in `.claude/settings.local.json`, for example 50; `PB_FAST_LANE_DENY` adds path patterns such as `*/ops/* */net/* *account*` to the sensitive paths of `pb-tier.sh`). `${CLAUDE_PLUGIN_ROOT}/scripts/pb-fast-lane.sh origin/int/bugs-<n> <head> <checkout>` decides it on the lane head; `pb-merge-check.sh` runs the same check. A fast-lane MR skips the worker's grill, gets 1 review round (then one fix-check or re-check), runs `pb-ci --scoped`, and needs before-and-after pictures only for a UI change (else the `no visual evidence: <reason>` line). A lane that grows past the limit leaves the fast lane.
+- **Clear repro:** with `grill-clear-repro: skip`, a bug with a clear repro skips the worker's grill; the batch grill with the decider still holds its product questions. Features keep the grill.
+- **Review style:** with `PB_REVIEW_STYLE=recheck`, round 2 runs only after a blocker or should-fix in round 1 and the fix-check folds into it (contract, Rounds, item 8).
+- **Scoped checks:** with `lane-ci: scoped`, each lane push runs `pb-ci --scoped`; `pb-ci --full` runs once on the batch branch head before the group MR (step 10).
+- **Merge windows:** with `merge-windows:` in `.podbay/orchestrator.md`, the group MR is ready, with `pb-ci --full` passed, about 30 minutes before the next window.
 
 ## 7. Review
 - Every lane MR gets `pb-review` (Opus, as `pb-review` requires): `pb-merge-check.sh` needs an isolated review of each MR's own head. A small fix often ends after round 1 (contract, Rounds item 2: stop early when there is no blocker or should-fix). Risk tiers and sensitive paths come from `${CLAUDE_PLUGIN_ROOT}/scripts/pb-tier.sh`.
