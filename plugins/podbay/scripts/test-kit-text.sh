@@ -968,7 +968,7 @@ has   "pb-bug-batch: person stop 1 is the merge of the group MR into develop" $B
 has   "pb-bug-batch: person stop 2 is the Human final review" $BB '2\. The Human final review'
 lacks "pb-bug-batch: no three stops any more" $BB 'three things'
 has   "pb-bug-batch: the batch list goes to the decider" $BB 'batch list \(step 1\) and the batch grill \(step 5\) go to the decider'
-has   "pb-bug-batch: step 1 waits for the decider" $BB 'Pick.*decider'
+has   "pb-bug-batch: step 1 waits for the decider's yes" $BB "Pick.*decider's yes"
 has   "pb-bug-batch: step 5 is a grill with the decider" $BB 'Batch grill.*ONE grill with the decider'
 lacks "pb-bug-batch: no STOP until the person approves the list" $BB 'STOP until the person approves'
 lacks "pb-bug-batch: no STOP until the person answers the grill" $BB 'STOP until the person answers'
@@ -1000,6 +1000,19 @@ has   "pb-bug-batch: --from-step reads the resume note" $BB '^`--from-step <k>`.
 has   "pb-bug-batch: questions go to the decider at questions-at times" $BR '`questions-at:`.*decider'
 has   "pb-bug-batch: the merge exception is still only in this skill" $BR 'exception to the pinned .glab mr merge.*only in this skill'
 
+has   "pb-bug-batch run.md: the decided-by line on a ticket is an exception to the who-decided rule, only in this skill" $BR 'decided by.*exception to contract.*who decided.*only in this skill'
+has   "pb-bug-batch run.md: on GitLab the decided-by line uses role words only" $BR 'role words only'
+has   "contract points to the pb-bug-batch decided-by exception" reference/contract.md 'or who decided \(one exception: .pb-bug-batch'
+
+has   "pb-bug-batch: a not-reproducible close needs the person's yes when the decider is not the person (SKILL.md)" $BB 'close is parked for the person when the decider is not the person'
+has   "pb-bug-batch run.md: a not-reproducible close needs the person's yes when the decider is not the person" $BR 'close is parked for the person when the decider is not the person'
+has   "pb-bug-batch run.md: a too-vague question goes to the person directly when the person reported it" $BR 'reporter is the person'
+has   "pb-bug-batch run.md: the machine-sleep trigger is named" $BR 'the person says they leave'
+has   "pb-bug-batch run.md: the morning-summary trigger is named" $BR 'first message after a break'
+lacks "pb-bug-batch run.md: no 'left out without a note' wording" $BR 'left out without a note'
+has   "contract Gate 1: inside pb-bug-batch and pb-verify-loop the approver is the decider" reference/contract.md 'Inside .pb-bug-batch. and .pb-verify-loop. the approver is the decider'
+has   "plugin.json version matches the newest CHANGELOG heading" ../../CHANGELOG.md "^## podbay $(sed -n 's/.*\"version\": \"\([0-9.]*\)\".*/\1/p' "$ROOT/.claude-plugin/plugin.json") "
+
 # pb-verify-loop (0.23.0): the weekly verify loop, a thin chain of existing skills.
 VL=skills/pb-verify-loop/SKILL.md
 has   "pb-verify-loop: only a person starts it" $VL '^disable-model-invocation: true'
@@ -1028,6 +1041,16 @@ lacks "pb-verify-loop: no private names" $VL 'M2|[Mm]ac-mini|/Users/|/home/'
 has   "README lists pb-verify-loop" ../../README.md '/podbay:pb-verify-loop'
 has   "marketplace lists pb-verify-loop" ../../.claude-plugin/marketplace.json 'pb-verify-loop'
 has   "CHANGELOG has a pb-verify-loop line" ../../CHANGELOG.md 'pb-verify-loop'
+has   "pb-verify-loop: named skills are followed by reading their files, never through the Skill tool" $VL 'never through the Skill tool'
+has   "pb-verify-loop: pb-verify runs with --dry-run, no MR comment" $VL 'pb-verify.*--dry-run.*no MR comment'
+has   "pb-verify-loop: first run falls back to the newest release tag" $VL 'newest release tag'
+has   "pb-verify-loop: the artifacts session writes a page log" $VL 'artifacts session appends the row'
+has   "pb-verify-loop: the run end is defined" $VL 'A run ends'
+has   "pb-verify-loop: app walks are marked needs a person" $VL 'app walks.*needs a person'
+has   "pb-verify-loop: pb-bug-batch starts at step 2, the step 2 yes covers its list" $VL 'from step 2.*covers'
+has   "pb-verify-loop: step 9 verify counts as the re-verify" $VL 'step 9.*counts as'
+has   "pb-verify-loop: escalate list includes every escalate: item" $VL 'every item in .escalate:.'
+has   "pb-verify-loop: the triage file records Approved by the decider" $VL 'Approved: <decider> for <person>'
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

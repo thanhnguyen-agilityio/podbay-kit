@@ -37,7 +37,7 @@ The batch list (step 1), the batch grill (step 5) and product questions found du
 - The orchestrator prepares each decision: the question, the options, a proposed default and one line of why. It never decides alone.
 - It sends them to the decider in batches: the list and the grill when ready, later questions at the `questions-at:` times (urgent ones at once). The supervisor gets them by `SendMessage`; the person gets them in the orchestrator's chat.
 - It keeps working on other items while it waits: other tickets, repro checks, reviews, report updates. Only the step or ticket that needs the answer waits.
-- When the decider replies, it records "decided by <decider> for <person>" on the ticket, in the grill file and on the batch report page. The grill file is `.podbay/bug-batch/<n>/grill.md` in the orchestrator's checkout: each numbered question, its options, the default, the answer and who decided.
+- When the decider replies, it records "decided by <decider> for <person>" on the ticket, in the grill file and on the batch report page. On the ticket the line uses role words only ("decided by the supervisor for the person"), never a name or a session name. This line is an exception to contract, Writing and publishing (no "who decided" in GitLab text), valid only in this skill. The grill file is `.podbay/bug-batch/<n>/grill.md` in the orchestrator's checkout: each numbered question, its options, the default, the answer and who decided.
 - The batch report page lists every decided-for item, so the person can change any of them later. A change by the person goes to the ticket's lane, or to a follow-up fix MR into the batch branch.
 
 ## Escalate, not decide
@@ -50,14 +50,14 @@ Items in `escalate:` (default: security or privacy, possible data loss, credenti
 Never comment on, ask or mention a teammate on tickets, MRs or chat without the person's OK to that exact step. A question that needs a teammate is parked for the person (contacting teammates is in `escalate:`). Repro notes and "assumed <X>" notes name no one.
 
 ## Morning summary
-When the person comes back (or at the start of their day), the orchestrator sends one summary in its chat and puts it at the top of the report page: the parked escalations, every item decided for the person since the last summary, lanes parked for machine sleep, and what waits for the person (the group MR merge and the Human final review boxes).
+On the person's first message after a break (or at a time the person gave), the orchestrator sends one summary in its chat and puts it at the top of the report page: the parked escalations, every item decided for the person since the last summary, lanes parked for machine sleep, and what waits for the person (the group MR merge and the Human final review boxes).
 
 ## Machine sleep
-Before the person leaves or the machine sleeps, park every lane at a safe point: its work is committed and pushed, and no build or test runs. Each lane writes one resume line into `.podbay/bug-batch/<n>/resume.md` in the orchestrator's checkout (ticket, branch, pushed head sha, next step), and the orchestrator copies it to the report page. `--from-step` and each lane read the resume note before they go on.
+When the person says they leave, or the machine will sleep, park every lane at a safe point: its work is committed and pushed, and no build or test runs. Each lane writes one resume line into `.podbay/bug-batch/<n>/resume.md` in the orchestrator's checkout (ticket, branch, pushed head sha, next step), and the orchestrator copies it to the report page. `--from-step` and each lane read the resume note before they go on.
 
 ## 1. Pick
 - At most 15 bugs in one batch (try it and adjust).
-- A ticket only if it has no open MR and is assigned to nobody or to the person. Others are left out without a note.
+- A ticket only if it has no open MR and is assigned to nobody or to the person. Other tickets get no note on the ticket and are not in the list.
 - Order: assigned to the person, then unassigned.
 - Leave out: too hard, Windows-only, design-system-owned, already fixed by a merged MR, child tickets of an epic, spikes and epics.
 - Send the list with a reason per leave-out to the decider, and wait for its yes before step 2. Nothing outside the checkout changes before that.
@@ -78,8 +78,8 @@ When a ticket's lane starts, run the "A session starts the ticket" command of co
 ## 4. Reproduce first
 - Reproduce on the batch branch: at this step it equals the develop head, so "the latest app" is a build of `int/bugs-<n>`. Use real app code: a Local build, the gallery on the real UI code, or the CLI with throw-away folders. A unit test alone is not a repro.
 - Haiku agents do the pre-check for every ticket before any lane starts; Sonnet for a hard one.
-- **Not reproducible:** post a note with the commit, the steps, what was seen and a picture. The orchestrator closes the ticket. No MR, no grill, no lane. This is an exception to the contract rule "never close the ticket", valid only inside this skill; the approved batch list covers it.
-- **Too vague:** the ticket leaves this batch (list it on the report page); it may join the next batch. A "how do I reproduce this" question would ask a teammate, so the orchestrator drafts it and parks it for the person (Teammates).
+- **Not reproducible:** post a note with the commit, the steps, what was seen and a picture. The orchestrator closes the ticket. No MR, no grill, no lane. This is an exception to the contract rule "never close the ticket", valid only inside this skill; the batch list the person approved covers it. The close is parked for the person when the decider is not the person (contract, Ticket status: closing needs the person's yes); the note is still posted.
+- **Too vague:** the ticket leaves this batch (list it on the report page); it may join the next batch. A "how do I reproduce this" question would ask a teammate, so the orchestrator drafts it and parks it for the person (Teammates). When the reporter is the person, it asks the person directly.
 - **Reproduced:** post a note that says how the bug happens, with pictures, before any code.
 
 ## 5. Batch grill
