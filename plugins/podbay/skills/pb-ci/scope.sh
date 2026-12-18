@@ -147,7 +147,7 @@ for f in sys.stdin.read().split("\n"):
     owner = [n for d, n in dirs.items() if f.startswith(d + "/")]
     if not owner: print("full:outside-crates"); sys.exit(0)
     hit.update(owner)
-todo = list(hit)
+todo = [] if os.environ.get("PBCI_DIRECT") == "1" else list(hit)
 while todo:
     for r in rev[todo.pop()]:
         if r not in hit: hit.add(r); todo.append(r)

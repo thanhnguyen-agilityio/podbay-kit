@@ -64,11 +64,12 @@ elif [ -z "$BASE" ]; then RUN=full:no-base
 elif [ -z "$CHANGED" ]; then RUN=full:no-change
 else
   meta="$(mktemp)"
-  if cargo metadata --format-version 1 --locked --no-deps >"$meta" 2>/dev/null; then RUN="$(printf '%s\n' "$CHANGED" | affected "$meta")"; else RUN=full:no-metadata; fi
+  if cargo metadata --format-version 1 --locked --no-deps >"$meta" 2>/dev/null; then RUN="$(printf '%s\n' "$CHANGED" | PBCI_DIRECT="${PBCI_SCOPED:-0}" affected "$meta")"; else RUN=full:no-metadata; fi
   rm -f "$meta"; [ -n "$RUN" ] || RUN=full:no-crates
 fi
 case "$RUN" in full:*) PKGS=""; run_note="$RUN" ;; *) PKGS="$RUN"; run_note="crates:$(printf '%s' "$PKGS" | paste -sd+ -)" ;; esac
 in_pkgs() { [ -z "$PKGS" ] || printf '%s\n' "$PKGS" | grep -qxF "$1"; }
+scoped=0; [ "${PBCI_SCOPED:-0}" = 1 ] && [ "${PBCI_FULL:-0}" != 1 ] && { scoped=1; run_note+=",mode=scoped"; }
 if [ -n "$BASE" ]; then echo "PBCI scope info 0 base=${BASE:0:12},files=$(printf '%s' "$CHANGED" | grep -c .),run=$run_note"
 else echo "PBCI scope info 0 base=none,run=$run_note"; fi
 
@@ -199,7 +200,8 @@ ct() {
 
 if [ -z "$PKGS" ]; then nx test --workspace --lib --bins
 else NOTESTS=warn NXFILTER="$(printf '%s\n' "$PKGS" | sed 's/.*/package(=&)/' | paste -sd'|' - | sed 's/|/ | /g')" nx test --workspace --lib --bins; fi
-if in_pkgs podbay-bin; then nx smoke -p podbay-bin --test smoke; else echo "PBCI smoke skipped 0 reason=crate-unchanged"; fi
+if [ "$scoped" = 1 ]; then echo "PBCI smoke skipped 0 reason=scoped"
+elif in_pkgs podbay-bin; then nx smoke -p podbay-bin --test smoke; else echo "PBCI smoke skipped 0 reason=crate-unchanged"; fi
 for t in "$SRC"/crates/*/tests/*.rs; do
   [ -e "$t" ] || continue
   case "$t" in "$SRC"/crates/bin/tests/smoke.rs|"$SRC"/crates/cli/tests/mesh.rs) continue ;; esac
@@ -209,7 +211,8 @@ for t in "$SRC"/crates/*/tests/*.rs; do
 done
 
 mesh_ran=0
-if [ "${SKIP_MESH:-0}" = 1 ]; then echo "PBCI mesh skipped 0 reason=--skip-mesh"
+if [ "$scoped" = 1 ]; then echo "PBCI mesh skipped 0 reason=scoped"
+elif [ "${SKIP_MESH:-0}" = 1 ]; then echo "PBCI mesh skipped 0 reason=--skip-mesh"
 elif ! command -v tmux >/dev/null; then echo "PBCI mesh skipped 0 reason=no-tmux"
 else
   mc=run
@@ -228,6 +231,7 @@ loop_tests() {
   local runs="${PBCI_LOOP_RUNS:-10}" limit="${PBCI_LOOP_SECONDS:-1200}" load="${PBCI_LOOP_LOAD:-1}" t0=$SECONDS
   local list ntests cpus threads i g out c n started=0 result=pass failed="" cut="" pkgs p names full x
   local -a pre expr
+  if [ "$scoped" = 1 ]; then echo "PBCI loop skipped 0 reason=scoped"; return; fi
   if [ -z "$BASE" ]; then echo "PBCI loop skipped 0 reason=no-base"; return; fi
   if [ "$runs" = 0 ]; then echo "PBCI loop skipped 0 reason=off"; return; fi
   list="$(changed_tests "$SRC" "$BASE")"

@@ -6,17 +6,21 @@
 #     (feat/*, feature/*, int/*, but not */issue-*; main, master, develop are the person's),
 #   - an isolated review covers the head: a .podbay/review/*.md file whose "Reviewer:" line ends "head <sha prefix>",
 #     or an MR note headed "Isolated review, round <k>, commit <sha7>",
-#     or, after the last allowed round, a clean fix-check note "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>"
+#     or, after the last allowed round, a clean fix-check note (or a clean round 2 re-check note
+#     "Isolated review, round 2 (re-check), commit <sha7>, covers <base7>..<sha7>", read as the fix-check after round 1) "Isolated fix-check, after round <k>, commit <sha7>, covers <base7>..<sha7>"
 #     whose base has a round <k> note, or a chain of two: a clean fix-check covering <first sha7>..<sha7> whose base is the
 #     commit of a first clean fix-check of the same round whose base has a round <k> note; at most two fix-checks per MR,
 #     and no fix-check on the MR that is not clean; on an int/* target (PB_INTEGRATION), a valid chain of fix-checks ending
 #     on the head passes when it has two or more, or one whose readable "Open findings:" list has only low or nit lines,
 #     and each open finding is printed as a "carry:" line for the group MR (contract, Rounds, item 7),
 #   - (skipped for a light change with no log) .podbay/ci/<sha12>.log has "PBCI-HEAD sha=<head>" and a summary with build=pass, clippy=pass, test=pass and no "=fail",
+#     and is not a scoped run (mode=scoped) unless the target is int/* and PB_LANE_CI=scoped,
 #   - a sensitive change (pb-tier.sh) into main, master or develop carries the label human-reviewed (only a person adds it; contract).
 #   - the description shows visual evidence: a picture or video uploaded to GitLab (/uploads/<32 hex>/<name>.png|jpg|jpeg|gif|webp|mp4|mov|webm),
 #     as a Markdown link or image, relative (/uploads/, /-/project/<id>/uploads/) or on the MR's own GitLab host, outside code (an unclosed fence runs to the end) and comments;
 #     or a line starting "no visual evidence: <reason>" with a reason of 3 different words or more, not counting <placeholder> spans (contract, Visual evidence). Every MR, every target.
+# The last allowed round is 1 for a light change, with PB_REVIEW_STYLE=recheck, or for a fast-lane change on an int/* target
+# (pb-fast-lane.sh); else review.max_rounds (pb-review-rounds.sh).
 # It checks commits, not findings: an open blocker in a review on the head still passes this check.
 # Then it prints the merge command, pinned to the head: glab mr merge <iid> -R <repo> --sha <head>.
 # Exit 0 pass, 1 a check failed, 2 bad usage or unreadable MR.
@@ -113,7 +117,20 @@ fi
 # covers <sha prefix ...>: true when one of the given short shas (7 to 40 hex) is a prefix of the head.
 covers() { local x; for x in "$@"; do case "$sha" in "$x"*) return 0 ;; esac; done; return 1; }
 # The last allowed round: 1 for a light change, else review.max_rounds (pb-review-rounds.sh; contract, Rounds).
-if [ "$light" = 1 ]; then last=1; else last="$("$HERE/pb-review-rounds.sh" 2>/dev/null)"; fi
+maxr="$("$HERE/pb-review-rounds.sh" 2>/dev/null)"; maxr="${maxr:-2}"
+if [ "$light" = 1 ]; then last=1; else last="$maxr"; fi
+alt="$last"
+# Review style recheck (PB_REVIEW_STYLE): round 2 is a re-check of the fixes and stands in for the fix-check after round 1.
+style="$("$HERE/pb-review-rounds.sh" --style 2>/dev/null)"
+[ "$style" = recheck ] && last=1
+# Fast lane (pb-fast-lane.sh, off unless PB_FAST_LANE_MAX_LINES is set): on an int/* target, a small change with no
+# sensitive or denied path gets 1 review round.
+if pb_in_list "$target" "${PB_INTEGRATION:-}"; then
+  fl="$("$HERE/pb-fast-lane.sh" "origin/$target" "$sha" "$co" 2>/dev/null)"
+  case "$fl" in "fast-lane: yes"*) last=1; echo "      $fl (fast lane: 1 review round)" ;; esac
+fi
+# A fix-check after the last full round (the old flow) still counts when a lighter gate made round 1 the last.
+[ "$light" = 1 ] || alt="$maxr"
 # The Reviewer line may carry Markdown (**Reviewer:**, a list number) and end in a quote, dot or star.
 # A saved fix-check report (*-fc<k>.md, "Reviewer: ... fix-check <base>..<sha>") is never a review of the head.
 rev_shas="$(for f in "$co"/.podbay/review/*.md; do [ "${f%-fc[0-9].md}" != "$f" ] && continue; [ "${f%-fc[0-9][0-9].md}" != "$f" ] && continue; [ -f "$f" ] && cat "$f"; done | grep -E '^[^A-Za-z]*Reviewer[^A-Za-z].*head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE 'head [0-9a-f]{7,40}[^0-9A-Za-z]*$' | grep -oE '[0-9a-f]{7,40}')"
@@ -137,10 +154,17 @@ intg=0; pb_in_list "$target" "${PB_INTEGRATION:-}" && intg=1
 nv="$(printf '%s' "${notes:-[]}" | python3 -c '
 import json, re, subprocess, sys
 head, last, co, intmode = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4] == "1"
+lasts, style = {last, int(sys.argv[5])}, sys.argv[6]
 try:
     notes = [n.get("body") or "" for n in json.load(sys.stdin) if isinstance(n, dict)]
 except Exception:
     notes = []
+# A round 2 re-check note (review style recheck) is read as the fix-check after round 1.
+RECHECK = re.compile(r"^([#\s*]*)Isolated review, round 2 \(re-check\), commit", re.M)
+if style == "recheck":
+    notes = [RECHECK.sub(lambda m: "%sIsolated fix-check, after round 1, commit" % m.group(1), b) for b in notes]
+else:
+    notes = [b for b in notes if not RECHECK.search(b)]
 ROUND = re.compile(r"^[#\s*`>]*Isolated review, round (\d+), commit ([0-9a-f]{7,40})(?![0-9a-f])(?!,\s*covers\b)", re.M)
 # A fix-check note: its first line loosely names a fix-check (any case, "fix check" too), or any line holds a heading
 # "isolated fix-check, after round" in any spelling or case.
@@ -213,12 +237,13 @@ def int_chain():
     if len(chain) != len(allfc):
         return None
     ks = {int(x[0].group(1)) for x in chain}
-    if ks != {last}:
+    if len(ks) != 1 or not ks <= lasts:
         return "it is after round %s, but the last allowed round is %d" % ("/".join(str(k) for k in sorted(ks)), last)
+    k0 = next(iter(ks))
     first = chain[0][0]
     b1, c1 = gitfull(first.group(3)), gitfull(first.group(2))
-    if not c1 or not gitearlier(b1, c1) or not gitearlier(b1, head) or not any(rk == last and b1.startswith(rs) for rk, rs in rounds):
-        return "the first fix-check of the chain (%s) has no round %d note on an earlier base" % (first.group(2)[:7], last)
+    if not c1 or not gitearlier(b1, c1) or not gitearlier(b1, head) or not any(rk == k0 and b1.startswith(rs) for rk, rs in rounds):
+        return "the first fix-check of the chain (%s) has no round %d note on an earlier base" % (first.group(2)[:7], k0)
     return chain
 if intmode and rounds and not odd and allfc:
     ch = int_chain()
@@ -253,7 +278,7 @@ for m in fixes:
     k, c, b, c2 = int(m.group(1)), m.group(2), m.group(3), m.group(4)
     if not (head.startswith(c) and head.startswith(c2)):
         continue
-    if k != last:
+    if k not in lasts:
         why = "it is after round %d, but the last allowed round is %d" % (k, last); continue
     base = full(b)
     if not earlier(base, head):
@@ -272,7 +297,7 @@ for m in fixes:
             why = "the first fix-check of the chain (%s) has no round %d note on an earlier base" % (m1.group(2)[:7], k); continue
         print("chain", k, m1.group(3)[:7], b[:7]); sys.exit()
 print("badfix " + why if why else "none")
-' "$sha" "${last:-2}" "$co" "$intg" 2>/dev/null)"
+' "$sha" "${last:-2}" "$co" "$intg" "${alt:-2}" "${style:-classic}" 2>/dev/null)"
 carry="$(printf '%s\n' "$nv" | sed -n '2,$p' | grep -v '^$')"; nv="$(printf '%s\n' "$nv" | head -1)"
 nv="${nv:-none}"
 # Notes that cannot be read never pass: a fix-check with findings could hide in them (contract, Rounds).
@@ -315,6 +340,8 @@ elif [ ! -f "$log" ]; then fail "no pb-ci log for head ($log): run pb-ci on the 
 elif ! grep -q "^PBCI-HEAD sha=$sha" "$log"; then fail "pb-ci log $s12 was built from another commit"
 elif ! grep -q "^pb-ci $s12 " "$log"; then fail "pb-ci log $s12 has no summary line (run not finished)"
 elif grep "^pb-ci $s12 " "$log" | tail -1 | grep -q "=fail"; then fail "pb-ci failed on head: $(grep "^pb-ci $s12 " "$log" | tail -1 | cut -c1-160)"
+elif grep "^pb-ci $s12 " "$log" | tail -1 | grep -q "mode=scoped" && { [ "$intg" != 1 ] || [ "${PB_LANE_CI:-}" != scoped ]; }; then
+  fail "pb-ci log $s12 is a scoped run: it counts only on an int/* target with PB_LANE_CI=scoped (contract, Rounds, item 8); run pb-ci without --scoped"
 elif ! grep "^pb-ci $s12 " "$log" | tail -1 | grep -q " build=pass" || ! grep "^pb-ci $s12 " "$log" | tail -1 | grep -q " clippy=pass" || ! grep "^pb-ci $s12 " "$log" | tail -1 | grep -q " test=pass"; then
   fail "pb-ci summary for $s12 lacks build=pass, clippy=pass and test=pass (steps missing): run pb-ci again"
 else ok "pb-ci passed on head $s12"; fi
