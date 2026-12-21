@@ -444,14 +444,13 @@ if [ "$PUBLISH" = 1 ]; then
     esac
   done <<< "$FILES"
   # Scan only the posted text. Drop local file-path arguments first, so a scratch file name such as f13-issue.md
-  # or .podbay/mr/x-review-1.md is not flagged: --description-file, --input, name=@path, -R, $(cat <path>) (the
-  # file itself is scanned above) and the path after a private-ref-check.sh or publish-check.sh call.
+  # or .podbay/mr/x-review-1.md is not flagged: --description-file, --input, name=@path, -R and $(cat <path>) (the
+  # file itself is scanned above). A literal '$(cat p)' inside single quotes is posted as text, but its path is still stripped; the file itself is scanned.
   Q="'"; P="(\"[^\"]+\"|$Q[^$Q]+$Q|[^[:space:]]+)"
   PC2="(\"[^\"]+\"|$Q[^$Q]+$Q|[^[:space:])\"$Q]+)"
   sed -E -e "s/--description-file[= ]+$P//g" -e "s/--input[= ]+$P//g" -e "s/[A-Za-z0-9_.-]+=@$P//g" \
          -e "s/(^|[[:space:]])-R[= ]*$P//g" \
-         -e "s/\\\$\(cat[[:space:]]+$PC2\)//g" \
-         -e "s/(private-ref-check|publish-check)\.sh[[:space:]]+$P//g" "$CMDF" > "$TMP/stripped.txt"
+         -e "s/\\\$\(cat[[:space:]]+$PC2\)//g" "$CMDF" > "$TMP/stripped.txt"
   out="$("$PR" "$TMP/stripped.txt" 2>&1)"; rc=$?
   out="${out//$TMP\/stripped.txt/<command text>}"
   case $rc in
