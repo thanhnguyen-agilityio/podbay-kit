@@ -275,7 +275,8 @@ check allow "issue create, f13 in path only" "glab issue create --title x --desc
 check block "review artifact finding #" "glab issue create --title x --description-file $D/pr1.md"
 check block "f13_ test name" "glab issue create --title x --description-file $D/pr2.md"
 check block "f13.Q1 bullet" "glab issue create --title x --description-file $D/pr3.md"
-# Posted text only (0.22.1): a local file path in $(cat <path>) or in a private-ref-check/publish-check call is not posted text.
+# Posted text only (0.23.1): a local file path in an executed $(cat <path>) is not posted text. A path in a private-ref-check/publish-check call
+# stays in the scanned text, because the guard scans the whole command.
 mkdir -p "$D/.podbay/mr" "$D/notes"
 printf '### Isolated review, round 1, commit 45cffc92\n\nThe change looks correct.\n' > "$D/.podbay/mr/fix-issue-439-p2-ui-review-1.md"
 printf 'The change looks correct.\n' > "$D/notes/x-review-1.md"
@@ -289,6 +290,12 @@ check block "\$(cat) file with a triage id is still blocked" "glab mr note 1 -m 
 check block "\$(cat) file with a .podbay/ path in its body is still blocked" "glab mr note 1 -m \"\$(cat $D/notes/x-path.md)\""
 check block "inline -m with a .podbay/ review path is still blocked" "glab mr note 1 -m 'see .podbay/mr/x-review-1.md'"
 check block "inline triage id next to a \$(cat) is still blocked" "glab mr note 1 -m \"f13.Q1 \$(cat $D/notes/x-review-1.md)\""
+mkdir -p "$D/.podbay/mr/sub dir"
+printf 'The change looks correct.\n' > "$D/.podbay/mr/sub dir/y-review-1.md"
+check block "single-quoted \$(cat path) is posted as text, so its path is scanned" "glab mr note 1 -m 'see \$(cat $D/.podbay/mr/fix-issue-439-p2-ui-review-1.md)'"
+check block "single-quoted \$(cat path) in --description is scanned" "glab mr update 1 --description 'x \$(cat $D/.podbay/mr/fix-issue-439-p2-ui-review-1.md) y'"
+check allow "double-quoted \$(cat 'path') with a single-quoted path" "glab mr note 1 -m \"\$(cat '$D/.podbay/mr/fix-issue-439-p2-ui-review-1.md')\""
+check allow "double-quoted \$(cat \"path with a space\")" "glab mr note 1 -m \"\$(cat \"$D/.podbay/mr/sub dir/y-review-1.md\")\""
 # A check-script name inside posted text must not hide what follows it (0.23.1).
 check block "posted text names publish-check.sh with a .podbay/ path" "glab mr note 1 -m \"Ran publish-check.sh .podbay/mr/x-review-1.md: clean\""
 check block "posted text names publish-check.sh then a triage id" "glab mr note 1 -m 'see publish-check.sh f13.Q1'"
