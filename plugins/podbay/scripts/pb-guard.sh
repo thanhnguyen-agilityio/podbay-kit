@@ -443,10 +443,32 @@ if [ "$PUBLISH" = 1 ]; then
       *) block "private-ref-check could not scan $f (exit $rc): $out. Fix the file, then retry." ;;
     esac
   done <<< "$FILES"
-  # Drop file-path arguments first, so a scratch file name such as f13-issue.md is not flagged.
+  # Scan only the posted text. Drop local file-path arguments first, so a scratch file name such as f13-issue.md
+  # or .podbay/mr/x-review-1.md is not flagged: --description-file, --input, name=@path, -R and $(cat <path>) (the
+  # file itself is scanned above). Only an executed $(cat <path>) (outside single quotes) is dropped; inside single
+  # quotes the shell posts it as literal text, so it stays in the scanned text.
   Q="'"; P="(\"[^\"]+\"|$Q[^$Q]+$Q|[^[:space:]]+)"
   sed -E -e "s/--description-file[= ]+$P//g" -e "s/--input[= ]+$P//g" -e "s/[A-Za-z0-9_.-]+=@$P//g" \
          -e "s/(^|[[:space:]])-R[= ]*$P//g" "$CMDF" > "$TMP/stripped.txt"
+  python3 -I -c '
+import re, sys
+t = open(sys.argv[1], encoding="utf-8", errors="surrogateescape").read()
+cat = re.compile(r"\$\(cat\s+(?:\"[^\"]+\"|\x27[^\x27]+\x27|[^\s)\"\x27]+)\)")
+out, i, n, q = [], 0, len(t), None
+while i < n:
+    c = t[i]
+    if q == "\x27":
+        if c == "\x27": q = None
+    elif c == "\\" and i + 1 < n:
+        out.append(c); out.append(t[i + 1]); i += 2; continue
+    elif c == "\x27" and q is None: q = "\x27"
+    elif c == "\"": q = None if q == "\"" else "\""
+    elif c == "$" and q != "\x27":
+        m = cat.match(t, i)
+        if m: i = m.end(); continue
+    out.append(c); i += 1
+sys.stdout.write("".join(out))
+' "$TMP/stripped.txt" > "$TMP/stripped2.txt" && mv "$TMP/stripped2.txt" "$TMP/stripped.txt"
   out="$("$PR" "$TMP/stripped.txt" 2>&1)"; rc=$?
   out="${out//$TMP\/stripped.txt/<command text>}"
   case $rc in
