@@ -18,7 +18,7 @@ Lets the agent run some person-only rows (walk.md, Needs a person) on the team's
 ## Limits
 
 - Before the first sign-in, confirm from the app's notes that this variant stores the sign-in under its scratch `HOME`, so the real `~/.claude` folder and the keychain stay untouched; when that is not certain, the row is person-only.
-- `pb-walk-safety.sh check` does not cover `~/.claude` or the keychain. So run the login check (real.md, rule 5) after the sign-in and before and after the sign-out. A failed check stops the mode.
+- `pb-walk-safety.sh check` does not cover `~/.claude` or the keychain. So run the login check (real.md, rule 5) after the sign-in and before and after the sign-out. A failed check stops the mode. The login check shows that the login works, not that it is the same one: the storage check before the sign-in is the protection.
 - Never read, copy or store a token or a credential file. Take no screenshot while a code or a sign-in link with a code shows.
 - A guard block (`pb-guard`) or a permission refusal stops this mode. Report it; never try another form.
 - On every exit, sign the variant out, remove the variant and its scratch `HOME`, and run `pb-walk-safety.sh check`. Report what could not be removed.

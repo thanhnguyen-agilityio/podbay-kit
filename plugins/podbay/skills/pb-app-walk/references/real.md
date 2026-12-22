@@ -27,7 +27,7 @@ These hold at every step. A step that would break one stops the walk (When the w
 
 ## Walk
 
-7. Take the stand-in walk's `Agent-doable, real app` rows from `verify.md`. Run the account rows that need no real sign-in (switch, sign out, remove) first; sign-in and add rows go to the person-only list. Then switch back to the starting account and check its name (rule 6). Run the service rows last (stop, start, restart, remove or reinstall the service).
+7. Take the stand-in walk's `Agent-doable, real app` rows from `verify.md`. Run the account rows that need no real sign-in (switch) first. Sign-in and add rows go to the person-only list. So do sign out and remove, unless the person added a spare account for this walk: never sign out or remove an account of the person, because only a real sign-in brings it back. Then switch back to the starting account and check its name (rule 6). Run the service rows last (stop, start, restart, remove or reinstall the service).
 8. After each account action, run the login check (rule 5).
 9. Record each row as pb-app-walk step 7 says, with `real app walk` in its evidence.
 
