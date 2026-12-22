@@ -7,6 +7,7 @@
 # Exit 0: report saved. 1: report saved, but it was not written by Opus, so it does not count. 2: no report.
 set -u
 [ $# -eq 2 ] && [ -r "$1" ] || { echo "usage: pb-isolated-review.sh <input file> <report file>" >&2; exit 2; }
+rm -f "$2"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 prompt="$(cat "$1")
 
@@ -14,8 +15,9 @@ In the files you are told to follow, \${CLAUDE_PLUGIN_ROOT} means $root.
 The real cargo and rustup homes are: CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}"
 log="$(mktemp)"; trap 'rm -f "$log"' EXIT
 # claude keeps the real HOME for its sign-in; the reviewer sets a scratch HOME on cargo commands only.
-env -u CLAUDE_CODE_SUBAGENT_MODEL claude -p "$prompt" --model opus --permission-mode auto --permission-prompts none \
-  --tools Bash,Read,Grep,Glob --output-format stream-json --verbose < /dev/null > "$log"
+# No MCP servers, auto memory or role file: the reviewer gets its inputs and nothing else. Hooks (pb-guard) stay on.
+env -u CLAUDE_CODE_SUBAGENT_MODEL CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 PB_ROLE_OFF=1 claude -p "$prompt" --model opus --permission-mode auto --permission-prompts none \
+  --tools Bash,Read,Grep,Glob --strict-mcp-config --disallowedTools 'mcp__*' --output-format stream-json --verbose < /dev/null > "$log"
 rc=$?
 python3 -I - "$log" "$2" "$rc" <<'PY'
 import json, sys

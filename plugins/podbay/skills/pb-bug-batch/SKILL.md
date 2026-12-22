@@ -46,5 +46,5 @@ A product question found later, during a fix, never blocks a lane (step 6). It j
 | Reproduce check | Haiku (Sonnet for a hard one) |
 | Lane worker (grill and code) | Sonnet |
 | Per-MR isolated review (pb-review) | Opus, every MR |
-| Two whole-batch reviews | Opus, fresh agent each |
+| Two whole-batch reviews | Opus, a headless reviewer each (`pb-review`) |
 | Mechanical work: reruns, screenshots, uploads, GitLab notes | Haiku |

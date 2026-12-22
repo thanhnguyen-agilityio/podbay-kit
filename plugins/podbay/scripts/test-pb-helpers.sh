@@ -360,11 +360,13 @@ cat > "$R/bin/claude" <<FAKE
 printf '%s\n' "\$@" > "$R/args"
 printf '%s' "\${CLAUDE_CODE_SUBAGENT_MODEL-unset}" > "$R/env"
 printf '%s' "\$HOME" > "$R/home"
+printf '%s %s' "\${CLAUDE_CODE_DISABLE_AUTO_MEMORY-}" "\${PB_ROLE_OFF-}" > "$R/quiet"
 printf '{"type":"assistant","parent_tool_use_id":null,"message":{"model":"%s"}}\n' "\${FAKE_MODEL:-claude-opus-9-9}"
 printf '{"type":"result","is_error":%s,"result":"THE REPORT"}\n' "\${FAKE_ERR:-false}"
 FAKE
 chmod +x "$R/bin/claude"
 printf 'change: 12\n' > "$R/in"
+[ -x "$IR" ] && ok "isolated review: the script is executable" || bad "isolated review: not executable"
 ir() { rm -f "$R/out"; out="$(PATH="$R/bin:$PATH" CLAUDE_CODE_SUBAGENT_MODEL=sonnet bash "$IR" "$@" 2>&1)"; rc=$?; }
 ir "$R/in" "$R/out"
 [ $rc = 0 ] && grep -q 'THE REPORT' "$R/out" && ok "isolated review: saves the report" || bad "isolated review: saves the report (rc $rc, $out)"
@@ -374,6 +376,11 @@ grep -qx 'Model that ran: claude-opus-9-9' "$R/out" 2>/dev/null && ok "isolated 
 a="$(tr '\n' ' ' < "$R/args" 2>/dev/null)"
 case "$a" in *"--model opus "*"--permission-mode auto "*"--permission-prompts none "*"--tools Bash,Read,Grep,Glob "*) ok "isolated review: Opus, auto mode, no prompts, no edit tools";; *) bad "isolated review: flags ($a)";; esac
 grep -q 'change: 12' "$R/args" 2>/dev/null && grep -q 'CARGO_HOME=/' "$R/args" && grep -q 'RUSTUP_HOME=/' "$R/args" && ok "isolated review: prompt holds the inputs and the real cargo and rustup homes" || bad "isolated review: prompt"
+grep -qx -- '--strict-mcp-config' "$R/args" 2>/dev/null && ok "isolated review: no MCP servers" || bad "isolated review: MCP"
+grep -qx 'mcp__\*' "$R/args" 2>/dev/null && ok "isolated review: plugin MCP tools are denied" || bad "isolated review: plugin MCP"
+[ "$(cat "$R/quiet" 2>/dev/null)" = "1 1" ] && ok "isolated review: no auto memory and no role file" || bad "isolated review: memory or role"
+printf 'old\n' > "$R/old"; PATH="$R/bin:$PATH" FAKE_ERR=true bash "$IR" "$R/in" "$R/old" >/dev/null 2>&1
+[ ! -f "$R/old" ] && ok "isolated review: a failed run leaves no older report" || bad "isolated review: older report stays"
 FAKE_MODEL=claude-sonnet-9 ir "$R/in" "$R/out"
 [ $rc = 1 ] && grep -q 'DOES NOT COUNT' "$R/out" && ok "isolated review: another model does not count" || bad "isolated review: sonnet (rc $rc)"
 FAKE_ERR=true ir "$R/in" "$R/out"
