@@ -44,7 +44,9 @@ has   "pb-review passes <target dir>" skills/pb-review/SKILL.md '<target dir>'
 has   "reviewer prompt: cargo and test commands run with a scratch HOME" reference/reviewer-prompt.md 'HOME=<scratch>/home CARGO_HOME='
 has   "review 3: cargo commands run with a scratch HOME" skills/pb-fix/references/review-3.md 'HOME=<scratch>/home CARGO_HOME='
 lacks "review 3: no shared target folder" skills/pb-fix/references/review-3.md 'cargo-target/podbay'
+has   "reviewer prompt: the test step itself sets the scratch HOME" reference/reviewer-prompt.md '^4\. .*HOME=<scratch>/home CARGO_HOME='
 for f in reference/reviewer-prompt.md skills/pb-review/SKILL.md skills/pb-fix/references/batch.md; do
+  has "a long review gets a long timeout in $f" "$f" 'timeout: 7200000'
   has "isolated review runs headless in $f" "$f" 'pb-isolated-review\.sh'
   lacks "no Agent-tool reviewer in $f" "$f" '\*\*[Ff]resh\*\*:? (agent \()?`Agent`|Review [23].*[Ff]resh `Agent`'
 done

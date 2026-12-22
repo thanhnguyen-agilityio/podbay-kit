@@ -15,7 +15,9 @@
 #      field flags. Runs scripts/publish-check.sh on each --description-file / -F key=@file / --input file, and on the whole
 #      command text (inline -m / --description). Match, missing file, unresolvable path or scanner error -> block.
 #   6. Private references in that same text (finding ids, triage file names, review artifact, gate or grilling words, internal
-#      labels): scripts/private-ref-check.sh on the same files and on the command text with file-path arguments removed.
+#      labels): scripts/private-ref-check.sh on the same files and on the command text without body file paths and api
+#      endpoints (pb-post-text.py). Body files also come from < file, -F file (mr|issue note) and
+#      --attach, and must be in the working tree or a session scratchpad. A post fed by a pipe or heredoc is blocked.
 #   7. cargo build|test|clippy|run|check (and pb-ci.sh) in command position when free disk is under PB_DISK_FLOOR_GB
 #      (whole GB, default 10). Tests fake free space with PB_FREE_GB_OVERRIDE, read only when PB_GUARD_TEST=1.
 #   8. New labels: glab label create|edit|delete, glab api writes to /labels, and a label added by glab issue|mr
@@ -410,7 +412,44 @@ $rf"
   fi
 done <<< "$SEGS"
 
+# loc_ok <file>: a body file is in the working tree of the hook's cwd (a cd does not widen it) or in a session scratchpad.
+loc_ok() {
+  local f="$1" d top t
+  if top="$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null)" && top="$(cd "$top" 2>/dev/null && pwd -P)"; then
+    case "$f" in "$top"/*) return 0 ;; esac
+  fi
+  t=/tmp
+  if [ "${PB_GUARD_TEST:-}" = 1 ]; then
+    if [ -n "${PB_SCRATCH_TEST:-}" ] && d="$(cd "$PB_SCRATCH_TEST" 2>/dev/null && pwd -P)"; then
+      case "$f" in "$d"/*) return 0 ;; esac
+    fi
+    t="${PB_TMP_BASE_TEST:-/tmp}"
+  fi
+  t="$(cd "$t" 2>/dev/null && pwd -P)" || return 1
+  case "$f" in "$t/claude-$(id -u)/"*/scratchpad/*) return 0 ;; esac
+  return 1
+}
+
 if [ "$PUBLISH" = 1 ]; then
+  # Quote-aware pass: the posted command text, every body file, and the forms that cannot be scanned.
+  posted="$(python3 -I "$HERE/pb-post-text.py" "$CMDF" "$TMP/posted.txt" 2>/dev/null)" ||
+    block "The GitLab command could not be read (an unclosed quote?). Write the text to one scratchpad file and post it with: glab mr note create <iid> -R <repo> < <file>."
+  FALLBACK=0; BASE="$CWD"
+  while IFS=$'\t' read -r kind val; do
+    case "$kind" in
+      FALLBACK) FALLBACK=1 ;;
+      CD) n="$(resolve "$val" "$BASE")" && BASE="$n" ;;
+      BLOCK) block "A GitLab post may not take its text from a pipe, a heredoc, a redirected group or a picture file ($val): the text cannot be scanned. Write the text to a file first, then: glab mr note create <iid> -R <repo> < <file>." ;;
+      BODY) rf="$(resolve "$val" "$BASE")" || block "Cannot resolve '$val' to an existing file (missing, or it uses a variable or '-'). Write the text to a scratchpad file first, pass a literal path, then run $PC <file>."
+        FILES="$FILES
+$rf" ;;
+    esac
+  done <<< "$posted"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case "$f" in *.png|*.PNG|*.jpg|*.jpeg|*.gif|*.webp|*.mp4|*.mov) continue ;; esac
+    loc_ok "$f" || block "The body file $f is outside the working tree and the session scratchpad. Write the text to a file in one of them and post that."
+  done <<< "$FILES"
   [ -x "$PC" ] || block "publish-check.sh not found at $PC, so the text cannot be scanned. Reinstall the podbay plugin."
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -443,32 +482,9 @@ if [ "$PUBLISH" = 1 ]; then
       *) block "private-ref-check could not scan $f (exit $rc): $out. Fix the file, then retry." ;;
     esac
   done <<< "$FILES"
-  # Scan only the posted text. Drop local file-path arguments first, so a scratch file name such as f13-issue.md
-  # or .podbay/mr/x-review-1.md is not flagged: --description-file, --input, name=@path, -R and $(cat <path>) (the
-  # file itself is scanned above). Only an executed $(cat <path>) (outside single quotes) is dropped; inside single
-  # quotes the shell posts it as literal text, so it stays in the scanned text.
-  Q="'"; P="(\"[^\"]+\"|$Q[^$Q]+$Q|[^[:space:]]+)"
-  sed -E -e "s/--description-file[= ]+$P//g" -e "s/--input[= ]+$P//g" -e "s/[A-Za-z0-9_.-]+=@$P//g" \
-         -e "s/(^|[[:space:]])-R[= ]*$P//g" "$CMDF" > "$TMP/stripped.txt"
-  python3 -I -c '
-import re, sys
-t = open(sys.argv[1], encoding="utf-8", errors="surrogateescape").read()
-cat = re.compile(r"\$\(cat\s+(?:\"[^\"]+\"|\x27[^\x27]+\x27|[^\s)\"\x27]+)\)")
-out, i, n, q = [], 0, len(t), None
-while i < n:
-    c = t[i]
-    if q == "\x27":
-        if c == "\x27": q = None
-    elif c == "\\" and i + 1 < n:
-        out.append(c); out.append(t[i + 1]); i += 2; continue
-    elif c == "\x27" and q is None: q = "\x27"
-    elif c == "\"": q = None if q == "\"" else "\""
-    elif c == "$" and q != "\x27":
-        m = cat.match(t, i)
-        if m: i = m.end(); continue
-    out.append(c); i += 1
-sys.stdout.write("".join(out))
-' "$TMP/stripped.txt" > "$TMP/stripped2.txt" && mv "$TMP/stripped2.txt" "$TMP/stripped.txt"
+  # Scan the command without what is known not to be posted (pb-post-text.py). The body files' content is scanned above.
+  # With no posting segment found, the whole command is scanned.
+  if [ "$FALLBACK" = 1 ]; then cp "$CMDF" "$TMP/stripped.txt"; else cp "$TMP/posted.txt" "$TMP/stripped.txt"; fi
   out="$("$PR" "$TMP/stripped.txt" 2>&1)"; rc=$?
   out="${out//$TMP\/stripped.txt/<command text>}"
   case $rc in

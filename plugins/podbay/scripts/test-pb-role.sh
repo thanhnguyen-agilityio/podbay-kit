@@ -4,6 +4,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 HOOK="$HERE/pb-role.py"
+unset PB_ROLE_OFF  # set inside an isolated review
 D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
 D="$(cd "$D" && pwd -P)"
 pass=0; fail=0

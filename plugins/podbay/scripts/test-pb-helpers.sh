@@ -385,6 +385,7 @@ FAKE_MODEL=claude-sonnet-9 ir "$R/in" "$R/out"
 [ $rc = 1 ] && grep -q 'DOES NOT COUNT' "$R/out" && ok "isolated review: another model does not count" || bad "isolated review: sonnet (rc $rc)"
 FAKE_ERR=true ir "$R/in" "$R/out"
 [ $rc = 2 ] && [ ! -f "$R/out" ] && ok "isolated review: a failed run writes no report" || bad "isolated review: error (rc $rc)"
+ir "$R/in" "$R/in"; [ $rc = 2 ] && grep -q 'change: 12' "$R/in" && ok "isolated review: input and report must be different files" || bad "isolated review: same path (rc $rc)"
 ir "$R/missing" "$R/out"; [ $rc = 2 ] && ok "isolated review: missing input file is an error" || bad "isolated review: missing input (rc $rc)"
 
 echo "passed $pass, failed $fail"

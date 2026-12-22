@@ -79,7 +79,7 @@ Isolated AI review (fresh agent, ticket + diff only), <N> rounds, last on <short
 
 ## Review comment
 
-One MR comment per review round, posted by the author (never by the reviewer). Write it to the scratchpad, run `publish-check.sh` and `private-ref-check.sh` on it, then post it with `glab api -X POST projects/<id>/merge_requests/<iid>/notes -F body=@<file>`.
+One MR comment per review round, posted by the author (never by the reviewer). Write it to the scratchpad, run `publish-check.sh` and `private-ref-check.sh` on it, then post it with `glab mr note create <iid> -R <repo> < <file>` (second choice: `glab api -X POST projects/<id>/merge_requests/<iid>/notes -F body=@<file>`).
 
 ```markdown
 ### Isolated review, round <k>, commit <short sha>

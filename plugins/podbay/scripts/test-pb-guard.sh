@@ -34,6 +34,8 @@ export PATH="$D/bin:$PATH"
 pass=0; fail=0
 # Free disk seen by the guard; per-case overrides below. Keeps the suite independent of this machine's disk.
 export PB_GUARD_TEST=1 PB_FREE_GB_OVERRIDE=100
+# Body files must be in the working tree or the session scratchpad; the scratch dir stands in for the scratchpad.
+export PB_SCRATCH_TEST="$D"
 MSG_RE=""   # when set, a block must print a message matching this regex
 # check <allow|block> <label> <command> [tool]
 check() {
@@ -275,8 +277,7 @@ check allow "issue create, f13 in path only" "glab issue create --title x --desc
 check block "review artifact finding #" "glab issue create --title x --description-file $D/pr1.md"
 check block "f13_ test name" "glab issue create --title x --description-file $D/pr2.md"
 check block "f13.Q1 bullet" "glab issue create --title x --description-file $D/pr3.md"
-# Posted text only (0.23.1): a local file path in an executed $(cat <path>) is not posted text. A path in a private-ref-check/publish-check call
-# stays in the scanned text, because the guard scans the whole command.
+# Posted text only: a local body file path is not posted text (0.23.1 $(cat); 0.23.2 other body file forms).
 mkdir -p "$D/.podbay/mr" "$D/notes"
 printf '### Isolated review, round 1, commit 45cffc92\n\nThe change looks correct.\n' > "$D/.podbay/mr/fix-issue-439-p2-ui-review-1.md"
 printf 'The change looks correct.\n' > "$D/notes/x-review-1.md"
@@ -285,7 +286,7 @@ printf 'See .podbay/mr/other.md for details.\n' > "$D/notes/x-path.md"
 check allow "note from \$(cat) of a -review-1 path (form A)" "cd $D && glab mr note 685 -R group/podbay -m \"\$(cat $D/.podbay/mr/fix-issue-439-p2-ui-review-1.md)\" 2>&1 | tail -1"
 check allow "note from \$(cat) of another -review-1 path" "glab mr note 1 -m \"\$(cat $D/notes/x-review-1.md)\""
 check allow "mr update description from \$(cat) of a -review-1 path" "glab mr update 1 --description \"\$(cat $D/notes/x-review-1.md)\""
-check block "private-ref-check path, then api POST with body=@: the redundant pre-check's path stays in the scanned text" "cd $D && bash $HERE/private-ref-check.sh .podbay/mr/fix-issue-439-p2-ui-review-1.md && glab api -X POST projects/g%2Fp/merge_requests/688/notes -F body=@.podbay/mr/fix-issue-439-p2-ui-review-1.md 2>&1 | python3 -c 'import sys,json; print(json.load(sys.stdin).get(\"id\"))'"
+check block "private-ref-check path, then api POST with body=@: the pre-check's path stays in the scanned text" "cd $D && bash $HERE/private-ref-check.sh .podbay/mr/fix-issue-439-p2-ui-review-1.md && glab api -X POST projects/g%2Fp/merge_requests/688/notes -F body=@.podbay/mr/fix-issue-439-p2-ui-review-1.md 2>&1 | python3 -c 'import sys,json; print(json.load(sys.stdin).get(\"id\"))'"
 check block "\$(cat) file with a triage id is still blocked" "glab mr note 1 -m \"\$(cat $D/notes/x-triage.md)\""
 check block "\$(cat) file with a .podbay/ path in its body is still blocked" "glab mr note 1 -m \"\$(cat $D/notes/x-path.md)\""
 check block "inline -m with a .podbay/ review path is still blocked" "glab mr note 1 -m 'see .podbay/mr/x-review-1.md'"
@@ -304,6 +305,131 @@ check block "description names private-ref-check.sh then a triage id" "glab mr u
 check block "api -f body= names publish-check.sh then a triage id" "glab api -X POST projects/g%2Fp/merge_requests/1/notes -f body='publish-check.sh f13.Q1'"
 printf '### Isolated review, round 1\n\nThe change looks correct.\n' > "$D/.podbay/mr/fix-260-x-review-1.md"
 check allow "api POST with body=@ of a clean file, no pre-check" "cd $D && glab api -X POST projects/g%2Fp/merge_requests/688/notes -F body=@.podbay/mr/fix-260-x-review-1.md"
+# 0.23.2: the private-ref scan reads the body file's content and only the posting command's own text, split with quotes
+# in mind. A body file's path, the glab api endpoint, a --file diff position, --attach and redirect paths are not posted
+# text. A body from a pipe or a heredoc is blocked. A body file must be in the working tree or the session scratchpad.
+WT="$D/wt"; mkdir -p "$WT/.podbay/review" "$WT/src"; git -C "$WT" init -q 2>/dev/null
+printf 'The change looks correct.\n' > "$WT/.podbay/review/clean.md"
+printf 'See finding f13.Q1 for details.\n' > "$WT/.podbay/review/priv.md"
+printf '\211PNG\r\n\032\n' > "$WT/.podbay/shot.png"
+SPB="$D/tb"; SP="$SPB/claude-$(id -u)/s/1/scratchpad"; mkdir -p "$SP"
+cp "$WT/.podbay/review/clean.md" "$WT/.podbay/review/priv.md" "$SP/"
+OUTD="$(mktemp -d)"; cp "$WT/.podbay/review/clean.md" "$OUTD/clean.md"
+export CWDX="$WT"
+check allow "stdin body: clean file under .podbay/" "glab mr note create 45 -R group/project < .podbay/review/clean.md"
+check block "stdin body: file with a private reference" "glab mr note create 45 -R group/project < .podbay/review/priv.md"
+check allow "stdin body without a space after <" "glab issue note 3 -R group/project <.podbay/review/clean.md"
+check block "stdin body: missing file" "glab mr note create 45 -R group/project < .podbay/review/missing.md"
+check allow "-m \$(cat) body: clean file under .podbay/" "glab mr note create 45 -R group/project -m \"\$(cat .podbay/review/clean.md)\""
+check block "-m \$(cat) body: file with a private reference" "glab mr note create 45 -R group/project -m \"\$(cat .podbay/review/priv.md)\""
+check allow "api notes path with -F body=@ of a clean file" "glab api -X POST projects/123/merge_requests/45/notes -F body=@.podbay/review/clean.md"
+check block "api notes path with -F body=@ of a file with a private reference" "glab api -X POST projects/123/merge_requests/45/notes -F body=@.podbay/review/priv.md"
+check allow "api --field body=@ of a clean file" "glab api --method POST projects/123/merge_requests/45/notes --field body=@.podbay/review/clean.md"
+check allow "api --input of a clean file" "glab api -X POST projects/123/merge_requests/45/notes --input .podbay/review/clean.md"
+check allow "api endpoint is not posted text" "glab api -X POST \"projects/f13/merge_requests/45/notes\" -F body=@.podbay/review/clean.md"
+check block "api -f body= inline text is still scanned after the endpoint" "glab api -X POST projects/123/merge_requests/45/notes -f body='projects/x see f13.Q1'"
+check allow "output redirect and a pipe out of the post" "glab api -X POST projects/123/merge_requests/45/notes -F body=@.podbay/review/clean.md 2>&1 > .podbay/review/out.json | tail -1"
+check block "a command before the post is scanned, so its .podbay/ path is flagged" "ls .podbay/review && glab mr note create 45 -R group/project < .podbay/review/clean.md"
+check block "chained pre-check, then a post of a body with a private reference" "bash $HERE/private-ref-check.sh .podbay/review/clean.md && glab api -X POST projects/123/merge_requests/45/notes -F body=@.podbay/review/priv.md"
+check allow "--file is a diff position, not a body file" "glab mr note create 45 -R group/project --file src/contract.md --line 3 -m \"\$(cat .podbay/review/clean.md)\""
+check block "inline private text is still blocked" "glab mr note create 45 -R group/project -m 'see f13.Q1'"
+check block "inline private text after a quoted ; is still blocked" "glab mr note create 45 -R group/project -m 'done; see f13.Q1'"
+check block "inline private text next to a stdin body is still blocked" "glab mr note create 45 -R group/project -m 'f13.Q1' < .podbay/review/clean.md"
+check block "a shell-variable body is still blocked" "glab mr note create 45 -R group/project -m \"\$BODY\""
+check block "a body from a pipe is blocked" "cat .podbay/review/clean.md | glab mr note create 45 -R group/project"
+check block "a body from printf through a pipe is blocked" "printf 'hello' | glab issue note 3 -R group/project"
+check block "a heredoc body is blocked" "glab mr note create 45 -R group/project <<'EOF'
+hello
+EOF"
+check block "a here-string body is blocked" "glab mr note create 45 -R group/project <<< 'hello'"
+check ask   "--attach of a picture under .podbay/ asks, its path is not posted text" "glab mr note create 45 -R group/project -m \"\$(cat .podbay/review/clean.md)\" --attach .podbay/shot.png"
+check block "--attach of a text file with a private reference is blocked" "glab mr note create 45 -R group/project -m hi --attach .podbay/review/priv.md"
+check block "a pipe then a newline before the post" "cat .podbay/review/clean.md |
+glab mr note create 45"
+check block "a piped group around the post" "cat .podbay/review/clean.md | (cd src; glab mr note create 45)"
+check block "a redirect on a group around the post" "{ glab mr note create 45; } < .podbay/review/priv.md"
+check block "an apostrophe in a comment does not hide a pipe" "ls # it's
+cat .podbay/review/priv.md | glab mr note create 45"
+check block "private text written to the body file in the same command" "echo 'see f13.Q1' > .podbay/review/cle*.md && glab mr note create 45 < .podbay/review/clean.md"
+check block "private text in a heredoc that rewrites the body file" "python3 - <<EOF
+open('.podbay/review/clean.md','w').write('f13.Q1')
+EOF
+glab mr note create 45 < .podbay/review/clean.md"
+check block "\$(cat) after a quoted ; is still scanned" "glab mr note create 45 -m \"done; \$(cat .podbay/review/priv.md)\""
+check block "--description-file after a quoted ; is still scanned" "glab mr create --title 'a; b' --description-file .podbay/review/priv.md"
+check block "api query string text is scanned" "glab api -X POST 'projects/1/merge_requests/1/notes?body=f13.Q1'"
+check allow "stdin body in a podbay checkout, absolute .podbay/ path" "glab mr note create 7 -R group/app < $WT/.podbay/review/clean.md"
+check allow "\$(cat) body, absolute .podbay/ path" "glab mr note create 7 -R group/app -m \"\$(cat $WT/.podbay/review/clean.md)\""
+check allow "mr note -F <file>: clean body, only the content is scanned" "glab mr note 7 -R group/app -F $WT/.podbay/review/clean.md"
+check block "mr note -F <file>: private reference in the content" "glab mr note 7 -R group/app -F $WT/.podbay/review/priv.md"
+check block "a post chained after a harmless segment is still scanned" "git status && glab mr note create 7 < .podbay/review/priv.md"
+# Review round 1: posted text is never dropped.
+check block "a message that starts with -R" "glab mr note create 45 -R group/project -m '-Removed the f13.Q1 handling'"
+check block "a message that starts with --file=" "glab mr note create 45 -m '--file=x was wrong, see f13.Q1'"
+check block "a title of api does not drop the description" "glab issue create --title api --description f13.Q1"
+check block "a quoted > inside a word is not a redirect" "glab mr note create 45 -m 5'> see f13.Q1'"
+check block "an escaped space before # is not a comment" "glab mr note create 45 -m See\\ #f13.Q1"
+check block "an ANSI-C quoted message" "glab mr note create 45 -m \$'Don\\'t merge; see f13.Q1' # it's"
+check block "a carriage return does not split the message" "glab mr note create 45 -m a$(printf '\r')f13.Q1"
+check block "a post through a variable command name is scanned" "g=glab; \$g mr note 1 -m f13.Q1; glab mr note create 2 -m ok"
+check block "a redirect glued to another word" "glab mr note create 45 -R group/project<.podbay/review/priv.md"
+check block "exec redirect before the post" "exec < .podbay/review/priv.md; glab mr note create 45"
+check block "a stdin redirect from a file descriptor" "glab mr note create 45 <&3"
+cp "$WT/.podbay/review/priv.md" "$WT/.podbay/review/priv.png"
+check block "a picture name as a text body" "glab mr note create 45 < .podbay/review/priv.png"
+check block "api --form body=@ content is scanned" "glab api -X POST projects/1/merge_requests/1/notes --form body=@.podbay/review/priv.md"
+check block "a heredoc with an apostrophe does not hide a later redirect" "cat > log.txt <<'EOF'
+it's
+EOF
+glab mr note create 45 < .podbay/review/priv.md # it's"
+check block "an api endpoint that creates a name is scanned" "glab api -X PUT projects/1/wikis/f13.Q1 -f content=hi"
+# Review round 1: clean commands pass.
+check block "scan then post in one command (run them separately)" "bash $HERE/private-ref-check.sh .podbay/review/clean.md 2>&1 && glab mr note create 45 < .podbay/review/clean.md"
+check allow "the same body to two MRs" "glab mr note create 45 < .podbay/review/clean.md && glab mr note create 46 < .podbay/review/clean.md"
+check block "a test on the body file in the same command" "[[ -f .podbay/review/clean.md ]] && glab mr note create 45 < .podbay/review/clean.md"
+check block "a loop over a .podbay/ file before the post" "while read -r l; do echo x; done < .podbay/review/clean.md; glab mr note create 45 -m ok"
+check allow "a piped loop before the post" "ls | while read -r l; do echo x; done; glab mr note create 45 -m ok"
+check allow "an ANSI-C quoted clean message" "glab mr note create 45 -m \$'Don\\'t merge yet'"
+printf 'fine\n' > "$WT/.podbay/review/a b.md"
+check allow "a body path with an escaped space" "glab mr note create 45 < .podbay/review/a\\ b.md"
+check allow "a commit message heredoc that names the command" "git commit -F - <<'EOF'
+The guard doesn't read stdin.
+Post with glab mr note create 45 < body.md now.
+EOF"
+# Review round 2: a read that can put text into the body file is scanned.
+printf 'fine\n' > "$WT/body.md"
+check block "git log --output into the body file" "git log -1 --format='see f13.Q1' --output=body.md && glab mr note create 45 < body.md"
+check block "a read piped into tee" "grep -o 'f13.Q1' src/x | tee body.md && glab mr note create 45 < body.md"
+check block "exec redirect without a space, then a read" "exec>body.md; grep -o 'f13.Q1' src/x; glab mr note create 45 < body.md"
+check block "a redirected case around a read" "case x in x) :; grep -o 'f13.Q1' src/x;; esac > body.md; glab mr note create 45 < body.md"
+check block "a tab before the end word of a plain heredoc" "cat <<EOF > body.md
+$(printf '\t')EOF
+cat f13.Q1
+EOF
+glab mr note create 45 < body.md"
+check block "a redirect glued to a joined -R" "glab mr note create 45 -Rgroup/project<.podbay/review/priv.md"
+check block "a printed glab command is not a post, so its --file value is scanned" "echo glab mr note create 1 --file f13.Q1 > body.md && glab mr note create 45 < body.md"
+check block "two redirects in one word" "glab mr note create 45 >out.txt<.podbay/review/priv.md"
+check allow "a joined -R repo is not posted text" "glab mr note create 45 -Rgroup/t2-app -m ok"
+OTHER="$(mktemp -d)"; git -C "$OTHER" init -q; cp "$WT/.podbay/review/clean.md" "$OTHER/n.md"
+export PB_SCRATCH_TEST="$D/none" PB_TMP_BASE_TEST="$SPB"
+check block "location: a cd into another repo does not widen the tree" "cd $OTHER && glab mr note create 45 < n.md"
+export PB_SCRATCH_TEST="$D"; unset PB_TMP_BASE_TEST
+rm -rf "$OTHER"
+# Location rule: a body file outside the working tree and the session scratchpad is blocked.
+export PB_SCRATCH_TEST="$D/none" PB_TMP_BASE_TEST="$SPB"
+MSG_RE="working tree"
+check block "location: stdin body outside the tree and the scratchpad" "glab mr note create 45 -R group/project < $OUTD/clean.md"
+check block "location: \$(cat) body outside" "glab mr note create 45 -R group/project -m \"\$(cat $OUTD/clean.md)\""
+check block "location: -F body=@ outside" "glab api -X POST projects/123/merge_requests/45/notes -F body=@$OUTD/clean.md"
+check block "location: --description-file outside" "glab mr create --title x --description-file $OUTD/clean.md"
+MSG_RE=""
+check allow "location: stdin body in the session scratchpad" "glab mr note create 45 -R group/project < $SP/clean.md"
+check block "location: scratchpad body with a private reference" "glab mr note create 45 -R group/project < $SP/priv.md"
+check allow "location: \$(cat) body in the scratchpad" "glab mr note create 45 -R group/project -m \"\$(cat $SP/clean.md)\""
+check allow "location: body in the tree, absolute path" "glab mr note create 45 -R group/project < $WT/.podbay/review/clean.md"
+export PB_SCRATCH_TEST="$D"; unset PB_TMP_BASE_TEST CWDX
+rm -rf "$OUTD"
 check block "verify:: label in command" "glab issue update 3 -R group/project --label 'verify::L1'"
 check allow "existing labels" "glab issue update 3 -R group/project --label 'P3,bug'"
 # Labels (0.10.1): a skill never creates a label; GitLab creates a missing one silently when it is added.

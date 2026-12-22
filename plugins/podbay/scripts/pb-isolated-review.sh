@@ -7,6 +7,7 @@
 # Exit 0: report saved. 1: report saved, but it was not written by Opus, so it does not count. 2: no report.
 set -u
 [ $# -eq 2 ] && [ -r "$1" ] || { echo "usage: pb-isolated-review.sh <input file> <report file>" >&2; exit 2; }
+[ "$1" -ef "$2" ] && { echo "pb-isolated-review: the input file and the report file are the same" >&2; exit 2; }
 rm -f "$2"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 prompt="$(cat "$1")
