@@ -56,6 +56,20 @@ has   "app walk: agent rows run before clean-up" $AW 'before clean-up'
 has   "app walk: every exit cleans up and says the LAN is free" skills/pb-app-walk/SKILL.md 'every exit'
 has   "real walk: never signs out or removes the person's own account" $AR 'never sign out or remove an account of the person'
 has   "pb-app-walk names test-machine mode" skills/pb-app-walk/SKILL.md 'references/test-machine\.md'
+# User-view mode (layer 1 persona walk).
+UV=skills/pb-app-walk/references/user-view.md
+has   "user-view: pb-app-walk has the mode" skills/pb-app-walk/SKILL.md 'user-view <version>'
+has   "user-view: tasks come from the notes repo" $UV 'reports/user-view/layer1-tasks\.md'
+has   "user-view: a new user with only the app and the guide" $UV 'only the app and the user guide'
+has   "user-view: verdict and ease" $UV 'green.*amber.*red.*ease 1.5'
+has   "user-view: report path" $UV 'reports/user-view/<version>-layer1-<date>\.md'
+has   "user-view: the report records the real model and build" $UV 'model.*build'
+has   "user-view: the run goes to the page store through the artifacts session" $UV 'artifacts session.*`runs`'
+has   "user-view: every row is run, older builds and second machines too" $UV 'older Local variant'
+has   "user-view: a second physical machine comes from the coding machine's orchestrator" $UV "coding machine's orchestrator"
+has   "user-view: only missing platforms go to a person" $UV 'Linux, Windows or a phone'
+has   "user-view: Claude sign-in rows follow test-machine mode" $UV 'test-machine\.md'
+has   "pb-release starts the user-view run after release verify" skills/pb-release/SKILL.md 'user-view.*without being asked'
 has   "reviewer names findings by place, never by number or id" reference/reviewer-prompt.md 'never by a number or id'
 lacks "review comment template has no finding-id field" reference/mr-checklist.md '<finding id>|finding #<'
 
