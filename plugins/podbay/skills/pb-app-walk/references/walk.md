@@ -121,7 +121,7 @@ Person-only:
 - Another operating system (Windows and Linux) and a phone.
 - The upgrade test from the previous version with real accounts.
 
-On the test machine (`test-machine:` in `.podbay/release.md`) the agent also runs these: a row that needs a second physical machine, with a same-env variant asked from the coding machine's orchestrator; the upgrade row, from the older Local variant; Tailscale and Claude sign-in rows under test-machine.md. There, only another platform and a missing sign-in stay with the person.
+On the test machine (`test-machine:` in `.podbay/release.md`) the agent also runs these: a row that needs a second physical machine, with a same-env variant asked from the coding machine's orchestrator; the upgrade row, from the older Local variant; Tailscale and Claude sign-in rows under test-machine.md. What still stays with the person there: another platform, a missing sign-in, a Tailscale or Claude row with the mode off, and real Remote Control.
 
 Never read or copy real credentials to move a row to the agent side.
 

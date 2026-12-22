@@ -1,12 +1,12 @@
 # User-view walk (`user-view <version>` mode)
 
-Layer 1 of the user-view test: an agent plays a new user and tries goal tasks on a throw-away build of the release head. Its "hard" verdicts are findings; its "easy" verdicts are only a hint. The safety rules of walk.md apply to every step.
+Layer 1 of the user-view test: an agent plays a new user and tries goal tasks on a throw-away build of the verified head. Its "hard" verdicts are findings; its "easy" verdicts are only a hint. The safety rules of walk.md apply to every step.
 
 ## Before
 
 1. Read `<notes>/reports/user-view/layer1-tasks.md` (`<notes>` as in the skill): the tasks, how to run them, the result template and the verdict rules. It decides where it differs from this file, except for the safety rules and the accounts and Tailscale rows of item 6.
-2. Build the verified head: the `verify-head` sha that `pb-release` recorded (its release folder or the sha is given with the command; else ask). Stop if the build's commit differs.
-3. Do pb-app-walk steps 3, 4 and 5: the safety snapshot, the app variant and the two machines.
+2. Choose the build, and build nothing yet: the `verify-head` sha that `pb-release` recorded (its release folder or the sha is given with the command; else ask). Stop if the commit to build differs.
+3. Do pb-app-walk steps 3, 4 and 5: the safety snapshot, the app variant and the two machines, in that order.
 
 ## Walk
 

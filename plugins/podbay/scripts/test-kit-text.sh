@@ -76,6 +76,9 @@ has   "user-view: the persona is a fresh agent without earlier findings" $UV 'fr
 has   "user-view: never presses Restart to update" $UV 'Restart to update'
 has   "walk.md: the test machine asks for a second physical machine" skills/pb-app-walk/references/walk.md "coding machine's orchestrator"
 has   "pb-release: the re-run waits for the LAN to be free" skills/pb-release/SKILL.md 'step 6 waits'
+has   "user-view: nothing is built before the snapshot" $UV 'build nothing yet'
+has   "walk.md: the test machine keeps the mode and Remote Control limits" skills/pb-app-walk/references/walk.md 'mode off.*Remote Control'
+has   "pb-app-walk: the upgrade row has the test-machine exception" skills/pb-app-walk/SKILL.md 'except on the test machine'
 has   "reviewer names findings by place, never by number or id" reference/reviewer-prompt.md 'never by a number or id'
 lacks "review comment template has no finding-id field" reference/mr-checklist.md '<finding id>|finding #<'
 
