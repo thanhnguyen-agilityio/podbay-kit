@@ -70,6 +70,12 @@ has   "user-view: a second physical machine comes from the coding machine's orch
 has   "user-view: only missing platforms go to a person" $UV 'Linux, Windows or a phone'
 has   "user-view: Claude sign-in rows follow test-machine mode" $UV 'test-machine\.md'
 has   "pb-release starts the user-view run after release verify" skills/pb-release/SKILL.md 'user-view.*without being asked'
+has   "user-view: takes the safety snapshot and checks it" $UV 'steps 3, 4 and 5'
+has   "user-view: walks the verified head" $UV 'verify-head'
+has   "user-view: the persona is a fresh agent without earlier findings" $UV 'fresh agent'
+has   "user-view: never presses Restart to update" $UV 'Restart to update'
+has   "walk.md: the test machine asks for a second physical machine" skills/pb-app-walk/references/walk.md "coding machine's orchestrator"
+has   "pb-release: the re-run waits for the LAN to be free" skills/pb-release/SKILL.md 'step 6 waits'
 has   "reviewer names findings by place, never by number or id" reference/reviewer-prompt.md 'never by a number or id'
 lacks "review comment template has no finding-id field" reference/mr-checklist.md '<finding id>|finding #<'
 

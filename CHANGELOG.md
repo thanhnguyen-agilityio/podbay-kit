@@ -3,7 +3,7 @@
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
 ## podbay 0.25.0 - 2026-12-22
-- `pb-app-walk user-view <version>`: the layer 1 new-user walk (tasks from the notes repo, verdict and ease, report with the real model and build, run appended to the User-view loop page through the artifacts session). It runs every row; only missing platforms and a missing sign-in go to a person. Test-machine mode's turn-on rules are unchanged.
+- `pb-app-walk user-view <version>`: the layer 1 new-user walk (tasks from the notes repo, verdict and ease, report with the real model and build, run appended to the User-view loop page through the artifacts session). It runs every row; only missing platforms and a missing sign-in go to a person. Test-machine mode's turn-on rules are unchanged. On the test machine, release walks also run second-machine and upgrade rows.
 - `pb-release` starts the user-view walk on the release head after release verify.
 
 ## podbay 0.24.0 - 2026-12-22

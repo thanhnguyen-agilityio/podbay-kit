@@ -4,7 +4,7 @@ Read by `pb-app-walk`. The per-area table, the setup script and the stand-ins ar
 
 ## Safety rules
 
-These rules are for the stand-in walk (`full` and `release`). `real` mode is the one exception: it uses the real app, the real service and real accounts, under its own rules in real.md.
+These rules are for the stand-in walk (`full`, `release` and `user-view`). `real` mode is the one exception: it uses the real app, the real service and real accounts, under its own rules in real.md.
 
 These kept the real apps safe on the first walk. Keep them as they are.
 
@@ -58,7 +58,7 @@ OSA
 
    Terminal: `tell application "Terminal" to get contents of selected tab of window id ((item 1 of argv) as integer)` in the same frame.
 
-3. **Type the walk command** (args `<id> "<command>"`; `<release folder>` is the absolute path of `.podbay/release/<x.y.z>/` in the checkout where `pb-release` runs), `/podbay:pb-app-walk full` or `/podbay:pb-app-walk release <x.y.z> <release folder>`. Type it only at Claude's input prompt, never at a shell prompt.
+3. **Type the walk command** (args `<id> "<command>"`; `<release folder>` is the absolute path of `.podbay/release/<x.y.z>/` in the checkout where `pb-release` runs), `/podbay:pb-app-walk full`, `/podbay:pb-app-walk release <x.y.z> <release folder>` or `/podbay:pb-app-walk user-view <x.y.z> <release folder>`. Type it only at Claude's input prompt, never at a shell prompt.
 
    ```applescript
    on run argv
@@ -120,6 +120,8 @@ Person-only:
 - Two physical machines: finding machines on the LAN, its wrong-password notices, a firewall change.
 - Another operating system (Windows and Linux) and a phone.
 - The upgrade test from the previous version with real accounts.
+
+On the test machine (`test-machine:` in `.podbay/release.md`) the agent also runs these: a row that needs a second physical machine, with a same-env variant asked from the coding machine's orchestrator; the upgrade row, from the older Local variant; Tailscale and Claude sign-in rows under test-machine.md. There, only another platform and a missing sign-in stay with the person.
 
 Never read or copy real credentials to move a row to the agent side.
 
