@@ -1,13 +1,13 @@
 # Isolated reviewer prompt
 
-The one prompt for every isolated review: `pb-review`, review 2 of `pb-fix` batch mode, and the review step of `pb-fix`. The caller starts a **fresh** agent (`Agent` tool, `model: "opus"`, description "Isolated high-stakes review: correctness and security of a change before merge"). The isolated reviewer always runs on Opus; do not downgrade it. A review that ran on another model does not count. The caller starts it with this file's path and only these inputs:
+The one prompt for every isolated review: `pb-review`, review 2 of `pb-fix` batch mode, and the review step of `pb-fix`. The caller starts a fresh reviewer as its own headless process, not as an `Agent` subagent (`CLAUDE_CODE_SUBAGENT_MODEL`, when set, moves a subagent to another model). It writes the input file (the line "Follow `${CLAUDE_PLUGIN_ROOT}/reference/reviewer-prompt.md`" and only the inputs below) and runs `${CLAUDE_PLUGIN_ROOT}/scripts/pb-isolated-review.sh <input file> <report file>` from `<repo path>`, in the background (it can take longer than 10 minutes). The isolated reviewer always runs on Opus; do not downgrade it. The report ends with the model that ran; a review that ran on another model does not count. The inputs:
 
 - `<repo path>`: the Pod Bay checkout (read-only for you).
 - `<ticket>`: the GitLab issue number (or, before filing, the path of the ticket file).
 - `<change>`: an MR number, or a branch name before an MR exists.
 - `<base>`: the MR's target branch (`develop`, an epic's `feat/<epic-name>`, or `main` for an urgent fix).
 - `<scratch>`: a scratch folder for worktrees.
-- `<target dir>`: the cargo target folder to build in, chosen by the caller. Every cargo command below runs with `CARGO_TARGET_DIR=<target dir> CARGO_INCREMENTAL=0`. If the caller gave none, use `<scratch>/target` and say so in the report.
+- `<target dir>`: the cargo target folder to build in, chosen by the caller. Every cargo command below runs with `CARGO_TARGET_DIR=<target dir> CARGO_INCREMENTAL=0`. If the caller gave none, use `<scratch>/target` and say so in the report. Run every cargo and test command (not `pb-ci.sh`, which runs in a container) with `HOME=<scratch>/home CARGO_HOME=<cargo home> RUSTUP_HOME=<rustup home>` as well, using the real cargo and rustup homes given to you: some tests write settings under `HOME` and must never touch the real ones. Keep the real `HOME` for git and `glab`.
 - `<plan>` (only for a plan review, before code exists): the plan file. Then skip steps 3 and 4. Read the plan against the ticket and the code it names, and report as blocker / should fix / nit: Expected items the plan misses, files or approach that will not work or are wider than the ticket, missing or wrong tests, risks (state, settings, network, security). Say whether the change looks like one MR or should split.
 - `<range-diff>` (only for a conflict round after a rebase): `<old base>..<last reviewed head>`. Then review only `git -C <repo path> range-diff <range-diff> origin/<base>..<head sha>`, mainly the conflict resolutions, and skip step 4's base-worktree test proof; still run the gates in rv-head.
 

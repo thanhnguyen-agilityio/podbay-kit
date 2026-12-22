@@ -2,6 +2,10 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.23.3 - 2026-12-22
+- Isolated reviews (`pb-review`, `pb-review-sweep`, both reviews of `pb-fix` batch mode) run as their own headless `claude -p --model opus` process with `CLAUDE_CODE_SUBAGENT_MODEL` unset (new `scripts/pb-isolated-review.sh`), because that variable moved `Agent` reviewers to another model. The report ends with the model that ran; a run that was not Opus does not count.
+- The reviewer runs cargo and test commands with a scratch `HOME` (real `CARGO_HOME` and `RUSTUP_HOME`), so tests never write the real settings.
+
 ## podbay 0.23.1 - 2026-12-21
 
 - Fix in `pb-guard.sh`: the private-reference scan of a GitLab note or description now reads only the posted text. A local path in `$(cat <path>)` is no longer flagged as a notes file; the file contents are still scanned.
