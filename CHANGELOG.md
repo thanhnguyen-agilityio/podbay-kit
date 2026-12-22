@@ -2,6 +2,12 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.23.2 - 2026-12-22
+
+- Fix in `pb-guard.sh`: a GitLab post is judged on its body file's content, not the file's path. A clean file under `.podbay/` passes, and so do a `.../notes` API path and a diff `--file` position. Other commands chained with the post are still scanned as before, so run `private-ref-check.sh <file>` as its own command.
+- Body files are read from `< file`, `$(cat file)`, `-F file` (mr/issue note), `-F key=@file`, `--input`, `--description-file` and `--attach`. They must be in the working tree or the session scratchpad.
+- Now blocked: a post fed by a pipe, a heredoc or a redirected group. The body file is scanned as it is before the command runs, so write it in its own command first.
+
 ## podbay 0.23.1 - 2026-12-21
 
 - Fix in `pb-guard.sh`: the private-reference scan of a GitLab note or description now reads only the posted text. A local path in `$(cat <path>)` is no longer flagged as a notes file; the file contents are still scanned.
