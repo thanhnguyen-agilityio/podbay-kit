@@ -109,6 +109,8 @@ def map_path(cwd):
 
 
 def main():
+    if os.environ.get("PB_ROLE_OFF"):  # set for the isolated reviewer
+        return
     try:
         data = json.load(sys.stdin)
         cwd = os.path.realpath(data.get("cwd") or os.getcwd())

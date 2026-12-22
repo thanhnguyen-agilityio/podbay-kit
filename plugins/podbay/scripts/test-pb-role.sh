@@ -4,6 +4,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 HOOK="$HERE/pb-role.py"
+unset PB_ROLE_OFF  # set inside an isolated review
 D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
 D="$(cd "$D" && pwd -P)"
 pass=0; fail=0
@@ -126,5 +127,7 @@ out="$(runq "$H/work/q1" "$D/slowbin")"; [ -z "$out" ] && ok "a hanging podbay-d
 printf '#!/bin/sh\necho "[1,2]"\n' > "$D/badbin/podbay-dev"; chmod +x "$D/badbin/podbay-dev"
 out="$(runq "$H/work/q1" "$D/badbin")"; rc=$?; [ $rc -eq 0 ] && [ -z "$out" ] && ok "non-object JSON from podbay-dev means unknown machine" || bad "non-object JSON from podbay-dev (rc=$rc, got: $out)"
 
+out="$(printf '{"cwd":"%s"}' "$H/work/kit" | HOME="$H" PB_ROLE_MAP="$H/notes/roles/map.md" PB_ROLE_OFF=1 python3 "$HOOK")"
+[ -z "$out" ] && { pass=$((pass+1)); echo 'ok    PB_ROLE_OFF: no role'; } || { fail=$((fail+1)); echo 'FAIL  PB_ROLE_OFF: no role'; }
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
