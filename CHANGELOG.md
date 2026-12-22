@@ -2,6 +2,11 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.24.0 - 2026-12-22
+- `pb-app-walk` splits the rows it could not do into agent-doable (two same-build variants, CLI `--password-stdin` with a generated password, headless UI tests, stand-ins) and person-only (real sign-ins, real Tailscale, two physical machines, other operating systems, phone, upgrade with real accounts). Only the person-only list goes to the person. Sign-in rows of the real-app walk are person-only.
+- New test-machine mode (`pb-app-walk/references/test-machine.md`), off by default: with the person's own message, the agent runs Tailscale rows on the signed-in Tailscale, and Claude sign-in rows by clicking Authorize in a throw-away variant with a scratch `HOME`. `pb-guard` is unchanged.
+- `pb-release` runs the agent-doable half in release verify, and holds mesh tests and the test loop until the walk says the LAN is free.
+
 ## podbay 0.23.2 - 2026-12-22
 
 - Fix in `pb-guard.sh`: a GitLab post is judged on its body file's content, not the file's path. A clean file under `.podbay/` passes, and so do a `.../notes` API path and a diff `--file` position. Other commands chained with the post are still scanned as before, so run `private-ref-check.sh <file>` as its own command.

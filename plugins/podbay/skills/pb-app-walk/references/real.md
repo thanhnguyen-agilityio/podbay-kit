@@ -6,7 +6,7 @@ After the stand-in `release` walk, the rows it marked **Needs a person** are tes
 
 These hold at every step. A step that would break one stops the walk (When the walk stops, below).
 
-1. **No secrets.** Never type a password, a 2FA code or a token. When a step needs a password or a code, the person types it, and the walk waits: write one line in the walk's own window and send the orchestrator "type the code in the app window, then tell me done". Do not act while the person types, and take no screenshot or picture while the person types. With no "done" within 15 minutes, the walk stops. Never copy, read out, picture or report a secret the app shows (a token, a sign-in code, a sign-in link with a code); take no screenshot while one shows.
+1. **No secrets.** Never type a password, a 2FA code or a token. A row that needs a real sign-in goes to the person-only list (walk.md, Needs a person). When a step that is not itself a sign-in row still asks for a password or a code, the person types it, and the walk waits: write one line in the walk's own window and send the orchestrator "type the code in the app window, then tell me done". Do not act while the person types, and take no screenshot or picture while the person types. With no "done" within 15 minutes, the walk stops. Never copy, read out, picture or report a secret the app shows (a token, a sign-in code, a sign-in link with a code); take no screenshot while one shows.
 2. **No credentials.** Never read, copy or store Claude credentials, or any file or keychain item that holds a token. pb-guard blocks the commands that name them.
 3. **Its own session.** The walk runs in a separate worker session, never the orchestrator. The orchestrator starts it in a plain terminal window, as pb-app-walk step 1 says. Before it starts, the worker checks in `podbay-dev ls` that its own session is not the orchestrator (a different session name and window).
 4. **An idle machine.** `podbay-dev ls` shows only the orchestrator and this worker. Any other session, even an idle one, means the machine is busy: ask the person, and do not start. The app's account actions can change the machine's default Claude login folder, which the orchestrator also uses: the walk never switches the account of the default Claude login folder while any session other than the orchestrator uses it. The orchestrator uses that folder too, so the login check (rule 5) is the only guard for it: no reply or a sign-in error stops the walk at once.
@@ -27,7 +27,7 @@ These hold at every step. A step that would break one stops the walk (When the w
 
 ## Walk
 
-7. Take the Needs a person rows of the stand-in walk from `verify.md`, without the ones that stay with people. Run the account rows (sign in, add, switch, sign out) first. Then switch back to the starting account and check its name (rule 6). Run the service rows last (stop, start, restart, remove or reinstall the service).
+7. Take the Needs a person rows of the stand-in walk from `verify.md`, without the ones that stay with people. Run the account rows that need no real sign-in (switch, sign out, remove) first; sign-in and add rows go to the person-only list. Then switch back to the starting account and check its name (rule 6). Run the service rows last (stop, start, restart, remove or reinstall the service).
 8. After each account action, run the login check (rule 5).
 9. Record each row as pb-app-walk step 7 says, with `real app walk` in its evidence.
 

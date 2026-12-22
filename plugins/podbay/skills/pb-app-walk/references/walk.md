@@ -103,13 +103,24 @@ OSA
 
 ## Needs a person
 
-Every report ends with this list. In a release, the real-app walk (real.md) takes these rows next, on the real built app; only Tailscale with two machines, Windows, older machines and Update stay with a person. In `full` mode they are rows a person checks:
+Split every row the walk could not do into **agent-doable** and **person-only**. Run the agent-doable rows. Every report ends with the person-only list, and only that list goes to the person. In a release, the real-app walk (real.md) takes the agent-doable rows that need the real built app next. In test-machine mode (test-machine.md, off by default) the agent also runs some person-only rows.
 
-- A real Claude sign-in and real sessions (the walk uses a stand-in; a person types the password and the code).
-- Windows and Linux (the walk runs on one Mac).
-- Finding machines on the LAN (discovery is off on the throw-away machines).
-- The Stop service and Start service buttons (rule 2).
+Agent-doable, with how:
+
+- Two machines: two Local variants of the same build, each with a throw-away home and the stand-ins. Discovery is per build environment, so a variant built for another one never sees the first. One Mac cannot show discovery itself (a machine skips its own computer's addresses): join by the loopback address.
+- Join, leave, remove and password change: the CLI with `--password-stdin` and a generated throw-away password, on a throw-away network only. Computer use cannot type into password fields. A typed CLI prompt can be answered in the walk's own tmux pane.
+- What computer use cannot send or confirm (a field rule in a password box, keyboard focus, Shift+click): a headless UI test in the checkout that covers it. The row then says `UI test <name>, not the real window`; with no such test it is person-only.
+- Account switches and Remote Control states that the stand-ins can fake, usage and limit states from a made-up usage file in the throw-away home, long waits, clone and sign-in errors against a fake local Git host, the service of the walk's own variant (never the plain `local` one, rule 2).
+
+Person-only:
+
+- A real Claude sign-in and real sessions, or any other real sign-in (`gh`, `glab`, keychain, ssh), and whatever needs one, such as opening the signed-in Claude app.
+- Real Tailscale.
+- Two physical machines: finding machines on the LAN, its wrong-password notices, a firewall change.
+- Another operating system (Windows and Linux) and a phone.
 - The upgrade test from the previous version with real accounts.
+
+Never read or copy real credentials to move a row to the agent side.
 
 ## Not covered
 

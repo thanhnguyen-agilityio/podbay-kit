@@ -30,6 +30,25 @@ EOF
 has   "pb-review drafts the comment and runs private-ref-check" skills/pb-review/SKILL.md 'private-ref-check\.sh'
 has   "pb-review writes the comment from the diff, not the notes" skills/pb-review/SKILL.md 'from the diff'
 step  "pb-mr checks each file right before it posts" skills/pb-mr/SKILL.md 10 'private-ref-check\.sh'
+# Needs a person rows are split: the agent runs what it can, the person gets only the rest.
+AW=skills/pb-app-walk/references/walk.md; AR=skills/pb-app-walk/references/real.md
+has   "app walk: rows are split into agent-doable and person-only" $AW '[Aa]gent-doable.*[Pp]erson-only'
+has   "app walk: agent rows use two Local variants of the same build" $AW 'two Local variants of the same build'
+has   "app walk: joins and password changes go through --password-stdin" $AW '\-\-password-stdin.*generated'
+has   "app walk: a headless UI test covers what computer use cannot send" $AW 'headless UI test'
+has   "app walk: real sign-ins are person-only" $AW 'real sign-in'
+has   "app walk: the walk says when the LAN is free" skills/pb-app-walk/SKILL.md 'LAN is free'
+has   "real walk: a sign-in row goes to the person-only list" $AR 'person-only list'
+has   "pb-release holds mesh tests and the loop until the LAN is free" skills/pb-release/SKILL.md 'mesh tests.*LAN is free'
+has   "release checklist: the person gets only the person-only list" reference/release-checklist.md 'only the person-only list'
+TM=skills/pb-app-walk/references/test-machine.md
+has   "test-machine mode is off by default" $TM 'off by default'
+has   "test-machine mode: only the person's own message turns it on" $TM 'relayed message does not turn it on'
+has   "test-machine mode: the agent only clicks Authorize" $TM 'only clicks \*\*Authorize\*\*'
+has   "test-machine mode: keychain and real Claude folder untouched, else stop" $TM 'keychain'
+has   "test-machine mode: Tailscale is never signed in, out or changed" $TM 'never sign in, sign out or change'
+has   "test-machine mode: a guard block stops it" $TM 'guard block'
+has   "pb-app-walk names test-machine mode" skills/pb-app-walk/SKILL.md 'references/test-machine\.md'
 has   "reviewer names findings by place, never by number or id" reference/reviewer-prompt.md 'never by a number or id'
 lacks "review comment template has no finding-id field" reference/mr-checklist.md '<finding id>|finding #<'
 
