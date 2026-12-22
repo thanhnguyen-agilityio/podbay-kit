@@ -1,6 +1,6 @@
 # Real-app walk (`real` mode)
 
-After the stand-in `release` walk, the rows it marked **Needs a person** are tested with computer use on the real built app: the plain Local build of the release head, which replaces the person's own Pod Bay-local for the walk, on an idle test machine, with real account actions. Only Tailscale with two machines, Windows, older machines and Update stay with people. `real` mode is the one exception to the stand-in walk's rules (walk.md, Safety rules): it uses the real app, the real service and real accounts, under the rules below.
+After the stand-in `release` walk, its agent-doable rows that need the real built app are tested with computer use on the real built app: the plain Local build of the release head, which replaces the person's own Pod Bay-local for the walk, on an idle test machine, with real account actions. Only the person-only list (walk.md, Needs a person) stays with people. `real` mode is the one exception to the stand-in walk's rules (walk.md, Safety rules): it uses the real app, the real service and real accounts, under the rules below.
 
 ## Hard rules
 
@@ -27,7 +27,7 @@ These hold at every step. A step that would break one stops the walk (When the w
 
 ## Walk
 
-7. Take the Needs a person rows of the stand-in walk from `verify.md`, without the ones that stay with people. Run the account rows that need no real sign-in (switch, sign out, remove) first; sign-in and add rows go to the person-only list. Then switch back to the starting account and check its name (rule 6). Run the service rows last (stop, start, restart, remove or reinstall the service).
+7. Take the stand-in walk's `Agent-doable, real app` rows from `verify.md`. Run the account rows that need no real sign-in (switch, sign out, remove) first; sign-in and add rows go to the person-only list. Then switch back to the starting account and check its name (rule 6). Run the service rows last (stop, start, restart, remove or reinstall the service).
 8. After each account action, run the login check (rule 5).
 9. Record each row as pb-app-walk step 7 says, with `real app walk` in its evidence.
 
