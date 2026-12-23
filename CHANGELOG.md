@@ -11,6 +11,10 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 - New test-machine mode (`pb-app-walk/references/test-machine.md`), off by default: with the person's own message, the agent runs Tailscale rows on the signed-in Tailscale, and Claude sign-in rows by clicking Authorize in a throw-away variant with a scratch `HOME`. `pb-guard` is unchanged.
 - `pb-release` runs the agent-doable half in release verify, and holds mesh tests and the test loop until the walk says the LAN is free.
 
+## podbay 0.23.3 - 2026-12-22
+- Isolated reviews (`pb-review`, `pb-review-sweep`, both reviews of `pb-fix` batch mode) run as their own headless `claude -p --model opus` process with `CLAUDE_CODE_SUBAGENT_MODEL` unset (new `scripts/pb-isolated-review.sh`), because that variable moved `Agent` reviewers to another model. The report ends with the model that ran; a run that was not Opus does not count.
+- The reviewer runs cargo and test commands with a scratch `HOME` (real `CARGO_HOME` and `RUSTUP_HOME`), so tests never write the real settings.
+
 ## podbay 0.23.2 - 2026-12-22
 
 - Fix in `pb-guard.sh`: a GitLab post is judged on its body file's content, not the file's path. A clean file under `.podbay/` passes, and so do a `.../notes` API path and a diff `--file` position. Other commands chained with the post are still scanned as before, so run `private-ref-check.sh <file>` as its own command.

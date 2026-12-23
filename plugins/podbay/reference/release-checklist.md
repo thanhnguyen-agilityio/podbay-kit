@@ -23,6 +23,7 @@ Repo values are here. Team values (people, hosts, channels, links) live only in 
 | Feature data file | `.podbay/release.md` | `features: <path>`, the absolute path of the project's feature data file (every Feature Map row; format in `feature-map-rows.md`) |
 | Tagger (creates the tag and the GitLab Release) | `.podbay/release.md` | `tagger: @<gitlab user>` |
 | Deploy holder (server, signing key, build Mac) | `.podbay/release.md` | `deployer: @<gitlab user>` |
+| Test machine (the only one where test-machine mode can be turned on; `pb-app-walk`) | `.podbay/release.md` | `test-machine: <the name podbay-dev setup prints>` (none: the mode stays off) |
 | Slack channel | `.podbay/release.md` | `channel: #<name>` |
 | Release verify page (this release's `Release Verify <x.y.z>` page URL; made by the artifacts session) | `.podbay/release.md` | `verify: <link>` |
 | Feature Map (updated each release by the artifacts session) | `.podbay/release.md` | `feature-map: <link>` |

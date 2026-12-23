@@ -55,6 +55,11 @@ has   "test-machine mode: off without a test-machine value" $TM 'release\.md'
 has   "app walk: agent rows run before clean-up" $AW 'before clean-up'
 has   "app walk: every exit cleans up and says the LAN is free" skills/pb-app-walk/SKILL.md 'every exit'
 has   "real walk: never signs out or removes the person's own account" $AR 'never sign out or remove an account of the person'
+has   "real walk rule 8: the spare account is the one exception" $AR '^8\. .*spare account'
+has   "real walk: the final list check knows the spare account" $AR '^10\. .*spare account'
+has   "test-machine mode: path-check runs on the sign-in variant" $TM 'path-check.*every tool except'
+has   "test-machine mode: the wait for the person has a limit" $TM '15 minutes'
+has   "release checklist: test-machine is a project value" reference/release-checklist.md '`test-machine: <'
 has   "pb-app-walk names test-machine mode" skills/pb-app-walk/SKILL.md 'references/test-machine\.md'
 # User-view mode (layer 1 persona walk).
 UV=skills/pb-app-walk/references/user-view.md
@@ -90,6 +95,15 @@ lacks "reviewer prompt has no hard-coded target dir" reference/reviewer-prompt.m
 has   "reviewer prompt takes <target dir> as an input" reference/reviewer-prompt.md '^- `<target dir>`'
 has   "reviewer prompt sets CARGO_INCREMENTAL=0" reference/reviewer-prompt.md 'CARGO_INCREMENTAL=0'
 has   "pb-review passes <target dir>" skills/pb-review/SKILL.md '<target dir>'
+has   "reviewer prompt: cargo and test commands run with a scratch HOME" reference/reviewer-prompt.md 'HOME=<scratch>/home CARGO_HOME='
+has   "review 3: cargo commands run with a scratch HOME" skills/pb-fix/references/review-3.md 'HOME=<scratch>/home CARGO_HOME='
+lacks "review 3: no shared target folder" skills/pb-fix/references/review-3.md 'cargo-target/podbay'
+has   "reviewer prompt: the test step itself sets the scratch HOME" reference/reviewer-prompt.md '^4\. .*HOME=<scratch>/home CARGO_HOME='
+for f in reference/reviewer-prompt.md skills/pb-review/SKILL.md skills/pb-fix/references/batch.md; do
+  has "a long review gets a long timeout in $f" "$f" 'timeout: 7200000'
+  has "isolated review runs headless in $f" "$f" 'pb-isolated-review\.sh'
+  lacks "no Agent-tool reviewer in $f" "$f" '\*\*[Ff]resh\*\*:? (agent \()?`Agent`|Review [23].*[Ff]resh `Agent`'
+done
 has   "pb-fix batch mode passes <target dir>" skills/pb-fix/references/batch.md '<target dir>'
 
 # Grill first (0.7.1): every task starts with grill-me before code.
