@@ -136,7 +136,7 @@ Never merge into `develop` or `main`. For each lane MR:
 4. Merge in order; a later lane rebases when it conflicts.
 
 ## 9. After the last merge
-- Two independent isolated reviews (`pb-review` on `develop...int/bugs-<n>`), each a fresh Opus agent that gets only the tickets, the diff and the repo path (the assumptions are on the tickets), one on the main machine and one on the test machine (`test-machine:`).
+- Two independent isolated reviews (`pb-review` on `develop...int/bugs-<n>`), each a fresh headless Opus reviewer (as `pb-review` starts it) that gets only the tickets, the diff and the repo path (the assumptions are on the tickets), one on the main machine and one on the test machine (`test-machine:`).
 - Real-app verify on the test machine: build a `pb-run` variant of the `int/bugs-<n>` head, then `/podbay:pb-verify` per ticket. Use `pb-app-walk` only when a fix needs clicks pb-verify cannot do.
 - Any blocker or should-fix from the reviews or the verify gets a follow-up fix MR into the batch branch (`Follow-up for !<n>`). Then the checks repeat on the new head.
 
