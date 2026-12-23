@@ -23,6 +23,7 @@ Repo values are here. Team values (people, hosts, channels, links) live only in 
 | Feature data file | `.podbay/release.md` | `features: <path>`, the absolute path of the project's feature data file (every Feature Map row; format in `feature-map-rows.md`) |
 | Tagger (creates the tag and the GitLab Release) | `.podbay/release.md` | `tagger: @<gitlab user>` |
 | Deploy holder (server, signing key, build Mac) | `.podbay/release.md` | `deployer: @<gitlab user>` |
+| Test machine (the only one where test-machine mode can be turned on; `pb-app-walk`) | `.podbay/release.md` | `test-machine: <the name podbay-dev setup prints>` (none: the mode stays off) |
 | Slack channel | `.podbay/release.md` | `channel: #<name>` |
 | Release verify page (this release's `Release Verify <x.y.z>` page URL; made by the artifacts session) | `.podbay/release.md` | `verify: <link>` |
 | Feature Map (updated each release by the artifacts session) | `.podbay/release.md` | `feature-map: <link>` |
@@ -62,8 +63,9 @@ Every release, before the page is made (step 3). Results go to `.podbay/release/
   - [ ] Workspace new and delete.
   - [ ] Remote Control.
 - [ ] Linux: pb-ci passes on the same head (step 2).
-- [ ] The app walk: `/podbay:pb-app-walk release <x.y.z> <release folder>` over this release's Feature Map rows and the regression rows that need clicks in the app (sessions, the queue, accounts, Machines, workspace), started by the orchestrator in a plain terminal window (pb-app-walk step 1; the user only approves the permission prompts); its Needs a person rows go to the real-app walk next.
-- [ ] The real-app walk: `/podbay:pb-app-walk real <x.y.z> <release folder>` in a separate worker session on the idle test machine (the person kept it free for 1 to 2 hours and said yes to replacing their Pod Bay-local), over the Needs a person rows; account rows first, service rows last; the starting account and the service restored and checked. Only Tailscale with two machines, Windows, older machines and Update go to the person.
+- [ ] The app walk: `/podbay:pb-app-walk release <x.y.z> <release folder>` over this release's Feature Map rows and the regression rows that need clicks in the app (sessions, the queue, accounts, Machines, workspace), started by the orchestrator in a plain terminal window (pb-app-walk step 1; the user only approves the permission prompts); its `Agent-doable, real app` rows go to the real-app walk next.
+- [ ] The real-app walk: `/podbay:pb-app-walk real <x.y.z> <release folder>` in a separate worker session on the idle test machine (the person kept it free for 1 to 2 hours and said yes to replacing their Pod Bay-local), over the `Agent-doable, real app` rows; account rows first, service rows last; the starting account and the service restored and checked. The walks split what they cannot do (pb-app-walk, walk.md, Needs a person) and run the agent-doable rows; give only the person-only list to the person. No mesh tests and no test loop (`pb-ci`) run while walk machines are up: wait until the walk says the LAN is free.
+- [ ] The user-view walk (`pb-app-walk user-view <x.y.z> <release folder>`) is started on the verified head on the test machine once verify is done; no brief is needed.
 - [ ] Page text in `verify-page.md`, sections in this order: verdict (Go / No-go) on top, delivered features, verify and regression results, known issues, links (release MR, Feature Map, CHANGELOG).
 - [ ] Page `Release Verify <x.y.z>` on My desk (personal audience), made by the artifacts session; its URL in `verify:` in `.podbay/release.md`.
 

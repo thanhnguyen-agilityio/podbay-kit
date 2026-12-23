@@ -2,6 +2,15 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.25.0 - 2026-12-22
+- `pb-app-walk user-view <version>`: the layer 1 new-user walk (tasks from the notes repo, verdict and ease, report with the real model and build, run appended to the User-view loop page through the artifacts session). The tester agent gets a short do-not list. Rows that need another platform, a second physical machine, a firewall change, real accounts or a missing sign-in go to a person. Test-machine mode's turn-on rules are unchanged. On the test machine, release walks also run an upgrade row with no real accounts.
+- `pb-release` starts the user-view walk on the verified head after release verify.
+
+## podbay 0.24.0 - 2026-12-22
+- `pb-app-walk` splits the rows it could not do into agent-doable (two same-build variants, CLI `--password-stdin` with a generated password, headless UI tests, stand-ins) and person-only (real sign-ins, real Tailscale, two physical machines, other operating systems, phone, upgrade with real accounts). Only the person-only list goes to the person. Sign-in rows of the real-app walk are person-only.
+- New test-machine mode (`pb-app-walk/references/test-machine.md`), off by default: with the person's own message, the agent runs Tailscale rows on the signed-in Tailscale, and Claude sign-in rows by clicking Authorize in a throw-away variant with a scratch `HOME`. `pb-guard` is unchanged.
+- `pb-release` runs the agent-doable half in release verify, and holds mesh tests and the test loop until the walk says the LAN is free.
+
 ## podbay 0.23.3 - 2026-12-22
 - Isolated reviews (`pb-review`, `pb-review-sweep`, both reviews of `pb-fix` batch mode) run as their own headless `claude -p --model opus` process with `CLAUDE_CODE_SUBAGENT_MODEL` unset (new `scripts/pb-isolated-review.sh`), because that variable moved `Agent` reviewers to another model. The report ends with the model that ran; a run that was not Opus does not count.
 - The reviewer runs cargo and test commands with a scratch `HOME` (real `CARGO_HOME` and `RUSTUP_HOME`), so tests never write the real settings.
