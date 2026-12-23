@@ -103,13 +103,25 @@ OSA
 
 ## Needs a person
 
-Every report ends with this list. In a release, the real-app walk (real.md) takes these rows next, on the real built app; only Tailscale with two machines, Windows, older machines and Update stay with a person. In `full` mode they are rows a person checks:
+Split every row the walk could not do into **agent-doable** and **person-only**. Run the agent-doable rows in the same walk, before clean-up, while its machines are up. A release report ends with two lists: `Agent-doable, real app` (rows that need the real built app; the real-app walk (real.md) takes them next) and the person-only list. Only the person-only list goes to the person. A `full` walk has no real-app walk after it: its `Agent-doable, real app` rows are reported as `not run: needs the real app`. In test-machine mode (test-machine.md, off by default) the agent also runs some person-only rows.
 
-- A real Claude sign-in and real sessions (the walk uses a stand-in; a person types the password and the code).
-- Windows and Linux (the walk runs on one Mac).
-- Finding machines on the LAN (discovery is off on the throw-away machines).
-- The Stop service and Start service buttons (rule 2).
+Agent-doable, with how:
+
+- Two machines: two Local variants of the same build, each with a throw-away home and the stand-ins. Discovery is per build environment, so a variant built for another one never sees the first. One Mac cannot show discovery itself (a machine skips its own computer's addresses): join by the loopback address.
+- Join, leave, remove and password change: the CLI with `--password-stdin` and a generated throw-away password, on a throw-away network only. Computer use cannot type into password fields. A typed CLI prompt can be answered in the walk's own tmux pane.
+- What computer use cannot send or confirm (a field rule in a password box, keyboard focus, Shift+click): a headless UI test in the checkout that covers it. The row then says `UI test <name>, not the real window`; with no such test it is person-only.
+- On the real built app: account switch (sign out and remove only on a spare account the person added for the walk), and the service rows of the plain `local` build (real.md). In the stand-in walk: usage and limit states from a made-up usage file in the throw-away home, long waits, clone and sign-in errors against a fake local Git host, the service of the walk's own variant (never the plain `local` one, rule 2). A Remote Control state only when the notes' stand-ins fake it; the row then says `faked by the stand-in`.
+
+Person-only:
+
+- Real Remote Control, when the notes' stand-ins do not fake the state.
+- A real Claude sign-in and real sessions, or any other real sign-in (`gh`, `glab`, keychain, ssh), and whatever needs one, such as opening the signed-in Claude app.
+- Real Tailscale.
+- Two physical machines: finding machines on the LAN, its wrong-password notices, a firewall change.
+- Another operating system (Windows and Linux) and a phone.
 - The upgrade test from the previous version with real accounts.
+
+Never read or copy real credentials to move a row to the agent side.
 
 ## Not covered
 
@@ -121,7 +133,7 @@ What the walk cannot show, besides the list above:
 - More than two machines, and machines on different Macs.
 - Rows the notes README marks as not covered or still being tested.
 - Any row the walk marked not run.
-- Remote Control: the stand-ins cannot show it.
+- Real Remote Control: a stand-in can at most fake its states.
 - What `pb-walk-safety.sh path-check` cannot see: path-check sees only the PATH it is given, not the PATH of the app's login service or a tool the app calls by its absolute path; a stand-in folder first on PATH is the real guard.
 - The usage limits and a full account: the `claude` stand-in has no status line, so a limits reading needs a hand-made usage file.
 - Pictures of a machine that reached a real service hold real names and addresses: keep them local, never commit an unmasked picture, and mask before any upload.
