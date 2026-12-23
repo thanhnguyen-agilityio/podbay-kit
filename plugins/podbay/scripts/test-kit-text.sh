@@ -71,7 +71,15 @@ has   "user-view: report path" $UV 'reports/user-view/<version>-layer1-<date>\.m
 has   "user-view: the report records the real model and build" $UV 'model.*build'
 has   "user-view: the run goes to the page store through the artifacts session" $UV 'artifacts session.*`runs`'
 has   "user-view: every row is run, older builds and second machines too" $UV 'older Local variant'
-has   "user-view: a second physical machine comes from the coding machine's orchestrator" $UV "coding machine's orchestrator"
+lacks "user-view: no second physical machine is asked for" $UV "coding machine's orchestrator"
+has   "user-view: second physical machine and firewall rows stay with the person" $UV 'second physical machine or a firewall change'
+has   "user-view: the tester gets the do-not list word for word" $UV 'word for word'
+has   "user-view: do-not list: only the given window" $UV '> .*[Uu]se only the window'
+has   "user-view: do-not list: no restart, install or service button" $UV '> .*restart.*install.*background service'
+lacks "user-view: the do-not list names no product button" $UV '> .*Restart to update'
+has   "user-view: the person's list is walk.md's" $UV 'person-only list of walk\.md'
+has   "user-view: a row with the mode off goes on the person list" $UV 'mode off.*person list'
+has   "user-view: a folder for the pictures" $UV '\.podbay/shots/user-view/'
 has   "user-view: only missing platforms go to a person" $UV 'Linux, Windows or a phone'
 has   "user-view: Claude sign-in rows follow test-machine mode" $UV 'test-machine\.md'
 has   "pb-release starts the user-view run after release verify" skills/pb-release/SKILL.md 'user-view.*without being asked'
@@ -79,11 +87,13 @@ has   "user-view: takes the safety snapshot and checks it" $UV 'steps 3, 4 and 5
 has   "user-view: walks the verified head" $UV 'verify-head'
 has   "user-view: the persona is a fresh agent without earlier findings" $UV 'fresh agent'
 has   "user-view: never presses Restart to update" $UV 'Restart to update'
-has   "walk.md: the test machine asks for a second physical machine" skills/pb-app-walk/references/walk.md "coding machine's orchestrator"
+lacks "walk.md: no second physical machine is asked for" $AW "coding machine's orchestrator"
+has   "walk.md: on the test machine, physical machine and firewall rows stay with the person" $AW 'What still stays with the person there:.*second physical machine.*firewall'
+has   "walk.md: the agent's upgrade row has a throw-away home and no real accounts" $AW 'upgrade row.*throw-away home.*no real accounts'
+has   "pb-app-walk: the agent's upgrade row has no real accounts" skills/pb-app-walk/SKILL.md 'older Local variant.*no real accounts'
 has   "pb-release: the re-run waits for the LAN to be free" skills/pb-release/SKILL.md 'step 6 waits'
 has   "user-view: nothing is built before the snapshot" $UV 'build nothing yet'
 has   "walk.md: the test machine keeps the mode and Remote Control limits" skills/pb-app-walk/references/walk.md 'mode off.*Remote Control'
-has   "pb-app-walk: the upgrade row has the test-machine exception" skills/pb-app-walk/SKILL.md 'except on the test machine'
 has   "reviewer names findings by place, never by number or id" reference/reviewer-prompt.md 'never by a number or id'
 lacks "review comment template has no finding-id field" reference/mr-checklist.md '<finding id>|finding #<'
 

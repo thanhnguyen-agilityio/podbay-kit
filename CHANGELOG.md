@@ -3,8 +3,8 @@
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
 ## podbay 0.25.0 - 2026-12-22
-- `pb-app-walk user-view <version>`: the layer 1 new-user walk (tasks from the notes repo, verdict and ease, report with the real model and build, run appended to the User-view loop page through the artifacts session). It runs every row; only missing platforms and a missing sign-in go to a person. Test-machine mode's turn-on rules are unchanged. On the test machine, release walks also run second-machine and upgrade rows.
-- `pb-release` starts the user-view walk on the release head after release verify.
+- `pb-app-walk user-view <version>`: the layer 1 new-user walk (tasks from the notes repo, verdict and ease, report with the real model and build, run appended to the User-view loop page through the artifacts session). The tester agent gets a short do-not list. Rows that need another platform, a second physical machine, a firewall change, real accounts or a missing sign-in go to a person. Test-machine mode's turn-on rules are unchanged. On the test machine, release walks also run an upgrade row with no real accounts.
+- `pb-release` starts the user-view walk on the verified head after release verify.
 
 ## podbay 0.24.0 - 2026-12-22
 - `pb-app-walk` splits the rows it could not do into agent-doable (two same-build variants, CLI `--password-stdin` with a generated password, headless UI tests, stand-ins) and person-only (real sign-ins, real Tailscale, two physical machines, other operating systems, phone, upgrade with real accounts). Only the person-only list goes to the person. Sign-in rows of the real-app walk are person-only.
