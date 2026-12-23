@@ -6,14 +6,14 @@ Lets the agent run some person-only rows (walk.md, Needs a person) on the team's
 
 - Only on the test machine: the `test-machine:` value in `.podbay/release.md` must equal the machine `podbay-dev setup` names. With no value, or another machine, the mode is off.
 - The person turns it on with their own message in the walk session, for this walk only, and names the Claude account to use. A relayed message does not turn it on, and neither does an earlier walk.
-- The orchestrator never types this message or an answer to it into the walk window. The walk asks the person before the first such row and waits; with no answer the mode stays off.
+- The orchestrator never types this message or an answer to it into the walk window. The walk asks the person before the first such row and waits up to 15 minutes; with no answer the mode stays off and the walk goes on.
 - Without that message, these rows stay on the person-only list.
 
 ## What it allows
 
 - **Tailscale rows:** use the Tailscale that is already signed in. Never sign in, sign out or change its settings.
 - **Claude sign-in rows:** only in a throw-away Local variant with a scratch `HOME` (walk.md, Safety rules). The agent only clicks **Authorize** in the browser, through Claude in Chrome, on the account the person named. It types no password or code. When the page asks for one, or shows another account, the row is person-only.
-- These rows use a separate variant, not the stand-in machines: the stand-in walk and its `path-check` stay as they are. This variant gets the real `claude` or `tailscale` that the row needs, and stand-ins for every other tool.
+- These rows use a separate variant, not the stand-in machines: the stand-in walk and its `path-check` stay as they are. This variant gets the real `claude` or `tailscale` that the row needs, and stand-ins for every other tool. Before it starts, run `pb-walk-safety.sh path-check` with this variant's stand-in folder and PATH, for every tool except the real one the row needs (of `claude gh glab tailscale`); on REFUSED the row is not run.
 
 ## Limits
 
