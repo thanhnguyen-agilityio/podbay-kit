@@ -334,6 +334,58 @@ allow | config read, then push | git config --get remote.origin.url; git push -u
 allow | config of the name, then push | git config user.name t && git push -u origin HEAD
 block/tag | tag made in the command | git tag nightly2 && git push origin nightly2
 block | annotated tag made in the command | git tag -a rc -m "x" && git push origin rc
+# --- the folder changes earlier in the command
+block/Name the branch | new worktree on main | git worktree add ../w main && cd ../w && git push
+block | new worktree, push HEAD | git worktree add ../w develop && cd ../w && git push origin HEAD
+block | gh repo clone, then push | gh repo clone a/b w && cd w && git push
+block | cd -P | cd -P @D@/dev && git push
+block | cd -- | cd -- @D@/dev && git push
+block | chdir | chdir @D@/dev && git push
+block | cd to a known variable | X=@D@/dev; cd "$X" && git push
+block | cd to an unknown variable | cd "$WORK" && git push
+block | cd to a substitution | cd $(echo @D@/dev) && git push
+block | cd back | cd @D@/dev && cd @D@/repo && cd - && git push
+block | popd | pushd @D@/dev && pushd @D@/repo && popd && git push
+block | CDPATH | CDPATH=@D@ cd dev && git push
+block | CDPATH set before | export CDPATH=@D@; cd dev && git push
+block | two -C | git -C @D@ -C dev push
+block | two -C, push HEAD | git -C @D@ -C dev push origin HEAD
+block | cd -P, then -C with a short path | cd -P @D@ && git -C dev push
+block | cd in a subshell on another branch | cd @D@/dev; (cd @D@/repo && ls); git push
+block | rebase that changes the branch | git rebase origin/main main && git push
+block | rebase --onto that changes the branch | git rebase --onto a b develop && git push
+block | gh co, then push | gh co 12 && git push
+allow | new worktree, push the named branch | git worktree add ../w fix/label && cd ../w && git push -u origin fix/label
+allow | unknown folder, named branch | cd "$WORK" && git push -u origin fix/label
+allow | cd to a work branch | cd @D@/repo && git push
+allow | cd -P to a work branch | cd -P @D@/repo && git push -u origin HEAD
+allow | cd to a known variable, work branch | X=@D@/repo; cd "$X" && git push -u origin HEAD
+allow | subshell on a work branch | (cd @D@/repo && git push -u origin HEAD)
+allow | rebase, then push | git rebase origin/develop && git push -u origin HEAD
+allow | notes push of the current branch after cd | cd @D@/notes && git push
+allow | notes push of the current branch with -C | git -C @D@/notes push
+# --- git settings from a variable
+block/config-env | --config-env= remote push | V=HEAD:main git --config-env=remote.origin.push=V push origin
+block | --config-env= mirror | V=true git --config-env=remote.origin.mirror=V push origin
+block | --config-env= followTags | V=true git --config-env=push.followTags=V push origin fix/label
+block | --config-env= alias | V='push origin main' git --config-env=alias.p=V p
+block | --config-env with a space | V='push origin main' git --config-env alias.p=V p
+allow | --config-env of a name | V=t git --config-env=user.name=V commit -m x
+# --- a program's output as a command
+block | printf as the command | $(printf 'gh pr merge 12')
+block | eval of printf | eval "$(printf 'gh pr merge 12')"
+block | bash -c of echo | bash -c "$(echo gh pr merge 12)"
+block | git with printf | git $(printf 'push origin main')
+block | echo to a shell in parentheses | echo 'gh pr merge 12' | (bash)
+block | tee to a shell | echo 'gh pr merge 12' | tee >(bash)
+block | here-string to a shell behind tee | tee >(sh) <<< 'git push origin HEAD:main'
+block | alias for a push | alias p='git push'\np origin main
+allow | alias for git status | alias s='git status'\ns
+block | zsh short if | if [[ 1 == 1 ]] gh pr merge 12
+block | npx -c | npx -c 'gh pr merge 12'
+block | npm exec -c | npm exec -c 'gh pr merge 12'
+block/publish-check | secret behind JSON escapes | gh api repos/team/app/issues/3/comments --input @D@/escaped.json
+allow | mkdir beside a comment | mkdir -p out && gh issue comment 3 --body-file @D@/clean.md
 # --- a body file changed in the same command
 block/of its own | body file written before | cat @D@/secret.md > @D@/clean.md && gh issue comment 1 -F @D@/clean.md
 block | body file copied before | cp @D@/secret.md @D@/clean.md; gh issue comment 1 -F @D@/clean.md

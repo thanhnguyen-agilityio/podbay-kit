@@ -56,7 +56,12 @@ PC="$HERE/publish-check.sh"
 . "$HERE/pb-targets.sh" 2>/dev/null || { PB_PERSON_MERGES="*"; PB_NO_PUSH="*"; PB_MERGE_OK=""; pb_in_list() { return 0; }; pb_merge_ok() { return 1; }; }
 PR="$HERE/private-ref-check.sh"
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/pb-guard.XXXXXX")" || exit 0
+# A guard that cannot start blocks the call: exit 0 here would let every command through.
+no_start() {
+  printf 'pb-guard: BLOCKED. The guard could not start (%s), so no command can be checked. Tell the person: free disk space, a TMPDIR that exists, and python3 on PATH are needed.\n' "$1" >&2
+  exit 2
+}
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/pb-guard.XXXXXX")" || no_start "no scratch folder in ${TMPDIR:-/tmp}"
 trap 'rm -rf "$TMP"' EXIT
 CMDF="$TMP/command.txt"
 
@@ -71,8 +76,9 @@ open(sys.argv[1], "w", encoding="utf-8", errors="replace").write(ti.get("command
 print(d.get("tool_name") or "")
 print(d.get("cwd") or "")
 print(d.get("permission_mode") or "")
-' "$CMDF" 2>/dev/null)" || exit 0
+' "$CMDF" 2>/dev/null)" || no_start "the call could not be read or saved"
 TOOL="$(printf '%s\n' "$meta" | sed -n 1p)"
+[ -n "$TOOL" ] || no_start "the call names no tool"
 CWD="$(printf '%s\n' "$meta" | sed -n 2p)"
 PMODE="$(printf '%s\n' "$meta" | sed -n 3p)"
 

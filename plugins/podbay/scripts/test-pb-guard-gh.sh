@@ -19,6 +19,8 @@ printf '## What\nFix the copy label.\n' > "$D/clean.md"
 printf 'token: "%s"\n' "ghp_""abcdefghijklmnopqrstuvwxyz0123" > "$D/secret.md"
 printf 'Fixes finding f13.\n' > "$D/private.md"
 printf '{"body": "Looks right."}\n' > "$D/clean.json"
+python3 -I -c 'import json, sys
+s = open(sys.argv[1]).read(); print("{\"body\": \"" + "".join("\\u%04x" % ord(c) for c in s) + "\"}")' "$D/secret.md" > "$D/escaped.json"
 export GIT_CONFIG_GLOBAL="$D/gitconfig"; git config --global user.name t; git config --global user.email t@example.com
 R="$D/repo"; export R
 git init -q -b fix/label "$R"; git -C "$R" commit -q --allow-empty -m x; git -C "$R" tag v1.2.3; git -C "$R" tag nightly
@@ -63,12 +65,22 @@ fails = 0
 hooks = json.load(open(os.path.join(env["HERE"], "../hooks/hooks.json")))["hooks"]["PreToolUse"]
 if all(h.get("onFailure") == "block" for e in hooks for h in e["hooks"]): print("ok    hooks.json blocks when the guard fails")
 else: fails += 1; print("FAIL  hooks.json: no onFailure block on the guard")
+# A guard that cannot read its input or make its scratch folder must stop the call too.
+ok_call = json.dumps({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 12"}, "cwd": env["R"]})
+early = [("no scratch folder", ok_call, {"TMPDIR": D + "/missing"}), ("input that is not JSON", "{", {}), ("empty input", "", {}),
+         ("a command that is a list", json.dumps({"tool_name": "Bash", "tool_input": {"command": ["gh"]}}), {}),
+         ("no tool name", json.dumps({"tool_input": {"command": "gh pr merge 12"}}), {}),
+         ("no programs on PATH", ok_call, {"PATH": D + "/missing"})]
+for label, text, extra in early:
+    r = subprocess.run(["/bin/bash", env["GUARD"]], input=text, capture_output=True, text=True, env=dict(env, **extra))
+    if r.returncode == 2 and "pb-guard: BLOCKED" in r.stderr: print("ok    early failure:", label)
+    else: fails += 1; print(f"FAIL  early failure: {label}: exit {r.returncode}\n        -> {r.stderr.strip()[:200]}")
 with concurrent.futures.ThreadPoolExecutor(8) as ex:
     for ok, label, got, err in ex.map(run, cases):
         if ok: print("ok   ", label)
         else:
             fails += 1
             print(f"FAIL  want {label}: got {got}\n        -> {err}")
-print(f"passed {len(cases) + 1 - fails}, failed {fails}")
+print(f"passed {len(cases) + 1 + len(early) - fails}, failed {fails}")
 sys.exit(1 if fails else 0)
 PY

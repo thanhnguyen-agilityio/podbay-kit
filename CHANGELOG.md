@@ -2,6 +2,12 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.26.1 - 2026-12-25
+- A push of the current branch is refused when the guard cannot tell the folder or the branch, for example after a `cd` to a new worktree or to a variable. The message names the allowed form: `git push -u origin <branch>`. A push that names a work branch still passes.
+- `git --config-env` with a setting that can change a push or start a program is refused.
+- A guard that cannot start (no scratch folder, unreadable input, no `python3`) now blocks the call and says what is missing. Before, it let the command run. On a full disk this can stop every command until a person frees space.
+- Read as commands too: the output of `echo` or `printf` used as a command, `npx -c`, and the short zsh `if`. The secret scan reads JSON escapes in a body file. `mkdir` may stand beside a `gh` post.
+
 ## podbay 0.26.0 - 2026-12-25
 - `pb-guard.sh` has the GitHub limits it has for GitLab (rule 10, new `scripts/pb-gh-check.py`), for every GitHub repository, not only the project's. Blocked: `gh pr merge` (also `--auto`, `--admin`), `gh pr ready`, an approving review, changes to branches, protection, rulesets, collaborators, secrets, labels, settings or the repo itself, the same through `gh api` (REST and GraphQL), and any `gh` subcommand that is not on the reader's lists. `gh pr create` needs `--draft`.
 - The text of `gh pr`, `gh issue` and `gh api` (title, body, body file) passes the secret scan and the private-reference scan. Text from stdin or an editor is refused, and the message names the allowed form.
