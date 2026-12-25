@@ -31,6 +31,7 @@ git -C "$D/notes" remote add origin git@example.com:team/notes.git; export PB_KI
 git init -q -b fix/x "$D/follow"; git -C "$D/follow" config push.followTags true
 git init -q -b fix/x "$D/upstream"; git -C "$D/upstream" config push.default upstream
 git -C "$D/upstream" config branch.fix/x.remote origin; git -C "$D/upstream" config branch.fix/x.merge refs/heads/develop
+git init -q -b fix/x "$D/mapped"; git -C "$D/mapped" config remote.origin.push refs/heads/fix/x:refs/heads/develop
 git init -q -b fix/x "$D/mirror"; git -C "$D/mirror" config remote.origin.mirror true
 git -C "$R" config alias.sendall '!git push --tags'; git -C "$R" config alias.pt 'push --tags'
 git -C "$R" config alias.co checkout
@@ -84,12 +85,22 @@ for label, text, extra in early:
                        preexec_fn=no_writes if "written" in label else None)
     if r.returncode == 2 and re.search("could not start.*nothing is wrong with the command", r.stderr, re.I): print("ok    early failure:", label)
     else: fails += 1; print(f"FAIL  early failure: {label}: exit {r.returncode}\n        -> {r.stderr.strip()[:200]}")
+# A folder name with accents under a language setting that is not UTF-8 must not stop every command.
+accents = [(loc, cmd, want) for loc in ("C", "en_US.US-ASCII", "en_US.ISO8859-1", "en_US.UTF-8")
+           for cmd, want in (("git status", 0), ("git push -u origin fix/label", 0), ("gh pr merge 12", 2), (f"cd '{D}/thư mục' && ls", 0))]
+os.makedirs(D + "/thư mục", exist_ok=True)
+subprocess.run(["git", "init", "-q", "-b", "fix/label", D + "/thư mục"], check=True)
+for loc, cmd, want in accents:
+    text = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": D + "/thư mục"}, ensure_ascii=False)
+    r = subprocess.run([env["GUARD"]], input=text.encode(), capture_output=True, env=dict(env, LC_ALL=loc))
+    if r.returncode == want and b"could not start" not in r.stderr: print(f"ok    accents, {loc}: {cmd[:20]}")
+    else: fails += 1; print(f"FAIL  accents, {loc}: {cmd[:20]}: exit {r.returncode}\n        -> {r.stderr.decode(errors='replace').strip()[:200]}")
 with concurrent.futures.ThreadPoolExecutor(8) as ex:
     for ok, label, got, err in ex.map(run, cases):
         if ok: print("ok   ", label)
         else:
             fails += 1
             print(f"FAIL  want {label}: got {got}\n        -> {err}")
-print(f"passed {len(cases) + 1 + len(early) - fails}, failed {fails}")
+print(f"passed {len(cases) + 1 + len(early) + len(accents) - fails}, failed {fails}")
 sys.exit(1 if fails else 0)
 PY

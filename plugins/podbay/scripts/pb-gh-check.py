@@ -340,9 +340,9 @@ class Checker:
     def __init__(self, text, cwd):
         self.text, self.cwd, self.found, self.posted, self.vars = text, cwd, [], [], {}
         self.env_config, self.seen = False, 0
-        # What earlier parts of this command changed: the branch per checkout, git aliases, tags, git settings, the folder.
-        self.heads, self.aliases, self.newtags, self.cache = {}, {}, set(), {}
-        self.gitconf = self.git_dir = self.viax = self.cdpath = False
+        # What earlier parts of this command changed: git aliases, tags, git settings, the folder.
+        self.aliases, self.newtags, self.cache = {}, set(), {}
+        self.gitconf = self.git_dir = self.viax = self.fromx = self.cdpath = False
         # others: (folder, chain) that may still be the current one, because a cd may not have run. A cd after && counts
         # as done while the && chain it stands in goes on (chains: their number per subshell).
         self.others, self.chains, self.unsure = [], {}, False
@@ -579,14 +579,15 @@ class Checker:
             rest = ws[1:]
             if any(re.match(r"^-[a-zA-Z]*c", v.val) for v in rest):
                 args = [v for v in rest if not re.match(r"^[-+]", v.val)]
+                was, self.fromx = self.fromx, self.fromx or xargs
                 for v in args: self.code(v.val, depth + 1)
+                self.fromx = was
                 if len(args) > 1: self.later(args[1:], c, depth, xargs)
             else:
                 for d in c.docs: self.code(d, depth + 1)
                 for w in c.here:
                     for v in self.expand(w): self.code(v.val, depth + 1)
             return
-        if b == "glab" and "mr" in [v.val for v in ws] and "checkout" in [v.val for v in ws]: self.set_head(self.cwd, None)
         if b == "eval":
             self.code(" ".join(v.val for v in ws[1:]), depth + 1, True); return
         if INTERP.match(b):
@@ -737,7 +738,6 @@ class Checker:
         key = f"{group} {sub}"
         fl, pos = self.flags(ws, key)
         names = {n for n, _ in fl}
-        if key == "pr checkout" or group == "co":self.set_head(self.cwd, None)
         if key == "pr merge":
             self.block("gh pr merge is never allowed for a session, also not with --auto, --admin or --disable-auto (Gate 2: a person merges). " + HAND); return
         if key == "pr ready":
@@ -892,44 +892,6 @@ class Checker:
         return self.cache[k]
 
     # --- git commands that change what a later push in the same command sends
-    def top(self, d): return d and (self.git_out(d, "rev-parse", "--show-toplevel") or d)
-
-    def head(self, d):
-        """The branch after the earlier parts of this command. None: not known."""
-        t = self.top(d)
-        if t in self.heads: return self.heads[t]
-        return self.git_out(d, "symbolic-ref", "--short", "-q", "HEAD") if d else None
-
-    def set_head(self, d, name):
-        t = self.top(d)
-        if self.unsure and self.head(d) in NO_PUSH and name not in NO_PUSH: return      # the change may not have run
-        if d and name and name == self.git_out(d, "symbolic-ref", "--short", "-q", "HEAD"): self.heads.pop(t, None)
-        else: self.heads[t] = name
-
-    def checkout(self, d, args):
-        pos, new, track, i = [], None, False, 0
-        while i < len(args):
-            v = args[i]; i += 1
-            m = re.match(r"^(?:-[a-zA-Z]*?[bBcC]|--orphan|--create|--force-create)=?(.*)$", v.val)
-            if m:
-                if m.group(1): new = v.cut(m.group(1))
-                elif i < len(args): new = args[i]; i += 1
-                continue
-            if v.val == "--":
-                if i < len(args) and not new: return        # files, not a branch
-                continue
-            if v.val in ("-d", "--detach"): return
-            if v.val.startswith("-t") or v.val.startswith("--track"): track = True; continue
-            if v.val.startswith("-") and v.val != "-": continue
-            pos.append(v)
-        if new: self.set_head(d, None if new.dyn else new.val); return
-        if len(pos) != 1: return
-        x = pos[0].val
-        if pos[0].dyn or x == "-" or "@{" in x: self.set_head(d, None); return
-        if track: x = x.partition("/")[2] or x
-        if x in NO_PUSH or d is None or self.git_out(d, "show-ref", "--verify", "refs/heads/" + x) \
-                or self.git_out(d, "for-each-ref", "refs/remotes/*/" + x): self.set_head(d, x)
-
     def config(self, args, depth):
         pos, i = [], 0
         while i < len(args):
@@ -981,19 +943,10 @@ class Checker:
             elif m and re.search(r"push", m.group(1)): self.block("A git alias made in the command hides a push. Write git push out in full.")
         if i >= len(ws): return
         sub, args = ws[i].val, ws[i + 1:]
-        if sub == "subtree" and args and args[0].val == "push" and (args[-1].dyn or args[-1].val.rsplit(":")[-1].rsplit("/")[-1] in NO_PUSH):
+        if sub == "subtree" and "push" in [v.val for v in args] and (args[-1].dyn or args[-1].val.rsplit(":")[-1].rsplit("/")[-1] in NO_PUSH):
             self.block("git subtree push to a protected branch is never allowed (Gate 2: a person merges). Push a work branch."); return
-        if ws[i].dyn and (re.search(r"push", sub) or any(v.dyn or re.split(r"[:/]", v.val)[-1] in NO_PUSH for v in args)):
+        if ws[i].dyn and (re.search(r"push", sub) or any(v.dyn or v.val in ("push", "send-pack") or re.split(r"[:/]", v.val)[-1] in NO_PUSH for v in args)):
             self.block("The git command comes from a substitution, so the guard cannot read the push. Write it out: git push -u origin <branch>."); return
-        if sub == "rebase":         # git rebase <upstream> <branch> changes to <branch>
-            names, skip = [], False
-            for v in args:
-                if skip: skip = False
-                elif v.val in ("--onto", "-s", "-X", "-x", "--exec", "--strategy", "--strategy-option", "-C"): skip = True
-                elif not v.val.startswith("-"): names.append(v)
-            if len(names) > 1 or names and any(v.val == "--root" for v in args):
-                self.set_head(d, None if names[-1].dyn else names[-1].val)
-        elif sub == "stash" and len(args) > 1 and args[0].val == "branch": self.set_head(d, None if args[1].dyn else args[1].val)
         if sub in ("rebase", "bisect", "submodule", "for-each-repo", "filter-branch"):
             s = self.shell()
             if sub in ("submodule", "for-each-repo"): self.cwd = None       # its commands run in other folders
@@ -1004,12 +957,8 @@ class Checker:
         if sub == "send-pack":
             self.block("git send-pack pushes past the push rules. Use git push -u origin <branch>."); return
         named = [v.val for v in args if not v.val.startswith("-")]
-        if sub in ("checkout", "switch"): self.checkout(d, args)
-        elif sub == "branch" and named and any(re.match(r"^(-[a-zA-Z]*[mM]|--move)", v.val) for v in args):
-            if len(named) == 1 or named[0] == self.head(d): self.set_head(d, named[-1])
-        elif sub == "symbolic-ref" and named[:1] == ["HEAD"] and len(named) > 1:
-            self.set_head(d, re.sub(r"^refs/heads/", "", named[1]))
-        elif sub == "config": self.config(args, depth)
+        if any(re.match(r"include", k, re.I) for k in conf): self.gitconf = True
+        if sub == "config": self.config(args, depth)
         elif sub == "remote" and any("mirror" in v.val for v in args): self.gitconf = True
         elif sub in ("tag", "update-ref"):
             self.newtags |= {re.sub(r"^refs/tags/", "", x) for x in named if sub == "tag" or x.startswith("refs/tags/")}
@@ -1024,88 +973,72 @@ class Checker:
             return
         self.push(args, d, dirs, conf, c, depth + hops)
 
+
     def push(self, args, d, dirs, conf, c, depth):
-        """d: the folder of the push. dirs: every folder it may start in (None: not known)."""
-        route = "Push one named branch (git push -u origin <branch>)."
-        notag = "A session never pushes a tag (--tags, --follow-tags, refs/tags/..., tag <name>): the person who makes the release tags it. " + route
-        if self.viax: self.block("xargs gives git push its branch, so the guard cannot read it. " + route); return
+        """The simple rule: a push passes only when it names its remote and its work branch in plain text. dirs: every folder it
+        may start in (None: not known); they matter for the settings there and for the PB_KIT_REPO exception."""
+        notag = "A session never pushes a tag (--tags, --follow-tags, refs/tags/..., tag <name>): the person who makes the release tags it. " + PUSH_FORM
+        if self.viax or self.fromx: self.block("xargs gives git push its words, so the guard cannot read the branch. " + PUSH_FORM); return
         if self.gitconf:
-            self.block("This command changes git settings that decide what a push sends, and then pushes. Run the push in its own command: git push -u origin <branch>."); return
-        pos, i, nofollow, delete = [], 0, False, False
-        while i < len(args):
-            v = args[i].val; i += 1
-            o = v.split("=")[0]
-            if v == "--": pos += args[i:]; break
-            if o in ("-o", "--push-option", "--repo", "--receive-pack", "--exec"):
-                if "=" not in v: i += 1
-                continue
-            if re.match(r"^--no-", v): nofollow = nofollow or v == "--no-follow-tags"; continue
-            if re.match(r"^--(ta|fol)[a-z-]*$", o): self.block(notag); return
-            if re.match(r"^--(forc|force-.*|m[a-z]*|al+|br[a-z]*|pru[a-z]*)$", o) or o == "--force" or re.match(r"^-[a-zA-Z]*f", v):
-                self.block("git push with --force, --force-with-lease, --all, --branches, --mirror or --prune is never allowed. " + route); return
-            if v.startswith("--"): delete = delete or v.startswith("--d") and o != "--dry-run"; continue
-            if v.startswith("-"): delete = delete or "d" in v; continue
-            pos.append(args[i - 1])
+            self.block("This command changes git settings that decide what a push sends, and then pushes. Run the push in a command of its own. " + PUSH_FORM); return
         for k in conf:
-            if re.match(r"(push\.|remote\..*\.(push|mirror)|include)", k, re.I):
-                self.block("git push with -c push.*, remote.*.push or remote.*.mirror changes what is pushed. " + route); return
-        refs = pos[1:]
-        if not refs and any(v.dyn and (not v.q or "@" in v.val) for v in pos):
-            self.block("git push takes its words from a variable, so the guard cannot read the branch. " + route); return
-        remote = pos[0].val if pos else "origin"
-        if d:
-            if not nofollow and self.git_out(d, "config", "--type=bool", "--get", "push.followTags") == "true":
-                self.block("This checkout has push.followTags on, so a push also sends tags. Add --no-follow-tags to the command."); return
-            if self.git_out(d, "config", "--type=bool", "--get", f"remote.{remote}.mirror") == "true":
-                self.block("The remote is set up as a mirror, so a push sends every branch and tag. A person changes that setting first."); return
-            if not refs and (self.git_out(d, "config", "--get-all", f"remote.{remote}.push") or self.git_out(d, "config", "--get", "push.default") == "matching"):
-                self.block("This checkout's settings make a plain git push send other branches too. Name the branch: git push -u origin <branch>."); return
-            if not refs and self.git_out(d, "config", "--get", "push.default") in ("upstream", "tracking"):
-                cur = self.head(d)
-                goal = self.git_out(d, "config", "--get", f"branch.{cur}.merge").replace("refs/heads/", "", 1)
-                if goal and goal != cur and (goal in NO_PUSH or "*" in NO_PUSH):
-                    self.block(f"This branch is set to push to {goal} (push.default is upstream). Name the branch: git push -u origin HEAD."); return
-        dests, current = [], not refs
-        for k, r in enumerate(refs):
-            v = r.val
-            if v.startswith("+"): self.block("git push with a +refspec is a force push and never allowed. " + route); return
-            if r.dyn: self.block("git push: the guard cannot read the branch name from this variable or substitution, so it may be main, develop or a tag. Write the branch name out, or use HEAD."); return
+            if not re.match(r"(user|color|core\.quotepath|advice|init)\b", k, re.I):
+                self.block("git push with -c may change what is pushed or start a program. Leave -c out. " + PUSH_FORM); return
+        words, nofollow, delete, end = [], False, False, False
+        for a in args:
+            v = a.val
+            if v.startswith("-") and not end:
+                if v == "--": end = True
+                elif re.match(r"^--(ta|fol)", v): self.block(notag); return
+                elif re.match(r"^--(forc|m|al|br|pru)|^-[a-zA-Z]*f", v):
+                    self.block("git push with --force, --force-with-lease, --all, --branches, --mirror or --prune is never allowed. " + PUSH_FORM); return
+                elif v == "--no-follow-tags": nofollow = True
+                elif v in ("--delete", "-d"): delete = True
+                elif a.exp or v not in PUSH_OPTIONS and not re.match(r"^-[uqvn46]+$", v):
+                    self.block(f"git push with {v.split('=')[0]} is not on the guard's list of options, because an option can change what is pushed. Leave it out. " + PUSH_FORM); return
+                continue
+            words.append(a)
+        if len(words) < 2:
+            self.block("This git push does not name its remote and branch, so the guard cannot tell what it sends. " + PUSH_FORM); return
+        if any(a.exp or a.glob for a in words):
+            self.block("This git push takes a word from a variable, a substitution or a pattern, so the guard cannot tell what it sends. " + PUSH_FORM); return
+        remote, dests = words[0].val, []
+        for a in words[1:]:
+            v = a.val
+            if v.startswith("+"): self.block("git push with a +refspec is a force push and never allowed. " + PUSH_FORM); return
             src, colon, dst = v.partition(":")
-            dst = dst if colon else src
-            if v == "tag" or re.match(r"^(refs/)?tags/", src) or re.match(r"^(refs/)?tags/", dst): self.block(notag); return
-            if src in self.newtags and not (d and self.git_out(d, "show-ref", "--verify", "refs/heads/" + src)): self.block(notag); return
-            if "*" in v or v == ":": self.block("git push with a wildcard or matching refspec can push main, develop or tags and is never allowed. " + route); return
-            if d and not colon and v not in ("HEAD", "@") or delete:
-                name = v.rsplit("heads/", 1)[-1]
-                branch = d and self.git_out(d, "show-ref", "--verify", "refs/heads/" + name)
-                tag = d and self.git_out(d, "show-ref", "--verify", "refs/tags/" + name)
-                if not branch and (tag or re.match(r"^v?\d+\.\d+", name)): self.block(notag); return
-            if dst in ("HEAD", "@"): current = True
-            dests.append(re.sub(r"^(refs/)?heads/", "", dst))
-        # A plain "git push" to main may have the PB_KIT_REPO exception: pb-guard.sh gets a KIT line per folder and
-        # decides. A form its older rule cannot read (inside bash -c or $( ), another path to git, a variable, a line
-        # break) has no exception.
+            if not colon: dst = src
+            if v == "tag" or any(re.match(r"^(refs/)?tags/", x) for x in (src, dst)): self.block(notag); return
+            short = re.sub(r"^(refs/)?heads/", "", dst)
+            if not BRANCH.match(short) or ".." in short or short.startswith("refs/") or short.upper() in ("HEAD", "@") or src and not BRANCH.match(src):
+                self.block(f"git push of \"{v}\" does not name a branch in plain text, so the guard cannot tell where it goes. " + PUSH_FORM); return
+            name = re.sub(r"^(refs/)?heads/", "", src or dst)
+            branch = d and self.git_out(d, "show-ref", "--verify", "refs/heads/" + name)
+            tag = d and self.git_out(d, "show-ref", "--verify", "refs/tags/" + name)
+            if name != "HEAD" and not branch and (tag or name in self.newtags or re.match(r"^v?\d+\.\d+", name)): self.block(notag); return
+            dests.append((name, short, bool(colon) or delete))
+        for at in dirs:
+            if at is None: continue
+            if not nofollow and self.git_out(at, "config", "--type=bool", "--get", "push.followTags") == "true":
+                self.block("This checkout has push.followTags on, so a push also sends tags. Add --no-follow-tags to the command."); return
+            if self.git_out(at, "config", "--type=bool", "--get", f"remote.{remote}.mirror") == "true":
+                self.block("The remote is set up as a mirror, so a push sends every branch and tag. A person changes that setting first."); return
+            for name, short, exact in dests:        # git may send a branch named without ":" to another name
+                goal = self.git_out(at, "config", "--get", f"branch.{name}.merge") if self.git_out(at, "config", "--get", "push.default") in ("upstream", "tracking") else ""
+                if not exact and (self.git_out(at, "config", "--get-all", f"remote.{remote}.push") or goal not in ("", "refs/heads/" + name)):
+                    self.block(f"Git settings in this checkout can send {name} to another branch. Name both sides: git push {remote} {name}:{name}."); return
+        # A plain push to main may have the PB_KIT_REPO exception: pb-guard.sh gets a KIT line per folder and decides. A form
+        # its older rule cannot read (inside bash -c or $( ), another path to git, a line break) has no exception.
         raw = re.sub(r"\d*[<>]&\d|&>>?", " ", c.raw).replace("${HOME}", "~").replace("$HOME", "~")
         plain = depth == 0 and not c.sub and re.search(r"(^|\s)git\s+(.*\s)?push(\s|$)", raw) and not re.search(r"[\n\\$;&|`{]", raw)
-        for at in dirs:
-            go = [x for x in dests if x not in ("HEAD", "@")]
-            if current:
-                head = self.head(at)
-                if not head:
-                    self.block("git push of the current branch, but the guard cannot tell the folder or the branch here. Name the branch: git push -u origin <branch>, or run the push in its own command."); return
-                if self.top(at) in self.heads and (head in NO_PUSH or "*" in NO_PUSH):
-                    self.block(f"This command changes to {head} and then pushes the current branch, and git push to {head} is never allowed (Gate 2: a person merges). Push your own branch by name. "
-                               f"Where {head} may be pushed (the PB_KIT_REPO notes repository), run git push origin HEAD:{head} in its own command."); return
-                go.append(head)
-            for x in go:
-                if x not in NO_PUSH and "*" not in NO_PUSH: continue
-                if at is None:
-                    self.block(f"git push to {x}, and the guard cannot tell the folder here, so it is refused (Gate 2: a person merges). Where main may be pushed (the PB_KIT_REPO notes repository): git -C <full path> push origin HEAD:main."); return
-                folder = os.path.realpath(at)
-                if plain and x in ("main", "master") and not re.search(r"[\t\n]", folder):
+        for x in {short for _, short, _ in dests}:
+            if x.lower() not in NO_PUSH and "*" not in NO_PUSH: continue
+            for at in dirs:
+                folder = at and os.path.realpath(at)
+                if folder and plain and x in ("main", "master") and not re.search(r"[\t\n]", folder):
                     self.found.append(f"KIT\t{folder}\t{x}"); continue
-                self.block(f"git push to {x} is never allowed (Gate 2: a person merges). Where main may be pushed (the PB_KIT_REPO notes repository), only the plain command passes: git push origin HEAD:main, "
-                           "not inside bash -c or a substitution, and without variables."); return
+                self.block(f"git push to {x} is never allowed (Gate 2: a person merges). " + PUSH_FORM); return
+
 
 
 GIT_KNOWN = set("""add am apply archive bisect blame branch bundle cat-file checkout cherry cherry-pick clean clone commit config
@@ -1115,6 +1048,11 @@ revert rm shortlog show show-ref sparse-checkout stash status switch symbolic-re
 worktree write-tree""".split())
 
 
+PUSH_FORM = ("A session's push names its remote and its own work branch in plain text: git push -u origin <branch>. Only where main may be "
+             "pushed (the PB_KIT_REPO notes repository): git push origin HEAD:main, or git -C <full path> push origin HEAD:main.")
+PUSH_OPTIONS = {"--set-upstream", "--quiet", "--verbose", "--dry-run", "--progress", "--no-progress", "--porcelain", "--atomic", "--no-verify",
+                "--no-tags", "--no-force-with-lease", "--no-signed", "--ipv4", "--ipv6"}
+BRANCH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./#@+=-]*$")
 # A command with one of these at the start of a part: a cd in it may not run, or run later.
 FLOW = {"if", "elif", "else", "then", "for", "while", "until", "do", "case", "select", "repeat", "function", "{", "foreach"}
 # Variables and git settings that hold a command which git or gh starts.

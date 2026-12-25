@@ -36,7 +36,8 @@
 #      command naming pb-upload.sh with ; && || |, a for, while or until loop, or a $ or backtick is blocked, and the
 #      message names the reason and prints the one form to copy.
 # Compound commands are split on && || ; | & and newlines; each piece is checked. Parsing is loose and errs toward blocking.
-# A bare `git push` (or `git push <remote> HEAD`) is checked against the target checkout's current branch.
+# The simple rule (pb-gh-check.py): a push passes only when it names its remote and its work branch in plain text. A bare
+# `git push`, HEAD alone, a variable or an option that is not on the list is blocked, whatever the older checks here say.
 #  10. GitHub (pb-gh-check.py), for every repository. Blocked: gh pr merge, ready and an approving review, auto-merge,
 #      repo, secret, variable, ruleset, label and settings writes, any gh subcommand not on the reader's lists, the same
 #      through gh api (REST and GraphQL), gh pr create without --draft, and text from stdin or an editor. Titles, bodies
@@ -68,7 +69,8 @@ command -v python3 >/dev/null 2>&1 || no_start "python3 is not on PATH" "install
 trap 'rm -rf "$TMP"' EXIT
 CMDF="$TMP/command.txt"
 
-meta="$(python3 -I -c '
+# -X utf8: a folder name with accents is read the same under every language setting.
+meta="$(python3 -I -X utf8 -c '
 import json, sys
 try:
     d = json.load(sys.stdin)
@@ -560,7 +562,7 @@ gh_scan() {
   esac
 }
 GH_ASK=""; GH_POST=0; GH_FILES=""
-if ghout="$(PB_NO_PUSH="$PB_NO_PUSH" python3 -I "$HERE/pb-gh-check.py" "$CMDF" "$TMP/ghtext.txt" "$CWD" 2>/dev/null)"; then
+if ghout="$(PB_NO_PUSH="$PB_NO_PUSH" python3 -I -X utf8 "$HERE/pb-gh-check.py" "$CMDF" "$TMP/ghtext.txt" "$CWD" 2>/dev/null)"; then
   while IFS=$'\t' read -r kind val; do
     case "$kind" in
       BLOCK) block "$val" ;;
