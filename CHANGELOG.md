@@ -5,7 +5,7 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 ## podbay 0.26.1 - 2026-12-25
 - The simple rule for pushes: a session's push passes only when it names its remote and its own work branch in plain text, `git push -u origin <branch>`. A bare `git push`, `HEAD` alone, a variable or substitution, a pattern and an option that is not on the guard's short list are refused, and the message names the right form. Named `feat/*` and `int/*` branches pass as before.
 - Where `main` may be pushed (the repository at `PB_KIT_REPO`), `git push origin HEAD:main` and `git -C <path> push origin HEAD:main` go on passing, also with `-q`. A bare `git push` is refused there too. The exception is checked for each folder the push may start in.
-- Git settings that send a named branch somewhere else are checked. The message then asks for both sides: `git push origin <branch>:<branch>`. Every git alias is read, not only one that names a push.
+- Git settings that send a named branch somewhere else are checked. The message then asks for both sides: `git push origin <branch>:<branch>`. More git aliases are read. Some less common forms are still not read, one of them new in this version; the next version closes them.
 - A folder name with accents under a language setting that is not UTF-8 no longer blocks every command.
 - `git --config-env` is refused for every setting except `user.*`.
 - A guard that cannot start (no scratch folder, a full disk, unreadable input, no `python3`) now blocks the call. Before, it let the command run. The message says that nothing is wrong with the command, what is missing and what the person can do. Until then every command in the session is blocked.
