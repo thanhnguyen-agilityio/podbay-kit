@@ -272,9 +272,9 @@ allow | list tags | git tag --list && git ls-remote --tags origin
 # --- pushes in forms the old rule cannot read
 allow | push a work branch | git push -u origin fix/label
 allow | push a work branch to a second remote | git push github fix/label
-allow | push HEAD | git push origin HEAD
+block | push HEAD | git push origin HEAD
 allow | push with progress, a work branch | time timeout 300 git push --progress origin fix/label 2>&1 | tr '\r' ' ' | tail -5
-allow | push the current branch by substitution | git push -u origin "$(git branch --show-current)"
+block | push the current branch by substitution | git push -u origin "$(git branch --show-current)"
 allow | push a work branch in bash -c | bash -c 'git push origin fix/label'
 block | push main | git push github main
 block | push develop | git push github HEAD:develop
@@ -283,7 +283,7 @@ block | push main by path | /usr/bin/git push origin HEAD:main
 block | push main in $( ) | echo "$(git push origin HEAD:main)"
 block | push develop through eval | eval "git push origin develop"
 block | push main from a variable | B=main; git push origin $B
-block/cannot read the branch | push an unknown variable | git push origin "$B"
+block/takes a word from a variable | push an unknown variable | git push origin "$B"
 block | push main over two lines | git push \\n origin main
 block | push the current branch, develop, in bash -c | bash -c 'cd @D@/dev && git push'
 block | push the current branch by substitution, on develop | cd @D@/dev && git push origin "$(git branch --show-current)"
@@ -301,9 +301,9 @@ allow | notes push | git -C @D@/notes push origin HEAD:main
 allow | notes push after cd, with output | cd @D@/notes && time timeout 300 git push origin HEAD:main 2>&1 | tail -3
 block/plain form | notes push with --progress | cd @D@/notes && time timeout 300 git push --progress origin HEAD:main 2>&1 | tr '\r' ' ' | tail -3
 block | notes push with --tags | git -C @D@/notes push --tags origin HEAD:main
-allow | notes push of the current branch, already on main | cd @D@/notes && git checkout main && git push
+block/HEAD:main | notes push of the current branch, already on main | cd @D@/notes && git checkout main && git push
 # --- the branch or the settings change earlier in the command
-block/own command | checkout main, then push | git checkout main && git merge fix/label && git push
+block/does not name its remote and branch | checkout main, then push | git checkout main && git merge fix/label && git push
 block | checkout develop, pull, push | git checkout develop && git pull && git push
 block | switch develop | git switch develop && git push
 block | checkout main, push HEAD | git checkout main && git push origin HEAD
@@ -318,7 +318,7 @@ block | --git-dir | git --git-dir=@D@/dev/.git push
 block | --git-dir as two words | git --git-dir @D@/dev/.git push origin HEAD
 block | GIT_DIR before the command | GIT_DIR=@D@/dev/.git git push
 block | GIT_DIR exported | export GIT_DIR=@D@/dev/.git; git push
-block/own command | config remote push | git config remote.origin.push HEAD:refs/heads/main; git push
+block/command of its own | config remote push | git config remote.origin.push HEAD:refs/heads/main; git push
 block | config push.default | git config push.default upstream; git push
 block | alias with another name for gh | alias q=gh\nq pr merge 1
 allow | a program writes a text about pushes | python3 - <<'EOF'\nprint("run git push --tags yourself")\nEOF
@@ -326,14 +326,155 @@ block | config alias that pushes main | git config alias.p 'push origin main' &&
 block | config alias, plain push | git config alias.p push && git p origin main
 block | config alias that merges | git config alias.m '!gh pr merge 1'
 block | upstream push default to develop | git -C @D@/upstream push
-allow | new branch, then push HEAD | git checkout -b fix/new && git push -u origin HEAD
+allow | new branch, then push HEAD | git checkout -b fix/new && git push -u origin fix/label
 allow | new branch from develop, then push | git switch -c fix/new develop && git push -u origin fix/new
-allow | checkout of files, then push | git checkout -- README.md && git push -u origin HEAD
+allow | checkout of files, then push | git checkout -- README.md && git push -u origin fix/label
 allow | checkout develop, push a named branch | git checkout develop && git push origin fix/label
-allow | config read, then push | git config --get remote.origin.url; git push -u origin HEAD
-allow | config of the name, then push | git config user.name t && git push -u origin HEAD
+allow | config read, then push | git config --get remote.origin.url; git push -u origin fix/label
+allow | config of the name, then push | git config user.name t && git push -u origin fix/label
 block/tag | tag made in the command | git tag nightly2 && git push origin nightly2
 block | annotated tag made in the command | git tag -a rc -m "x" && git push origin rc
+# --- the folder changes earlier in the command
+block/does not name its remote and branch | new worktree on main | git worktree add ../w main && cd ../w && git push
+block | new worktree, push HEAD | git worktree add ../w develop && cd ../w && git push origin HEAD
+block | gh repo clone, then push | gh repo clone a/b w && cd w && git push
+block | cd -P | cd -P @D@/dev && git push
+block | cd -- | cd -- @D@/dev && git push
+block | chdir | chdir @D@/dev && git push
+block | cd to a known variable | X=@D@/dev; cd "$X" && git push
+block | cd to an unknown variable | cd "$WORK" && git push
+block | cd to a substitution | cd $(echo @D@/dev) && git push
+block | cd back | cd @D@/dev && cd @D@/repo && cd - && git push
+block | popd | pushd @D@/dev && pushd @D@/repo && popd && git push
+block | CDPATH | CDPATH=@D@ cd dev && git push
+block | CDPATH set before | export CDPATH=@D@; cd dev && git push
+block | two -C | git -C @D@ -C dev push
+block | two -C, push HEAD | git -C @D@ -C dev push origin HEAD
+block | cd -P, then -C with a short path | cd -P @D@ && git -C dev push
+block | cd in a subshell on another branch | cd @D@/dev; (cd @D@/repo && ls); git push
+block | rebase that changes the branch | git rebase origin/main main && git push
+block | rebase --onto that changes the branch | git rebase --onto a b develop && git push
+block | gh co, then push | gh co 12 && git push
+allow | new worktree, push the named branch | git worktree add ../w fix/label && cd ../w && git push -u origin fix/label
+allow | unknown folder, named branch | cd "$WORK" && git push -u origin fix/label
+block | cd to a work branch | cd @D@/repo && git push
+allow | cd -P to a work branch | cd -P @D@/repo && git push -u origin fix/label
+allow | cd to a known variable, work branch | X=@D@/repo; cd "$X" && git push -u origin fix/label
+allow | subshell on a work branch | (cd @D@/repo && git push -u origin fix/label)
+allow | rebase, then push | git rebase origin/develop && git push -u origin fix/label
+block/HEAD:main | notes push of the current branch after cd | cd @D@/notes && git push
+block/HEAD:main | notes push of the current branch with -C | git -C @D@/notes push
+block | cd with a backslash in the path | cd @D@/my\ dev && git push
+block | cd with quotes around a part | cd "$HOME"/dev && git push
+block | cd with quotes at the start | cd "@D@"/dev && git push
+block | cd over a line continuation | cd \\n@D@/dev && git push
+block | cd through a link and back | cd @D@/dev/link && cd .. && git push
+block | from develop, cd in a subshell | @C=dev@(ls; cd ../repo && ls) && git push
+block | from develop, cd in a pipe | @C=dev@cd ../repo | cat; git push
+block | from develop, cd in the background | @C=dev@cd ../repo & git push
+block | from develop, cd that may not run | @C=dev@false && cd ../repo; git push
+block | from develop, cd in an if | @C=dev@if false; then\ncd ../repo\nfi\ngit push
+block | from develop, a text with cd | @C=dev@echo "x; cd ../repo"; git push
+block | from develop, a text with cd to the notes | @C=dev@echo "x; cd @D@/notes"; git push origin HEAD:main
+block | from the app, a text with cd to the notes | echo "x; cd @D@/notes"; git push origin HEAD:main
+block | git alias for checkout | git co develop && git push
+block | git alias for switch, set in the command | git config alias.sw switch && git sw develop && git push
+block | submodule foreach | git submodule foreach 'git push'
+block | glab mr checkout, then push | glab mr checkout 12 && git push
+block | words of the push from a variable | git push $ARGS
+block | relative body file after a cd that may not run | false && cd @D@; gh issue comment 3 --body-file clean.md
+allow | cd in a substitution before | X=$(cd @D@/dev && pwd); git push -u origin fix/label
+allow | cd in a subshell before | (cd @D@ && ls) && git push -u origin fix/label
+allow | cd or stop | cd @D@/repo || exit 1; git push -u origin fix/label
+allow | from develop, cd to a work branch | @C=dev@git fetch -q && cd ../repo && echo $(date) && git push -u origin fix/label
+allow | git alias for checkout of a work branch | git co -b fix/other && git push -u origin fix/label
+block/HEAD:main | notes push in a subshell | (cd @D@/notes && git push)
+block/HEAD:main | notes push after cd -- | cd -- @D@/notes && git push
+block/HEAD:main | notes push after a subshell | @C=notes@(cd @D@/repo && ls) && git push
+# --- the simple rule: a push names its remote and its work branch in plain text
+block/git push -u origin <branch> | bare push on a work branch | git push
+block/git push -u origin <branch> | remote only | git push origin
+block | -u and HEAD | git push -u origin HEAD
+block | @ | git push origin @
+block | the branch in a known variable | B=fix/label; git push origin $B
+block | the branch read before a branch change | @C=dev@B=$(git branch --show-current); git checkout -b fix/new && git push origin $B
+block | a worktree replaced in the command | git worktree remove wt && git worktree add wt develop && cd wt && git push -u origin HEAD
+block | an option value before the remote | git push -uo ci.skip origin
+block | push option | git push -o merge_request.create origin fix/label
+block | shortened push option | git push --push-opt x origin fix/label
+block | --recurse-submodules with a value | git push --recurse-submodules check origin
+block | --receive-pack | git push --receive-pack=x origin fix/label
+block | --repo | git push --repo=origin fix/label
+block | xargs placeholder in a shell | echo main | xargs -I{} sh -c 'git push origin {}'
+block | xargs placeholder made of letters | echo main | xargs -I BB sh -c 'git push origin BB'
+block | parallel placeholder | echo main | parallel "git push origin {}"
+block | variable before push | cd "$WORK" && git $OPTS push
+block | variable before push, with tags | git $OPTS push --tags
+block/fix/x:fix/x | remote.push setting sends the branch elsewhere | git -C @D@/mapped push origin fix/x
+block | upstream setting sends the branch elsewhere | git -C @D@/upstream push origin fix/x
+block | -c credential helper | git -c credential.helper=x push origin fix/label
+block | main in capitals | git push origin HEAD:MAIN
+block | a path that leaves heads | git push origin HEAD:refs/remotes/../heads/main
+block | one work branch and main | git push origin fix/label main
+block | HEAD to develop | git push origin HEAD:develop
+block | subtree with options first | git subtree -P sub push origin main
+block | symbolic-ref with a message | git symbolic-ref -m x HEAD refs/heads/develop && git push
+block | include and a hidden alias | git -c include.path=/tmp/x zz
+allow | both sides named where a setting maps the branch | git -C @D@/mapped push origin fix/x:fix/x
+allow | HEAD to a work branch | git push origin HEAD:fix/label
+allow | full names | git push origin refs/heads/fix/label:refs/heads/fix/label
+allow | an epic branch | git push -u origin feat/epic-x
+allow | an integration branch | git push origin int/bugs-3
+allow | HEAD to an integration branch | git push origin HEAD:int/bugs-3
+allow | delete a work branch | git push origin --delete fix/label
+allow | delete a work branch with a colon | git push origin :fix/label
+allow | quiet and upstream together | git push -uq origin fix/label
+allow | a dry run | git push --dry-run origin fix/label
+allow | a branch with a sharp and a dot | git push origin fix/v1.2-label#3
+allow | notes push, quiet | cd @D@/notes && git push -q origin HEAD:main
+allow | notes push in the notes folder | @C=notes@git push origin HEAD:main
+allow | notes push in the notes folder, main by name | @C=notes@git push origin main
+allow | notes push after add, commit and pull | @C=notes@git add -A && git commit -q -m "Add a report" && git pull -q --rebase origin main && git push origin HEAD:main
+block | notes checkout, develop | @C=notes@git push origin HEAD:develop
+block | app folder, main | git push origin HEAD:main
+# --- git settings from a variable
+block | --config-env pager | V='git push origin HEAD:main' git --config-env=pager.log=V -p log
+block | -c pager | git -c pager.log='gh pr merge 1' -p log
+block | git by substitution with -C | $(which git) -C @D@/dev push
+block | git command from a variable | git ${OP} origin main
+block | push with the caller's words | git push "$@"
+block | subtree push to main | git subtree push -P sub origin main
+block | push in a new tmux window | tmux new-window -c @D@/dev "git push"
+block | python push in another folder | python3 -c "import subprocess; subprocess.run(['git','push'], cwd='@D@/dev')"
+block | echo to a shell after a cd | echo 'git push origin HEAD:main' | (cd sub; bash)
+allow | git command from a variable, no branch | git $OP README.md
+allow | tmux push of a named branch | tmux new-window "git push -u origin fix/label"
+block | --config-env filter | V='gh pr merge 1' git --config-env=filter.x.clean=V add .
+block | hidden alias | GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.zz GIT_CONFIG_VALUE_0='push origin main' git zz
+block/config-env | --config-env= remote push | V=HEAD:main git --config-env=remote.origin.push=V push origin
+block | --config-env= mirror | V=true git --config-env=remote.origin.mirror=V push origin
+block | --config-env= followTags | V=true git --config-env=push.followTags=V push origin fix/label
+block | --config-env= alias | V='push origin main' git --config-env=alias.p=V p
+block | --config-env with a space | V='push origin main' git --config-env alias.p=V p
+allow | --config-env of a name | V=t git --config-env=user.name=V commit -m x
+# --- a program's output as a command
+block | printf as the command | $(printf 'gh pr merge 12')
+block | eval of printf | eval "$(printf 'gh pr merge 12')"
+block | bash -c of echo | bash -c "$(echo gh pr merge 12)"
+block | git with printf | git $(printf 'push origin main')
+block | echo to a shell in parentheses | echo 'gh pr merge 12' | (bash)
+block | tee to a shell | echo 'gh pr merge 12' | tee >(bash)
+block | here-string to a shell behind tee | tee >(sh) <<< 'git push origin HEAD:main'
+block | alias for a push | alias p='git push'\np origin main
+allow | alias for gh pr list | alias prs='gh pr list'
+block | alias for a gh group | alias prs='gh pr'\nprs merge 1
+block | alias for gh api | alias a='gh api'
+allow | alias for git status | alias s='git status'\ns
+block | zsh short if | if [[ 1 == 1 ]] gh pr merge 12
+block | npx -c | npx -c 'gh pr merge 12'
+block | npm exec -c | npm exec -c 'gh pr merge 12'
+block/publish-check | secret behind JSON escapes | gh api repos/team/app/issues/3/comments --input @D@/escaped.json
+allow | mkdir beside a comment | mkdir -p out && gh issue comment 3 --body-file @D@/clean.md
 # --- a body file changed in the same command
 block/of its own | body file written before | cat @D@/secret.md > @D@/clean.md && gh issue comment 1 -F @D@/clean.md
 block | body file copied before | cp @D@/secret.md @D@/clean.md; gh issue comment 1 -F @D@/clean.md
