@@ -4,8 +4,9 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 
 ## podbay 0.26.1 - 2026-12-25
 - A push of the current branch is refused when the guard cannot tell the folder or the branch, for example after a `cd` to a new worktree or to a variable. The message names the allowed form: `git push -u origin <branch>`. A push that names a work branch still passes.
-- `git --config-env` with a setting that can change a push or start a program is refused.
-- A guard that cannot start (no scratch folder, unreadable input, no `python3`) now blocks the call and says what is missing. Before, it let the command run. On a full disk this can stop every command until a person frees space.
+- The reader follows folder changes itself: subshells, pipes, a `cd` that may not run, quotes and links in the path. The exception for the repository at `PB_KIT_REPO` is checked for each folder the push may start in. Every git alias is read, not only one that names a push.
+- `git --config-env` is refused for every setting except `user.*`.
+- A guard that cannot start (no scratch folder, a full disk, unreadable input, no `python3`) now blocks the call. Before, it let the command run. The message says that nothing is wrong with the command, what is missing and what the person can do. Until then every command in the session is blocked.
 - Read as commands too: the output of `echo` or `printf` used as a command, `npx -c`, and the short zsh `if`. The secret scan reads JSON escapes in a body file. `mkdir` may stand beside a `gh` post.
 
 ## podbay 0.26.0 - 2026-12-25

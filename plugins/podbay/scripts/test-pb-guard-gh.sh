@@ -33,12 +33,15 @@ git init -q -b fix/x "$D/upstream"; git -C "$D/upstream" config push.default ups
 git -C "$D/upstream" config branch.fix/x.remote origin; git -C "$D/upstream" config branch.fix/x.merge refs/heads/develop
 git init -q -b fix/x "$D/mirror"; git -C "$D/mirror" config remote.origin.mirror true
 git -C "$R" config alias.sendall '!git push --tags'; git -C "$R" config alias.pt 'push --tags'
+git -C "$R" config alias.co checkout
+cp -R "$D/dev" "$D/my dev"; cp -R "$D/dev" "$D/home/dev"; ln -s "$R" "$D/dev/link"
+mkdir "$D/nocat"; for x in python3 mktemp sed grep git rm dirname basename head tr id cut; do ln -s "$(command -v $x)" "$D/nocat/$x"; done
 
 cp "$HERE/test-pb-guard-gh-cases.txt" "$D/cases.txt"
 python3 -I - "$D/cases.txt" <<'PY'
 # Cases: "<want> | <label> | <command>"; "\n" in a command is a line break, @D@ the scratch folder, @M@ a permission mode.
 # @NB@ a no-break space, @SUR@ a lone surrogate. "<want>/<regex>" also checks the message. Run in parallel; the guard starts several programs per case.
-import concurrent.futures, json, os, re, subprocess, sys
+import concurrent.futures, json, os, re, resource, signal, subprocess, sys
 env, D = os.environ, os.environ["D"]
 cases = []
 for n, line in enumerate(open(sys.argv[1]), 1):
@@ -51,7 +54,9 @@ def run(case):
     n, want, label, cmd = case
     want, _, rx = want.partition("/")
     mode = re.match(r"@M=(\w+)@ ?", cmd)
-    payload = {"tool_name": "Bash", "tool_input": {"command": cmd[mode.end():] if mode else cmd}, "cwd": env["R"]}
+    cwd = re.match(r"@C=(\w+)@ ?", cmd)     # the folder the session is in, under the scratch folder
+    if cwd: cmd = cmd[cwd.end():]
+    payload = {"tool_name": "Bash", "tool_input": {"command": cmd[mode.end():] if mode else cmd}, "cwd": f"{D}/{cwd.group(1)}" if cwd else env["R"]}
     if mode: payload["permission_mode"] = mode.group(1)
     r = subprocess.run([env["GUARD"]], input=json.dumps(payload), capture_output=True, text=True)
     got = {0: "allow", 2: "block"}.get(r.returncode, f"exit{r.returncode}")
@@ -70,10 +75,14 @@ ok_call = json.dumps({"tool_name": "Bash", "tool_input": {"command": "gh pr merg
 early = [("no scratch folder", ok_call, {"TMPDIR": D + "/missing"}), ("input that is not JSON", "{", {}), ("empty input", "", {}),
          ("a command that is a list", json.dumps({"tool_name": "Bash", "tool_input": {"command": ["gh"]}}), {}),
          ("no tool name", json.dumps({"tool_input": {"command": "gh pr merge 12"}}), {}),
-         ("no programs on PATH", ok_call, {"PATH": D + "/missing"})]
+         ("no programs on PATH", ok_call, {"PATH": D + "/missing"}), ("no cat on PATH", ok_call, {"PATH": D + "/nocat"}),
+         ("nothing can be written", ok_call, {}), ("nothing can be written, a push", ok_call.replace("gh pr merge 12", "git push origin HEAD:main"), {})]
+def no_writes():        # stands for a full disk: a file cannot get any content
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN); resource.setrlimit(resource.RLIMIT_FSIZE, (0, resource.RLIM_INFINITY))
 for label, text, extra in early:
-    r = subprocess.run(["/bin/bash", env["GUARD"]], input=text, capture_output=True, text=True, env=dict(env, **extra))
-    if r.returncode == 2 and "pb-guard: BLOCKED" in r.stderr: print("ok    early failure:", label)
+    r = subprocess.run(["/bin/bash", env["GUARD"]], input=text, capture_output=True, text=True, env=dict(env, **extra),
+                       preexec_fn=no_writes if "written" in label else None)
+    if r.returncode == 2 and re.search("could not start.*nothing is wrong with the command", r.stderr, re.I): print("ok    early failure:", label)
     else: fails += 1; print(f"FAIL  early failure: {label}: exit {r.returncode}\n        -> {r.stderr.strip()[:200]}")
 with concurrent.futures.ThreadPoolExecutor(8) as ex:
     for ok, label, got, err in ex.map(run, cases):

@@ -58,25 +58,38 @@ PR="$HERE/private-ref-check.sh"
 
 # A guard that cannot start blocks the call: exit 0 here would let every command through.
 no_start() {
-  printf 'pb-guard: BLOCKED. The guard could not start (%s), so no command can be checked. Tell the person: free disk space, a TMPDIR that exists, and python3 on PATH are needed.\n' "$1" >&2
+  printf 'pb-guard: BLOCKED. The guard could not start: %s. Nothing is wrong with the command, but until this is repaired no command can be checked, so every command is blocked. Stop and tell the person. What the person can do: %s\n' "$1" "${2:-start Claude Code again; when it stays, reinstall the podbay plugin.}" >&2
   exit 2
 }
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/pb-guard.XXXXXX")" || no_start "no scratch folder in ${TMPDIR:-/tmp}"
+NO_ROOM="free space on the disk (or fix the TMPDIR folder), in a terminal outside this session."
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/pb-guard.XXXXXX" 2>&1)" || no_start "it cannot make its scratch folder (${TMP:-mktemp is missing})" "$NO_ROOM"
+[ -d "$TMP" ] || no_start "it cannot make its scratch folder ($TMP)" "$NO_ROOM"
+command -v python3 >/dev/null 2>&1 || no_start "python3 is not on PATH" "install python3, or start Claude Code from a shell whose PATH has it."
 trap 'rm -rf "$TMP"' EXIT
 CMDF="$TMP/command.txt"
 
-meta="$(python3 -c '
+meta="$(python3 -I -c '
 import json, sys
 try:
     d = json.load(sys.stdin)
+    ti = d.get("tool_input") or {}
+    command = ti.get("command") or ""
+    if not isinstance(command, str): raise ValueError
 except Exception:
-    sys.exit(1)
-ti = d.get("tool_input") or {}
-open(sys.argv[1], "w", encoding="utf-8", errors="replace").write(ti.get("command") or "")
+    print("the hook input is not a tool call it can read"); sys.exit(1)
+try:
+    with open(sys.argv[1], "w", encoding="utf-8", errors="replace") as f: f.write(command)
+except OSError as e:
+    print("it cannot write its scratch file (%s)" % (e.strerror or e)); sys.exit(3)
 print(d.get("tool_name") or "")
 print(d.get("cwd") or "")
 print(d.get("permission_mode") or "")
-' "$CMDF" 2>/dev/null)" || no_start "the call could not be read or saved"
+' "$CMDF" 2>/dev/null)"
+case $? in
+  0) ;;
+  3) no_start "$meta" "$NO_ROOM" ;;
+  *) no_start "${meta:-python3 failed}" ;;
+esac
 TOOL="$(printf '%s\n' "$meta" | sed -n 1p)"
 [ -n "$TOOL" ] || no_start "the call names no tool"
 CWD="$(printf '%s\n' "$meta" | sed -n 2p)"
@@ -118,7 +131,9 @@ block() {
 # Only Bash and the Chrome upload tool reach here (hooks.json matcher).
 case "$TOOL" in mcp__*[Cc]hrome*__file_upload|mcp__*[Cc]hrome*__upload_image|mcp__*[Bb]rowser*__file_upload|mcp__*[Bb]rowser*__upload_image) ask_upload ;; esac
 [ "$TOOL" = "Bash" ] || exit 0
-CMD="$(cat "$CMDF")"
+CMD="$(cat "$CMDF")" || no_start "it cannot read its scratch file, or cat is not on PATH" "$NO_ROOM"
+# The rules below read lists through here-strings, which bash keeps in files of its own.
+[ "$(cat <<< "$CMD")" = "$CMD" ] 2>/dev/null || no_start "it cannot write a scratch file" "$NO_ROOM"
 [ -n "$CMD" ] || exit 0
 
 # 0c. Claude credentials and keychain secrets are never read, copied or stored (scripts/pb-cred-check.py). Blocked: a
@@ -551,6 +566,8 @@ if ghout="$(PB_NO_PUSH="$PB_NO_PUSH" python3 -I "$HERE/pb-gh-check.py" "$CMDF" "
       BLOCK) block "$val" ;;
       ASK) [ -n "$GH_ASK" ] || GH_ASK="$val" ;;
       POST) GH_POST=1 ;;
+      # A push to a protected branch from a folder that the reader followed: only the PB_KIT_REPO exception passes.
+      KIT) in_kit "${val%$'\t'*}" || block "git push to ${val##*$'\t'} is never allowed (Gate 2: a person merges), and in this command the push starts in ${val%$'\t'*} or may do so. Push a work branch by name: git push -u origin <branch>." ;;
       BODY) GH_FILES="$GH_FILES
 $val" ;;
     esac

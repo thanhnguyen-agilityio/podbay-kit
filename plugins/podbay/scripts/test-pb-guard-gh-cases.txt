@@ -364,7 +364,47 @@ allow | subshell on a work branch | (cd @D@/repo && git push -u origin HEAD)
 allow | rebase, then push | git rebase origin/develop && git push -u origin HEAD
 allow | notes push of the current branch after cd | cd @D@/notes && git push
 allow | notes push of the current branch with -C | git -C @D@/notes push
+block | cd with a backslash in the path | cd @D@/my\ dev && git push
+block | cd with quotes around a part | cd "$HOME"/dev && git push
+block | cd with quotes at the start | cd "@D@"/dev && git push
+block | cd over a line continuation | cd \\n@D@/dev && git push
+block | cd through a link and back | cd @D@/dev/link && cd .. && git push
+block | from develop, cd in a subshell | @C=dev@(ls; cd ../repo && ls) && git push
+block | from develop, cd in a pipe | @C=dev@cd ../repo | cat; git push
+block | from develop, cd in the background | @C=dev@cd ../repo & git push
+block | from develop, cd that may not run | @C=dev@false && cd ../repo; git push
+block | from develop, cd in an if | @C=dev@if false; then\ncd ../repo\nfi\ngit push
+block | from develop, a text with cd | @C=dev@echo "x; cd ../repo"; git push
+block | from develop, a text with cd to the notes | @C=dev@echo "x; cd @D@/notes"; git push origin HEAD:main
+block | from the app, a text with cd to the notes | echo "x; cd @D@/notes"; git push origin HEAD:main
+block | git alias for checkout | git co develop && git push
+block | git alias for switch, set in the command | git config alias.sw switch && git sw develop && git push
+block | submodule foreach | git submodule foreach 'git push'
+block | glab mr checkout, then push | glab mr checkout 12 && git push
+block | words of the push from a variable | git push $ARGS
+block | relative body file after a cd that may not run | false && cd @D@; gh issue comment 3 --body-file clean.md
+allow | cd in a substitution before | X=$(cd @D@/dev && pwd); git push -u origin HEAD
+allow | cd in a subshell before | (cd @D@ && ls) && git push -u origin HEAD
+allow | cd or stop | cd @D@/repo || exit 1; git push -u origin HEAD
+allow | from develop, cd to a work branch | @C=dev@git fetch -q && cd ../repo && echo $(date) && git push -u origin HEAD
+allow | git alias for checkout of a work branch | git co -b fix/other && git push -u origin HEAD
+allow | notes push in a subshell | (cd @D@/notes && git push)
+allow | notes push after cd -- | cd -- @D@/notes && git push
+allow | notes push after a subshell | @C=notes@(cd @D@/repo && ls) && git push
 # --- git settings from a variable
+block | --config-env pager | V='git push origin HEAD:main' git --config-env=pager.log=V -p log
+block | -c pager | git -c pager.log='gh pr merge 1' -p log
+block | git by substitution with -C | $(which git) -C @D@/dev push
+block | git command from a variable | git ${OP} origin main
+block | push with the caller's words | git push "$@"
+block | subtree push to main | git subtree push -P sub origin main
+block | push in a new tmux window | tmux new-window -c @D@/dev "git push"
+block | python push in another folder | python3 -c "import subprocess; subprocess.run(['git','push'], cwd='@D@/dev')"
+block | echo to a shell after a cd | echo 'git push origin HEAD:main' | (cd sub; bash)
+allow | git command from a variable, no branch | git $OP README.md
+allow | tmux push of a named branch | tmux new-window "git push -u origin fix/label"
+block | --config-env filter | V='gh pr merge 1' git --config-env=filter.x.clean=V add .
+block | hidden alias | GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.zz GIT_CONFIG_VALUE_0='push origin main' git zz
 block/config-env | --config-env= remote push | V=HEAD:main git --config-env=remote.origin.push=V push origin
 block | --config-env= mirror | V=true git --config-env=remote.origin.mirror=V push origin
 block | --config-env= followTags | V=true git --config-env=push.followTags=V push origin fix/label
@@ -380,6 +420,9 @@ block | echo to a shell in parentheses | echo 'gh pr merge 12' | (bash)
 block | tee to a shell | echo 'gh pr merge 12' | tee >(bash)
 block | here-string to a shell behind tee | tee >(sh) <<< 'git push origin HEAD:main'
 block | alias for a push | alias p='git push'\np origin main
+allow | alias for gh pr list | alias prs='gh pr list'
+block | alias for a gh group | alias prs='gh pr'\nprs merge 1
+block | alias for gh api | alias a='gh api'
 allow | alias for git status | alias s='git status'\ns
 block | zsh short if | if [[ 1 == 1 ]] gh pr merge 12
 block | npx -c | npx -c 'gh pr merge 12'
