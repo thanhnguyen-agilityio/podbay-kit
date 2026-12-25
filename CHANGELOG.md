@@ -2,6 +2,14 @@
 
 One entry per podbay plugin version, newest first. Older versions: see `git log`.
 
+## podbay 0.26.0 - 2026-12-25
+- `pb-guard.sh` has the GitHub limits it has for GitLab (rule 10, new `scripts/pb-gh-check.py`), for every GitHub repository, not only the project's. Blocked: `gh pr merge` (also `--auto`, `--admin`), `gh pr ready`, an approving review, changes to branches, protection, rulesets, collaborators, secrets, labels, settings or the repo itself, the same through `gh api` (REST and GraphQL), and any `gh` subcommand that is not on the reader's lists. `gh pr create` needs `--draft`.
+- The text of `gh pr`, `gh issue` and `gh api` (title, body, body file) passes the secret scan and the private-reference scan. Text from stdin or an editor is refused, and the message names the allowed form.
+- A person is asked before `gh release`, `gh gist`, `gh workflow run` and uploads. In a mode with no prompt these are blocked.
+- Pushes, on every host: no tags (`--tags`, `--follow-tags`, a tag refspec), and pushes to a protected branch, forced or mirrored pushes are also seen inside `bash -c`, `$( )`, `eval`, a variable or another path to git. The reader follows `gh` and git aliases.
+- The refusal of a push to `main` with `--progress` or a push option, in a checkout that may push `main`, now names the allowed form. The rule itself is the same.
+- Not seen: script files, programs that call the API themselves, a copy of `gh` under another name. Versions 0.24.0 and 0.25.0 are used by other open pull requests. Tests: `scripts/test-pb-guard-gh.sh`.
+
 ## podbay 0.23.3 - 2026-12-22
 - Isolated reviews (`pb-review`, `pb-review-sweep`, both reviews of `pb-fix` batch mode) run as their own headless `claude -p --model opus` process with `CLAUDE_CODE_SUBAGENT_MODEL` unset (new `scripts/pb-isolated-review.sh`), because that variable moved `Agent` reviewers to another model. The report ends with the model that ran; a run that was not Opus does not count.
 - The reviewer runs cargo and test commands with a scratch `HOME` (real `CARGO_HOME` and `RUSTUP_HOME`), so tests never write the real settings.
