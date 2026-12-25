@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/pb-guard.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/pb-guard.sh",
+            "onFailure": "block"
           }
         ]
       }

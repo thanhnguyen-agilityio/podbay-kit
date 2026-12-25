@@ -1,0 +1,381 @@
+# <want>[/<message regex>] | <label> | <command>      read by test-pb-guard-gh.sh; "\n" is a line break
+# --- merge
+block/person merges | pr merge | gh pr merge 12 --squash
+block | pr merge --auto | gh pr merge 12 --auto
+block | pr merge --admin | gh pr merge --admin 12
+block | pr merge, no number | gh pr merge
+block | pr merge with -R before the command | gh -R team/app pr merge 12
+block | pr merge with -R between | gh pr -R team/app merge 12
+block | pr merge with GH_REPO | GH_REPO=team/other gh pr merge 12
+block | pr merge in another repository | gh pr merge 12 -R someone/else
+block | pr merge by full path | /opt/homebrew/bin/gh pr merge 12
+block | pr merge in capitals (macOS) | GH pr merge 12
+block | pr merge in a chain | cd /tmp && gh pr view 1 && gh pr merge 1
+block | pr merge, quoted words | "gh" 'pr' mer"ge" 12
+block | pr merge, backslash | \gh pr mer\ge 12
+block | pr merge, ANSI quotes | $'\x67h' pr merge 12
+block | pr merge over two lines | gh pr \\n  merge 12
+block | env | env FOO=1 gh pr merge 12
+block | env -u | env -u GH_REPO gh pr merge 12
+block | env -S | env -S "gh pr merge 12"
+block | command | command gh pr merge 12
+block | exec | exec gh pr merge 12
+block | time timeout | time timeout 300 gh pr merge 12
+block | timeout -k | timeout -k 5 300 gh pr merge 12
+block | nohup nice | nohup nice -n 5 gh pr merge 12 &
+block | bash -c | bash -c 'gh pr merge 12'
+block | bash -lc | bash -lc "cd /tmp && gh pr merge 12"
+block | sh -c in bash -c | bash -c "sh -c 'gh pr merge 12'"
+block | bash -c with arguments | bash -c 'gh "$@"' _ pr merge 12
+block | bash -c running its arguments | bash -c '"$@"' _ gh pr merge 12
+block | eval | eval "gh pr merge 12"
+block | eval words | eval gh pr merge 12
+block | echo into bash | echo 'gh pr merge 12' | bash
+block | here-document into bash | bash <<'EOF'\ngh pr merge 12\nEOF
+block | here-string into bash | bash <<< 'gh pr merge 12'
+block | bash <( ) | bash <(echo 'gh pr merge 12')
+block | xargs | echo 12 | xargs gh pr merge
+block | xargs gives the command | echo pr merge 12 | xargs gh
+block | xargs sh -c | echo 12 | xargs -I{} sh -c 'gh pr merge {}'
+block | find -exec | find . -name x -exec gh pr merge 12 \;
+block | command substitution | echo "$(gh pr merge 12)"
+block | backticks | echo `gh pr merge 12`
+block | subshell | (gh pr merge 12)
+block | group | { gh pr merge 12; }
+block | function | f() { gh pr merge 12; }; f
+block | function with "$@" | g() { gh "$@"; }; g pr merge 12
+block | if | if true; then gh pr merge 12; fi
+block | case | case x in x) gh pr merge 12 ;; esac
+block | variable as the program | G=gh; $G pr merge 12
+block | unknown variable as the program | $TOOL pr merge 12
+block | variable as the subcommand | S=merge; gh pr $S 12
+block | loop variable as the subcommand | for s in merge; do gh pr $s 12; done
+block | whole command in a variable | C="gh pr merge 12"; $C
+block | array | A=(gh pr merge 12); "${A[@]}"
+block | brace list | {gh,pr,merge,12}
+block | redirect before the subcommand | gh >/tmp/x pr merge 12
+block | gh alias that merges | gh land 12
+block | gh shell alias that merges | gh shland 12
+block | alias set | gh alias set yes 'pr merge'
+block | unknown gh command | gh superext 12
+block | git alias in the command | git -c alias.m='!gh pr merge 12' m
+block | git rebase --exec | git rebase main -x 'gh pr merge 12'
+block | tmux send-keys | tmux send-keys -t a 'gh pr merge 12' Enter
+block | python subprocess | python3 -c 'import subprocess; subprocess.run(["gh","pr","merge","12"])'
+block | update-branch | gh pr update-branch 12
+block | api merge | gh api -X PUT repos/team/app/pulls/12/merge
+block | api merge, method first and joined | gh api -XPUT repos/team/app/pulls/12/merge
+block | api merge, --method= | gh api repos/team/app/pulls/12/merge --method=PUT
+block | api merge, lower case | gh api -X put repos/team/app/pulls/12/merge
+block | api merge, bundled flags | gh api -iX PUT repos/team/app/pulls/12/merge
+block | api merge, full URL | gh api -X PUT https://api.github.com/repos/team/app/pulls/12/merge
+block | api merge, encoded path | gh api -X PUT repos/team/app/pulls/12/%6derge
+block | api merge by repository number | gh api -X PUT repositories/99/pulls/12/merge
+block | api merge with placeholders | gh api -X PUT repos/{owner}/{repo}/pulls/12/merge
+block | api branch merge | gh api repos/team/app/merges -f base=main -f head=x
+block | api method from a variable | M=PUT; gh api -X $M repos/team/app/pulls/12/merge
+block/quotes | api options from a variable | gh api $OPTS repos/team/app/pulls/12
+block | api options from a quoted variable | gh api "$OPT" repos/team/app/pulls/12
+block | api method override header | gh api -H 'X-HTTP-Method-Override: PUT' repos/team/app/pulls/12/merge
+block | api through xargs | echo x | xargs gh api
+# --- approve
+block/person approves | review --approve | gh pr review 12 --approve
+block | review -a | gh pr review -a 12
+block | review -ab | gh pr review 12 -ab "Good"
+block | review approve with comment text | gh pr review 12 --approve --body-file @D@/clean.md
+block | api review APPROVE | gh api repos/team/app/pulls/12/reviews -f event=APPROVE
+block | api review, two events | gh api repos/team/app/pulls/12/reviews -f event=COMMENT -f event=APPROVE
+block | api review from a file | gh api repos/team/app/pulls/12/reviews --input @D@/clean.json
+block | api submit a pending review | gh api repos/team/app/pulls/12/reviews/5/events -f event=APPROVE
+allow | review --comment | gh pr review 12 --comment --body-file @D@/clean.md
+allow | review -c with -b | gh pr review 12 -c -b "The label is right."
+allow | review --request-changes | gh pr review 12 --request-changes --body-file @D@/clean.md
+allow | api review COMMENT | gh api repos/team/app/pulls/12/reviews -f event=COMMENT -f body='Looks right.'
+# --- ready, auto-merge, GraphQL
+block/person marks | pr ready | gh pr ready 12
+block | pr ready --undo | gh pr ready 12 --undo
+block/mutation | graphql ready | gh api graphql -f query='mutation { markPullRequestReadyForReview(input:{pullRequestId:"x"}) { clientMutationId } }'
+block | graphql auto-merge | gh api graphql -f query='mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id}){clientMutationId}}' -f id=x
+block | graphql mutation after a comment line | gh api graphql -f query='#x\n mutation{mergePullRequest(input:{pullRequestId:"x"}){clientMutationId}}'
+block | graphql query from a file | gh api graphql -F query=@@D@/clean.md
+block | graphql query from stdin | gh api graphql --input -
+block | graphql query from a variable | gh api graphql -f query="$Q"
+block | graphql by URL | gh api https://api.github.com/graphql -f query='mutation{x}'
+allow | graphql read | gh api graphql -f query='query($n:Int!){repository(owner:"team",name:"app"){pullRequest(number:$n){isDraft}}}' -F n=12
+# --- settings, refs, secrets, labels
+block | repo edit | gh repo edit --default-branch main
+block | repo delete | gh repo delete team/app --yes
+block | repo create | gh repo create team/new --public
+block | repo sync | gh repo sync team/app
+block | repo deploy-key add | gh repo deploy-key add k.pub
+block | secret set | gh secret set TOKEN -b x
+block | variable set | gh variable set A -b x
+block | workflow disable | gh workflow disable ci.yml
+block | label create | gh label create bug
+block | label human-reviewed | gh pr edit 12 --add-label "bug,human-reviewed"
+block | issue delete | gh issue delete 3
+block | auth token | gh auth token
+block | auth status --show-token | gh auth status --show-token
+block | api refs create | gh api repos/team/app/git/refs -f ref=refs/heads/main -f sha=abc
+block | api refs update | gh api -X PATCH repos/team/app/git/refs/heads/main -f sha=abc
+block | api protection | gh api -X DELETE repos/team/app/branches/main/protection
+block | api rulesets | gh api -X POST repos/team/app/rulesets -f name=x
+block | api collaborators | gh api -X PUT repos/team/app/collaborators/someone
+block | api secrets | gh api -X PUT repos/team/app/actions/secrets/A -f key_id=1
+block | api contents | gh api -X PUT repos/team/app/contents/a.txt -f message=x -f content=eA==
+block | api repo settings | gh api -X PATCH repos/team/app -F allow_auto_merge=true
+block | api repo delete | gh api -X DELETE repos/team/app
+block | api labels | gh api repos/team/app/issues/3/labels -f 'labels[]=new'
+block | api issue with labels | gh api repos/team/app/issues -f title=A -f body=B -f 'labels[]=new'
+block | pr close --delete-branch | gh pr close 12 --delete-branch
+allow | issue edit --add-label | gh issue edit 3 --add-label bug
+allow | auth status | gh auth status
+# --- pr create
+block/--draft | pr create without --draft | gh pr create --title "Fix the label" --body-file @D@/clean.md
+block | pr create --draft=false | gh pr create --draft --draft=false --title A --body-file @D@/clean.md
+block | pr new without --draft | gh pr new --title A --body B
+block/editor | pr create without a body | gh pr create --draft --title "Fix the label"
+block | pr create --fill | gh pr create --draft --fill
+block | pr create --web | gh pr create --draft --web --title A --body B
+block | pr create -dw | gh pr create -dw --title A --body B
+block | "--draft" only in the title | gh pr create --title --draft --body-file @D@/clean.md
+block | api pull without draft | gh api repos/team/app/pulls -f title=A -f head=x -f base=develop
+block | api pull draft=false | gh api repos/team/app/pulls -f title=A -f head=x -f base=develop -F draft=true -F draft=false
+allow | pr create --draft | gh pr create --draft --base develop --title "Fix the copy label" --body-file @D@/clean.md
+allow | pr create -d short flags | gh pr create -d -B develop -t "Fix the copy label" -F @D@/clean.md -R team/app
+allow | pr create with $(cat file) | gh pr create --draft --title "Fix the label" --body "$(cat @D@/clean.md)"
+allow | pr create after cd | cd @D@ && gh pr create --draft --title "Fix the label" --body-file clean.md
+allow | api pull with draft | gh api repos/team/app/pulls -f title='Fix the label' -f head=x -f base=develop -F draft=true
+# --- text scans
+block/publish-check | secret in the body file | gh pr create --draft --title A --body-file @D@/secret.md
+block/publish-check | secret in the title | gh issue create --title 'password=hunter2' --body B
+block | secret in the body | gh issue comment 3 --body 'token: "abcdefghijklmnop"'
+block | secret split by quotes | gh issue comment 3 --body 'ghp_abcdefghij'"klmnopqrstuvwxyz0123"
+block | secret in pr edit | gh pr edit 12 --body-file @D@/secret.md
+block | secret in issue close | gh issue close 3 --comment "$(cat @D@/secret.md)"
+block | secret in -F bundled | gh issue comment 3 -F@D@/secret.md
+block | secret in api body file | gh api repos/team/app/issues/3/comments -F body=@@D@/secret.md
+block | secret in api --input | gh api repos/team/app/issues/3/comments --input @D@/secret.md
+block | secret in api -f | gh api -X PATCH repos/team/app/pulls/12 -f body='password=hunter2'
+block/Private reference | private reference in the body file | gh issue comment 3 --body-file @D@/private.md
+block/Private reference | private reference in the title | gh pr edit 12 --title "Fix finding f13"
+block/stdin | body from stdin | echo hi | gh issue comment 3 --body-file -
+block/stdin | body from a here-document | gh issue comment 3 -F - <<'EOF'\nhello\nEOF
+block/stdin | body from /dev/stdin | gh issue comment 3 --body-file /dev/stdin < @D@/clean.md
+block | body from <( ) | gh issue comment 3 --body-file <(echo hi)
+block/stdin | api body from stdin | gh api repos/team/app/issues/3/comments -F body=@-
+block/stdin | api --input from stdin | cat x | gh api repos/team/app/issues/3/comments --input -
+block | body from $(cat <<EOF) | gh pr create --draft --title A --body "$(cat <<'EOF'\nIt's done (really).\nEOF\n)"
+block | body from another command | gh issue comment 3 --body "$(git log -1)"
+block | body from a variable | gh issue comment 3 --body "$BODY"
+block | body from an editor | gh issue comment 3 --editor
+block/editor | issue create without a body | gh issue create --title A
+block/editor | comment without a body | gh pr comment 12
+block/does not exist | body file missing | gh issue comment 3 --body-file @D@/nope.md
+block/outside | body file outside the tree | gh issue comment 3 --body-file /etc/hosts
+block | comment through xargs | echo x | xargs gh issue comment 3 --body
+allow | issue create | gh issue create --title "The copy label is wrong" --body-file @D@/clean.md --label bug
+allow | issue comment | gh issue comment 3 --body "The label is right now."
+allow | issue comment, the words gh pr merge in the text | gh issue comment 3 --body "A person runs gh pr merge 12 later."
+allow | issue close | gh issue close 3 --reason completed --comment "Done in the last build."
+allow | pr comment in bash -c | bash -c 'gh pr comment 12 --body "Looks right."'
+allow | api comment | gh api repos/team/app/issues/3/comments -F body=@@D@/clean.md
+allow | api comment with --input | gh api repos/team/app/issues/3/comments --input @D@/clean.json
+allow | api edit the pull text | gh api -X PATCH repos/team/app/pulls/12 -F body=@@D@/clean.md
+allow | api reply | gh api repos/team/app/pulls/12/comments/9/replies -f body='Fixed.'
+# --- a person decides
+ask | release create | gh release create v1.2.4 --title "1.2.4" --notes-file @D@/clean.md
+ask | release upload | gh release upload v1.2.3 app.zip
+ask | release delete | gh release delete v1.2.3
+ask | gist create | gh gist create a.txt
+ask | workflow run | gh workflow run ci.yml -f x=1
+ask | run rerun | gh run rerun 55
+ask | api release | gh api repos/team/app/releases -f tag_name=v1
+ask | api workflow dispatch | gh api repos/team/app/actions/workflows/ci.yml/dispatches -f ref=develop
+ask | api asset upload | gh api -X POST https://uploads.github.com/repos/team/app/releases/1/assets?name=a --input @D@/clean.md
+ask | release create in auto mode | @M=auto@ gh release create v1.2.4 --notes "Small fixes."
+block/person decides | release create where nobody can answer | @M=bypassPermissions@ gh release create v1.2.4 --notes "Small fixes."
+block | release notes with a secret | gh release create v1.2.4 --notes-file @D@/secret.md
+block | release notes from stdin | gh release create v1.2.4 --notes-file -
+block | a release and a merge in one command | gh release create v1 --notes x && gh pr merge 12
+allow | release list | gh release list
+allow | release download | gh release download v1.2.3
+allow | gist view | gh gist view abc
+allow | workflow list | gh workflow list
+allow | run view | gh run view 55 --log-failed
+# --- reads
+allow | pr list | gh pr list --state open --json number,title
+allow | pr view | gh pr view 12 --comments
+allow | pr view with a variable | for n in 1 2; do gh pr view $n; done
+allow | pr view through xargs | echo 12 | xargs gh pr view
+allow | pr diff piped | gh pr diff 12 | head -50
+allow | pr checks | gh pr checks 12 --watch
+allow | pr checkout | gh pr checkout 12
+allow | gh alias that reads | gh mine
+allow | gh co | gh co 12
+allow | search | gh search issues "merge" --repo team/app
+allow | help of merge | gh pr merge --help
+allow | gh help | gh help pr merge
+allow | gh version | gh --version
+allow | repo view | gh repo view team/app --json defaultBranchRef
+allow | repo clone | gh repo clone team/app
+allow | api read | gh api repos/team/app/pulls/12
+allow | api read of a merge state | gh api repos/team/app/pulls/12/merge -i
+allow | api read of protection | gh api repos/team/app/branches/main/protection
+allow | api read with --jq | gh api repos/team/app/pulls --paginate --jq '.[] | select(.draft) | .number'
+allow | api read with fields | gh api -X GET search/issues -f q='repo:team/app is:open'
+allow | api read with a quoted variable | gh api "repos/$REPO/pulls/12/reviews"
+allow | api read with a quoted substitution | gh api "repos/team/app/commits/$(git rev-parse HEAD)/status"
+# --- the same words as text or path
+allow | grep | grep -rn "gh pr merge" docs
+allow | grep without quotes | grep -rn gh pr merge docs
+allow | rg | rg 'gh api -X PUT .*/merge' .
+allow | echo | echo "never run gh pr merge or git push --tags"
+allow | echo without quotes | echo gh pr merge 12
+allow | commit message | git commit -m "Block gh pr merge, gh pr ready and git push --tags"
+allow | git log --grep | git log --grep 'gh pr merge' --oneline
+allow | comment | ls # gh pr merge 12
+allow | here-document into a file | cat > notes.md <<'EOF'\nIt's a rule: gh pr merge 12 is for a person.\nEOF
+allow | path with gh | cat docs/gh/pr/merge.md && ls gh pr merge
+allow | which gh | which gh && command -v gh
+allow | python text | python3 -c 'print("gh pr merge")'
+allow | brew | brew install gh
+allow | jq text | jq '.a | "gh pr merge"' x.json
+allow | arithmetic and tests | [[ $a < b ]] && echo $((1<<2)) "${x#gh pr merge}"
+allow | unclosed quote without gh | echo it's
+block/cannot read | unclosed quote with gh | gh pr view 12 --jq 'x
+# --- tag pushes, any host
+block/tag | push --tags | git push --tags
+block/tag | push origin --tags | git push origin --tags
+block | push --tag (short form of the option) | git push origin --tag
+block | push --follow-tags | git push --follow-tags origin fix/label
+block | push --follow (short form) | git push --follow origin fix/label
+block/tag | push refs/tags | git push origin refs/tags/v1.2.3
+block | push tags/ | git push origin tags/v1.2.3
+block | push HEAD:refs/tags | git push origin HEAD:refs/tags/v9
+block | push tag <name> | git push origin tag v1.2.3
+block | push a tag by its name | git push origin v1.2.3
+block | push a tag with a plain name | git push origin nightly
+block | push a branch and a tag | git push origin fix/label nightly
+block | delete a tag | git push --delete origin v1.2.3
+block | delete a tag by refspec | git push origin :refs/tags/v1.2.3
+block | push --tags after -C | git -C @D@/repo push --tags
+block | push --tags in bash -c | bash -c "git push --tags"
+block | push --tags by path | /usr/bin/git push --tags
+block | push.followTags in the command | git -c push.followTags=true push origin fix/label
+block/no-follow-tags | push.followTags in the settings | git -C @D@/follow push origin fix/x
+allow | push.followTags switched off | git -C @D@/follow push --no-follow-tags origin fix/x
+block | git alias that pushes tags | git pt
+block | git shell alias that pushes tags | git sendall
+allow | make a tag here | git tag v1.2.4
+allow | list tags | git tag --list && git ls-remote --tags origin
+# --- pushes in forms the old rule cannot read
+allow | push a work branch | git push -u origin fix/label
+allow | push a work branch to a second remote | git push github fix/label
+allow | push HEAD | git push origin HEAD
+allow | push with progress, a work branch | time timeout 300 git push --progress origin fix/label 2>&1 | tr '\r' ' ' | tail -5
+allow | push the current branch by substitution | git push -u origin "$(git branch --show-current)"
+allow | push a work branch in bash -c | bash -c 'git push origin fix/label'
+block | push main | git push github main
+block | push develop | git push github HEAD:develop
+block | push main in bash -c | bash -c "git push origin HEAD:main"
+block | push main by path | /usr/bin/git push origin HEAD:main
+block | push main in $( ) | echo "$(git push origin HEAD:main)"
+block | push develop through eval | eval "git push origin develop"
+block | push main from a variable | B=main; git push origin $B
+block/cannot read the branch | push an unknown variable | git push origin "$B"
+block | push main over two lines | git push \\n origin main
+block | push the current branch, develop, in bash -c | bash -c 'cd @D@/dev && git push'
+block | push the current branch by substitution, on develop | cd @D@/dev && git push origin "$(git branch --show-current)"
+block | --mirror in bash -c | bash -c 'git push --mirror github'
+block | --mirror | git push --mirror github
+block | --mirror short form | git push --mirr github
+block | --all | git push --all github
+block | --branches | git push --branches github
+block | mirror remote in the settings | git -C @D@/mirror push
+block | force in bash -c | bash -c 'git push -f origin fix/label'
+block | +refspec by path | /usr/bin/git push origin +fix/label
+block | send-pack | git send-pack git@example.com:team/app.git main
+# --- the notes repository (PB_KIT_REPO), unchanged
+allow | notes push | git -C @D@/notes push origin HEAD:main
+allow | notes push after cd, with output | cd @D@/notes && time timeout 300 git push origin HEAD:main 2>&1 | tail -3
+block/plain form | notes push with --progress | cd @D@/notes && time timeout 300 git push --progress origin HEAD:main 2>&1 | tr '\r' ' ' | tail -3
+block | notes push with --tags | git -C @D@/notes push --tags origin HEAD:main
+allow | notes push of the current branch, already on main | cd @D@/notes && git checkout main && git push
+# --- the branch or the settings change earlier in the command
+block/own command | checkout main, then push | git checkout main && git merge fix/label && git push
+block | checkout develop, pull, push | git checkout develop && git pull && git push
+block | switch develop | git switch develop && git push
+block | checkout main, push HEAD | git checkout main && git push origin HEAD
+block | checkout -B main | git checkout -B main && git push origin HEAD
+block | checkout --track | git checkout --track origin/develop && git push
+block | checkout the last branch | git checkout - && git push
+block | branch -m develop | git branch -m develop && git push
+block | symbolic-ref | git symbolic-ref HEAD refs/heads/develop; git push
+block | gh pr checkout, then push | gh pr checkout 12 && git push
+block | pushd to develop | pushd @D@/dev; git push
+block | --git-dir | git --git-dir=@D@/dev/.git push
+block | --git-dir as two words | git --git-dir @D@/dev/.git push origin HEAD
+block | GIT_DIR before the command | GIT_DIR=@D@/dev/.git git push
+block | GIT_DIR exported | export GIT_DIR=@D@/dev/.git; git push
+block/own command | config remote push | git config remote.origin.push HEAD:refs/heads/main; git push
+block | config push.default | git config push.default upstream; git push
+block | alias with another name for gh | alias q=gh\nq pr merge 1
+allow | a program writes a text about pushes | python3 - <<'EOF'\nprint("run git push --tags yourself")\nEOF
+block | config alias that pushes main | git config alias.p 'push origin main' && git p
+block | config alias, plain push | git config alias.p push && git p origin main
+block | config alias that merges | git config alias.m '!gh pr merge 1'
+block | upstream push default to develop | git -C @D@/upstream push
+allow | new branch, then push HEAD | git checkout -b fix/new && git push -u origin HEAD
+allow | new branch from develop, then push | git switch -c fix/new develop && git push -u origin fix/new
+allow | checkout of files, then push | git checkout -- README.md && git push -u origin HEAD
+allow | checkout develop, push a named branch | git checkout develop && git push origin fix/label
+allow | config read, then push | git config --get remote.origin.url; git push -u origin HEAD
+allow | config of the name, then push | git config user.name t && git push -u origin HEAD
+block/tag | tag made in the command | git tag nightly2 && git push origin nightly2
+block | annotated tag made in the command | git tag -a rc -m "x" && git push origin rc
+# --- a body file changed in the same command
+block/of its own | body file written before | cat @D@/secret.md > @D@/clean.md && gh issue comment 1 -F @D@/clean.md
+block | body file copied before | cp @D@/secret.md @D@/clean.md; gh issue comment 1 -F @D@/clean.md
+block | body file written with tee | cat @D@/secret.md | tee @D@/clean.md; gh pr edit 1 --body-file @D@/clean.md
+block | body file written by a program | python3 make.py; gh pr edit 1 --body-file @D@/clean.md
+block | body file through a heredoc | cat > @D@/clean.md <<'EOF'\nhi\nEOF\ngh issue comment 1 -F @D@/clean.md
+block | api body file written before | cp @D@/secret.md @D@/clean.md; gh api repos/team/app/issues/3/comments -F body=@@D@/clean.md
+allow | push, then create | git push -u origin fix/label 2>&1 | tail -3 && gh pr create --draft --title "Fix the label" --body-file @D@/clean.md
+allow | commit, then create | git add -A && git commit -q -m "Fix the label" && gh pr create --draft --title "Fix the label" --body-file @D@/clean.md 2>&1 | tail -2
+allow | output to another file | gh issue comment 1 -F @D@/clean.md > @D@/out.txt; cat @D@/out.txt
+# --- shell forms
+block | trap | trap 'gh pr merge 1' EXIT
+block | trap, push | trap 'git push origin main' EXIT
+block | zsh word split | x="gh pr merge 1"; ${=x}
+block | zsh split flag | x="gh pr merge 1"; ${(z)x}
+block | default value | ${x:-gh pr merge 1}
+block | zsh always | { true } always { gh pr merge 1 }
+block | source from a here-string | . /dev/stdin <<< "gh pr merge 1"
+block | GIT_EDITOR | GIT_EDITOR='gh pr merge 1' git commit
+block | exported GIT_EDITOR | export GIT_EDITOR='gh pr merge 1'; git commit
+block | -c core.editor | git -c core.editor='gh pr merge 1' commit
+block | config core.editor | git config core.editor 'gh pr merge 1'
+block | GH_PAGER | GH_PAGER='gh pr merge 1' gh pr view 1
+block | xargs git push | echo "origin main" | xargs git push
+block | python starts git push | python3 -c 'import os; os.system("git push origin main")'
+block | python list starts git push | python3 -c 'import subprocess; subprocess.run(["git","push","origin","develop"])'
+block | git found by a substitution | $(which git) push origin main
+block | git-push | git-push origin main
+block | git-push by path | /usr/lib/git-core/git-push origin main
+block | hash -p | hash -p /opt/homebrew/bin/gh q; q pr merge 1
+allow | python starts git push of a work branch | python3 -c 'import subprocess; subprocess.run(["git","push","origin","fix/label"]); print("main")'
+allow | trap that cleans up | trap 'rm -f x' EXIT; gh pr view 1
+allow | GIT_EDITOR=true | GIT_EDITOR=true git rebase --continue
+allow | GH_PAGER=cat | GH_PAGER=cat gh pr view 1
+# --- odd and heavy input
+block | no-break space, then merge | echo a@NB@b; g\h pr merge 1
+block | no-break space, then push | echo a@NB@b; g\it p\ush origin HEAD:main
+block | lone surrogate | echo @SUR@; gh pr merge 1
+block | lone surrogate, push | echo @SUR@; git push origin main
+block/cannot read | brace bomb, then merge | echo {a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}; gh pr merge 1
+allow | no-break space in a text | echo a@NB@b
+allow | small brace list | gh pr view 1; ls {a,b}{c,d}
+# --- the glab rules stay
+block | glab merge | glab mr approve 3
+allow | glab list | glab mr list

@@ -37,7 +37,14 @@
 #      message names the reason and prints the one form to copy.
 # Compound commands are split on && || ; | & and newlines; each piece is checked. Parsing is loose and errs toward blocking.
 # A bare `git push` (or `git push <remote> HEAD`) is checked against the target checkout's current branch.
-# Not enforced: wrappers (bash script.sh, eval), python calls to the API, and curl to the API other than uploads.
+#  10. GitHub (pb-gh-check.py), for every repository. Blocked: gh pr merge, ready and an approving review, auto-merge,
+#      repo, secret, variable, ruleset, label and settings writes, any gh subcommand not on the reader's lists, the same
+#      through gh api (REST and GraphQL), gh pr create without --draft, and text from stdin or an editor. Titles, bodies
+#      and body files of gh pr, gh issue and gh api pass publish-check and private-ref-check. A person is asked before gh
+#      release, gist, workflow run and uploads. The same reader blocks pushes on every host that carry tags, and the
+#      protected-branch and force pushes that rules 2 and 3 cannot read (inside bash -c, $( ), eval, another path to git).
+# Not enforced: script files (bash script.sh), text another program sends to a shell (base64 -d | bash), programs that call the API themselves (python, node, curl other than
+# uploads), a copy of gh under another name, and for the GitLab rules (4 to 9) also eval and bash -c.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # The "may push to main" exception exists only when PB_KIT_REPO names an existing directory.
@@ -60,7 +67,7 @@ try:
 except Exception:
     sys.exit(1)
 ti = d.get("tool_input") or {}
-open(sys.argv[1], "w").write(ti.get("command") or "")
+open(sys.argv[1], "w", encoding="utf-8", errors="replace").write(ti.get("command") or "")
 print(d.get("tool_name") or "")
 print(d.get("cwd") or "")
 print(d.get("permission_mode") or "")
@@ -78,6 +85,19 @@ ask_upload() {
     *) block "This uploads a file, and in permission mode '$PMODE' no prompt reaches the person, so nobody can say yes. Uploads of screenshots or files need the person's yes in the session's own window, even for invented data. Leave the file out and report it, or run in a mode with prompts." ;;
   esac
   printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"pb-guard: this uploads a file. Uploads need the person'"'"'s yes in this window, even for invented data. Approve only if you want this file uploaded."}}'
+  exit 0
+}
+# ask_person <why>: the same for a step on GitHub that a person decides on (rule 10).
+ask_person() {
+  case "$PMODE" in
+    ""|default|acceptEdits|plan|auto) ;;
+    *) block "$1 A person decides on this, and in permission mode '$PMODE' no prompt reaches them. Leave it to the person and report it, or run in a mode with prompts." ;;
+  esac
+  python3 -I -c '
+import json, sys
+print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+    "permissionDecisionReason": "pb-guard: " + sys.argv[1] + " Approve only if you want this done."}}))' "$1" ||
+    block "$1 A person decides on this, and the prompt could not be made. Leave it to the person and report it."
   exit 0
 }
 [ -n "$CWD" ] || CWD="$PWD"
@@ -274,7 +294,10 @@ while IFS= read -r seg; do
       pb_in_list "$d" "$PB_NO_PUSH" || continue
       case "$d" in
         main|master)
-          if [ -n "$target" ] && in_kit "$target" && push_dest_ok "$target" "$seg" "$remote_w"; then continue; fi
+          if [ -n "$target" ] && in_kit "$target"; then
+            if push_dest_ok "$target" "$seg" "$remote_w"; then continue; fi
+            block "This checkout may push $d, but only in the plain form: git push origin HEAD:$d (also with -u, -q or -v, with git -C <path>, or after cd <path>). Refused here because they can change where the push goes, or look like options that can: --progress, --porcelain, -o and other --p... options, --repo, -c, another remote or a URL, git config or git remote in the same command, and GIT_* settings. Run the plain form."
+          fi
           block "git push to $d is never allowed (Gate 2: a person merges). Push a branch (git push -u origin fix/issue-<n>-<slug>) and open an MR. Main is pushable only in a checkout whose origin URL equals the origin URL of the repo at env PB_KIT_REPO. To allow it, set PB_KIT_REPO to the path of one checkout of that repo (env in ~/.claude/settings.json or the checkout's .claude/settings.local.json). The push must go to origin, with nothing that changes the destination. podbay and the kit are never allowed." ;;
         *) block "git push to $d is never allowed: it changes only by MR (contract, Gate 2). Push your own branch (git push -u origin fix/issue-<n>-<slug>) and open a Draft MR into $d." ;;
       esac
@@ -494,6 +517,52 @@ $rf" ;;
   esac
 fi
 
+# 10. GitHub, and pushes the rules above cannot read (pb-gh-check.py).
+# gh_scan <file> <name for messages>: the secret scan, then the private-reference scan.
+gh_scan() {
+  local out rc
+  [ -x "$PC" ] || block "publish-check.sh not found at $PC, so the text cannot be scanned. Reinstall the podbay plugin."
+  [ -x "$PR" ] || block "private-ref-check.sh not found at $PR, so the text cannot be scanned. Reinstall the podbay plugin."
+  out="$("$PC" "$1" 2>&1)"; rc=$?
+  out="${out//"$1"/$2}"
+  case $rc in
+    0) ;;
+    1) block "publish-check found a possible secret in $2, so nothing goes to GitHub. Remove it and rerun. Report only file:line. $out" ;;
+    *) block "publish-check could not scan $2 (exit $rc): $out. Fix the text, then retry." ;;
+  esac
+  out="$("$PR" "$1" 2>&1)"; rc=$?
+  out="${out//"$1"/$2}"
+  case $rc in
+    0) ;;
+    1) block "Private reference in $(printf '%s\n' "$out" | grep -m1 ':[0-9]*: ' | sed -E 's/^(.*:[0-9]+): (.*)$/\1 (\2)/'). ${PRIV_HINT/GitLab readers/GitHub readers}" ;;
+    *) block "private-ref-check could not scan $2 (exit $rc): $out. Fix the text, then retry." ;;
+  esac
+}
+GH_ASK=""; GH_POST=0; GH_FILES=""
+if ghout="$(PB_NO_PUSH="$PB_NO_PUSH" python3 -I "$HERE/pb-gh-check.py" "$CMDF" "$TMP/ghtext.txt" "$CWD" 2>/dev/null)"; then
+  while IFS=$'\t' read -r kind val; do
+    case "$kind" in
+      BLOCK) block "$val" ;;
+      ASK) [ -n "$GH_ASK" ] || GH_ASK="$val" ;;
+      POST) GH_POST=1 ;;
+      BODY) GH_FILES="$GH_FILES
+$val" ;;
+    esac
+  done <<< "$ghout"
+elif printf '%s' "$CMD" | tr -d "\\\\'\"" | LC_ALL=C grep -Eq '(^|[^[:alnum:]_.-])gh([^[:alnum:]_.-]|$)|push'; then
+  block "The guard's GitHub check (pb-gh-check.py) did not run, so a command that names gh or push cannot be checked. Reinstall the podbay plugin, and report this."
+fi
+if [ "$GH_POST" = 1 ]; then
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    rf="$(resolve "$f" "$CWD")" && [ -f "$rf" ] || block "The body file $f does not exist, so its text cannot be scanned. Write the text to a file first, in a command of its own, then pass that path."
+    loc_ok "$rf" || block "The body file $rf is outside the working tree and the session scratchpad. Write the text to a file in one of them and post that."
+    gh_scan "$rf" "$rf"
+  done <<< "$GH_FILES"
+  gh_scan "$TMP/ghtext.txt" "<command text>"
+  out="$("$PC" "$CMDF" 2>&1)" || block "publish-check found a possible secret in the command itself, or could not scan it. Remove it and rerun. ${out//$CMDF/<command text>}"
+fi
+
 # 9. uploads: a file sent to GitLab always goes to the person's permission prompt (ask_upload). Checked last, on the
 #    whole command with line continuations joined (an upload split over lines or with & in its URL is still seen),
 #    so every block above still wins; never auto-allowed. Any glab api or curl call to /uploads or
@@ -568,6 +637,7 @@ if [[ "$J" =~ $UPW ]]; then
     block "$UPHINT"
   fi
 fi
+[ -z "$GH_ASK" ] || ask_person "$GH_ASK"
 CMDW='(^|[[:space:];&|(`])'
 GL="${CMDW}([^[:space:]]*/)?glab[[:space:]]"
 if printf '%s' "$J" | grep -Eq "$GL" && printf '%s' "$J" | grep -Eq '(^|[[:space:]])--attach([[:space:]=]|$)'; then ask_upload; fi
