@@ -43,7 +43,7 @@
 #      and body files of gh pr, gh issue and gh api pass publish-check and private-ref-check. A person is asked before gh
 #      release, gist, workflow run and uploads. The same reader blocks pushes on every host that carry tags, and the
 #      protected-branch and force pushes that rules 2 and 3 cannot read (inside bash -c, $( ), eval, another path to git).
-# Not enforced: script files (bash script.sh), programs that call the API themselves (python, node, curl other than
+# Not enforced: script files (bash script.sh), text another program sends to a shell (base64 -d | bash), programs that call the API themselves (python, node, curl other than
 # uploads), a copy of gh under another name, and for the GitLab rules (4 to 9) also eval and bash -c.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -67,7 +67,7 @@ try:
 except Exception:
     sys.exit(1)
 ti = d.get("tool_input") or {}
-open(sys.argv[1], "w").write(ti.get("command") or "")
+open(sys.argv[1], "w", encoding="utf-8", errors="replace").write(ti.get("command") or "")
 print(d.get("tool_name") or "")
 print(d.get("cwd") or "")
 print(d.get("permission_mode") or "")
@@ -549,7 +549,7 @@ if ghout="$(PB_NO_PUSH="$PB_NO_PUSH" python3 -I "$HERE/pb-gh-check.py" "$CMDF" "
 $val" ;;
     esac
   done <<< "$ghout"
-elif printf '%s' "$CMD" | grep -Eq '(^|[^[:alnum:]_.-])gh([^[:alnum:]_.-]|$)|push'; then
+elif printf '%s' "$CMD" | tr -d "\\\\'\"" | LC_ALL=C grep -Eq '(^|[^[:alnum:]_.-])gh([^[:alnum:]_.-]|$)|push'; then
   block "The guard's GitHub check (pb-gh-check.py) did not run, so a command that names gh or push cannot be checked. Reinstall the podbay plugin, and report this."
 fi
 if [ "$GH_POST" = 1 ]; then

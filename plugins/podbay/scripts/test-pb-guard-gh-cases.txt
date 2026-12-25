@@ -301,6 +301,81 @@ allow | notes push | git -C @D@/notes push origin HEAD:main
 allow | notes push after cd, with output | cd @D@/notes && time timeout 300 git push origin HEAD:main 2>&1 | tail -3
 block/plain form | notes push with --progress | cd @D@/notes && time timeout 300 git push --progress origin HEAD:main 2>&1 | tr '\r' ' ' | tail -3
 block | notes push with --tags | git -C @D@/notes push --tags origin HEAD:main
+allow | notes push of the current branch, already on main | cd @D@/notes && git checkout main && git push
+# --- the branch or the settings change earlier in the command
+block/own command | checkout main, then push | git checkout main && git merge fix/label && git push
+block | checkout develop, pull, push | git checkout develop && git pull && git push
+block | switch develop | git switch develop && git push
+block | checkout main, push HEAD | git checkout main && git push origin HEAD
+block | checkout -B main | git checkout -B main && git push origin HEAD
+block | checkout --track | git checkout --track origin/develop && git push
+block | checkout the last branch | git checkout - && git push
+block | branch -m develop | git branch -m develop && git push
+block | symbolic-ref | git symbolic-ref HEAD refs/heads/develop; git push
+block | gh pr checkout, then push | gh pr checkout 12 && git push
+block | pushd to develop | pushd @D@/dev; git push
+block | --git-dir | git --git-dir=@D@/dev/.git push
+block | --git-dir as two words | git --git-dir @D@/dev/.git push origin HEAD
+block | GIT_DIR before the command | GIT_DIR=@D@/dev/.git git push
+block | GIT_DIR exported | export GIT_DIR=@D@/dev/.git; git push
+block/own command | config remote push | git config remote.origin.push HEAD:refs/heads/main; git push
+block | config push.default | git config push.default upstream; git push
+block | alias with another name for gh | alias q=gh\nq pr merge 1
+allow | a program writes a text about pushes | python3 - <<'EOF'\nprint("run git push --tags yourself")\nEOF
+block | config alias that pushes main | git config alias.p 'push origin main' && git p
+block | config alias, plain push | git config alias.p push && git p origin main
+block | config alias that merges | git config alias.m '!gh pr merge 1'
+block | upstream push default to develop | git -C @D@/upstream push
+allow | new branch, then push HEAD | git checkout -b fix/new && git push -u origin HEAD
+allow | new branch from develop, then push | git switch -c fix/new develop && git push -u origin fix/new
+allow | checkout of files, then push | git checkout -- README.md && git push -u origin HEAD
+allow | checkout develop, push a named branch | git checkout develop && git push origin fix/label
+allow | config read, then push | git config --get remote.origin.url; git push -u origin HEAD
+allow | config of the name, then push | git config user.name t && git push -u origin HEAD
+block/tag | tag made in the command | git tag nightly2 && git push origin nightly2
+block | annotated tag made in the command | git tag -a rc -m "x" && git push origin rc
+# --- a body file changed in the same command
+block/of its own | body file written before | cat @D@/secret.md > @D@/clean.md && gh issue comment 1 -F @D@/clean.md
+block | body file copied before | cp @D@/secret.md @D@/clean.md; gh issue comment 1 -F @D@/clean.md
+block | body file written with tee | cat @D@/secret.md | tee @D@/clean.md; gh pr edit 1 --body-file @D@/clean.md
+block | body file written by a program | python3 make.py; gh pr edit 1 --body-file @D@/clean.md
+block | body file through a heredoc | cat > @D@/clean.md <<'EOF'\nhi\nEOF\ngh issue comment 1 -F @D@/clean.md
+block | api body file written before | cp @D@/secret.md @D@/clean.md; gh api repos/team/app/issues/3/comments -F body=@@D@/clean.md
+allow | push, then create | git push -u origin fix/label 2>&1 | tail -3 && gh pr create --draft --title "Fix the label" --body-file @D@/clean.md
+allow | commit, then create | git add -A && git commit -q -m "Fix the label" && gh pr create --draft --title "Fix the label" --body-file @D@/clean.md 2>&1 | tail -2
+allow | output to another file | gh issue comment 1 -F @D@/clean.md > @D@/out.txt; cat @D@/out.txt
+# --- shell forms
+block | trap | trap 'gh pr merge 1' EXIT
+block | trap, push | trap 'git push origin main' EXIT
+block | zsh word split | x="gh pr merge 1"; ${=x}
+block | zsh split flag | x="gh pr merge 1"; ${(z)x}
+block | default value | ${x:-gh pr merge 1}
+block | zsh always | { true } always { gh pr merge 1 }
+block | source from a here-string | . /dev/stdin <<< "gh pr merge 1"
+block | GIT_EDITOR | GIT_EDITOR='gh pr merge 1' git commit
+block | exported GIT_EDITOR | export GIT_EDITOR='gh pr merge 1'; git commit
+block | -c core.editor | git -c core.editor='gh pr merge 1' commit
+block | config core.editor | git config core.editor 'gh pr merge 1'
+block | GH_PAGER | GH_PAGER='gh pr merge 1' gh pr view 1
+block | xargs git push | echo "origin main" | xargs git push
+block | python starts git push | python3 -c 'import os; os.system("git push origin main")'
+block | python list starts git push | python3 -c 'import subprocess; subprocess.run(["git","push","origin","develop"])'
+block | git found by a substitution | $(which git) push origin main
+block | git-push | git-push origin main
+block | git-push by path | /usr/lib/git-core/git-push origin main
+block | hash -p | hash -p /opt/homebrew/bin/gh q; q pr merge 1
+allow | python starts git push of a work branch | python3 -c 'import subprocess; subprocess.run(["git","push","origin","fix/label"]); print("main")'
+allow | trap that cleans up | trap 'rm -f x' EXIT; gh pr view 1
+allow | GIT_EDITOR=true | GIT_EDITOR=true git rebase --continue
+allow | GH_PAGER=cat | GH_PAGER=cat gh pr view 1
+# --- odd and heavy input
+block | no-break space, then merge | echo a@NB@b; g\h pr merge 1
+block | no-break space, then push | echo a@NB@b; g\it p\ush origin HEAD:main
+block | lone surrogate | echo @SUR@; gh pr merge 1
+block | lone surrogate, push | echo @SUR@; git push origin main
+block/cannot read | brace bomb, then merge | echo {a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}; gh pr merge 1
+allow | no-break space in a text | echo a@NB@b
+allow | small brace list | gh pr view 1; ls {a,b}{c,d}
 # --- the glab rules stay
 block | glab merge | glab mr approve 3
 allow | glab list | glab mr list

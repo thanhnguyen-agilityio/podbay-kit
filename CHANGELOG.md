@@ -7,8 +7,10 @@ One entry per podbay plugin version, newest first. Older versions: see `git log`
 - The text of `gh pr`, `gh issue` and `gh api` (title, body, body file) passes the secret scan and the private-reference scan. Text from stdin or an editor is refused, and the message names the allowed form.
 - A person is asked before `gh release`, `gh gist`, `gh workflow run` and uploads. In a mode with no prompt these are blocked.
 - Pushes, on every host: no tags (`--tags`, `--follow-tags`, a tag refspec), and pushes to a protected branch, forced or mirrored pushes are also seen inside `bash -c`, `$( )`, `eval`, a variable or another path to git. The reader follows `gh` and git aliases.
+- A command that changes the branch, git settings or a tag and then pushes is read as a whole: `git checkout main && git push` is blocked. A body file must be written in a command of its own, before the `gh` command that posts it.
+- `hooks.json` sets `onFailure: "block"`: when the guard fails or runs out of time, the command does not run (needs Claude Code 2.1.295 or later; older versions let it run, as before). A broken character in a command no longer turns the guard off.
 - The refusal of a push to `main` with `--progress` or a push option, in a checkout that may push `main`, now names the allowed form. The rule itself is the same.
-- Not seen: script files, programs that call the API themselves, a copy of `gh` under another name. Versions 0.24.0 and 0.25.0 are used by other open pull requests. Tests: `scripts/test-pb-guard-gh.sh`.
+- Not seen: script files, text that another program sends to a shell (`base64 -d | bash`, a makefile on stdin), programs that call the API themselves, a copy of `gh` under another name. For GitLab posts, a body file changed in the same command is still not seen. Versions 0.24.0 and 0.25.0 are used by other open pull requests. Tests: `scripts/test-pb-guard-gh.sh`.
 
 ## podbay 0.23.3 - 2026-12-22
 - Isolated reviews (`pb-review`, `pb-review-sweep`, both reviews of `pb-fix` batch mode) run as their own headless `claude -p --model opus` process with `CLAUDE_CODE_SUBAGENT_MODEL` unset (new `scripts/pb-isolated-review.sh`), because that variable moved `Agent` reviewers to another model. The report ends with the model that ran; a run that was not Opus does not count.

@@ -16,16 +16,16 @@ Exit 0 on success. Any other exit means the guard blocks a command that names gh
 Not seen: a script file, a program that calls the GitHub API itself (curl, python, node), a copy or link of gh under
 another name, a GitHub action, a variable or alias file set outside the command.
 """
-import itertools
 import os
 import re
+import signal
 import subprocess
 import sys
 
 NO_PUSH = (os.environ.get("PB_NO_PUSH") or "main master develop").split()
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
 KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "time", "coproc", "noglob",
-            "nocorrect", "builtin", "-", "nohup", "setsid"}
+            "nocorrect", "builtin", "-", "nohup", "setsid", "always"}
 WRAPPERS = {"env", "command", "exec", "nice", "ionice", "timeout", "gtimeout", "sudo", "doas", "caffeinate", "stdbuf",
             "arch"}
 # Commands whose arguments are only text or paths: a "gh" among them does not run.
@@ -36,6 +36,8 @@ DATA = {"echo", "printf", "print", "grep", "egrep", "fgrep", "rg", "ag", "ack", 
         "glab", "curl", "brew", "cargo", "export", "local", "declare", "typeset", "readonly", "alias", "hash", "tree"}
 LAUNCH = {"tmux", "ssh", "screen", "script", "watch", "su", "parallel", "entr", "hyperfine", "expect", "xargs"}
 INTERP = re.compile(r"^(python[\d.]*|perl|ruby|node|deno|bun|php|osascript|awk|gawk|swift)$")
+RUNS_GIT = re.compile(r"((system|popen|run|call|check_output|check_call|exec\w*|spawn\w*)\s*[(\"']|shell\s+script|qx)"
+                      r"[\s(\[{\"'`,/]*(?:[\w./-]*/)?git[\s\"',]", re.I)
 RUNS_GH = re.compile(r"(system|popen|run|call|check_output|check_call|exec\w*|spawn\w*|shell\s+script|qx|`)"
                      r"[\s(\[{\"'`,/]*(?:[\w./-]*/)?gh[\s\"',]", re.I)
 
@@ -114,6 +116,7 @@ class Val:
 class Cmd:
     def __init__(self, op, depth):
         self.op, self.depth, self.words, self.docs, self.here, self.raw = op, depth, [], [], [], ""
+        self.outs = []      # the target words of redirects other than <
         self.sub = False
         self.next_op = ""
 
@@ -190,7 +193,7 @@ class Parser:
             if "$(" in name or "`" in name: self.inner(name)
             w.parts.append(("var", name, quoted))
             return j
-        m = re.compile(r"\$([A-Za-z_]\w*|[0-9@*#?!$-])").match(t, i)
+        m = re.compile(r"\$(?:[=~^]+(?=[A-Za-z_]))?([A-Za-z_]\w*|[0-9@*#?!$-])").match(t, i)
         if m:
             w.parts.append(("var", m.group(1), quoted))
             return m.end()
@@ -226,6 +229,7 @@ class Parser:
                 elif r is None: cmd.words.append(w)
                 elif r == "<<":
                     self.waiting.append((cmd, "".join(p[1] for p in w.parts), any(p[2] for p in w.parts)))
+                elif r != "<": cmd.outs.append(w)
             state["w"] = Word()
 
         def end_cmd(op, at):
@@ -294,7 +298,7 @@ class Parser:
             if m:
                 op = "|" if m.group(0) == "|&" else m.group(0)
                 end_cmd(op, i); state["begin"] = i = m.end(); continue
-            m = re.compile(r"[^\s\\'\"$`<>;|&()]+").match(t, i)
+            m = re.compile(r"[^ \t\r\n\\'\"$`<>;|&()]+").match(t, i)
             w.lit(m.group(0)); i = m.end()
         if closer: raise Unreadable("parenthesis")
         end_cmd("\n", n)
@@ -318,7 +322,11 @@ def base(v):
 class Checker:
     def __init__(self, text, cwd):
         self.text, self.cwd, self.found, self.posted, self.vars = text, cwd, [], [], {}
-        self.env_config, self.fed, self.seen = False, False, 0
+        self.env_config, self.seen = False, 0
+        # What earlier parts of this command changed: the branch per checkout, git aliases, tags, git settings, the folder.
+        self.heads, self.aliases, self.newtags, self.cache = {}, {}, set(), {}
+        self.gitconf = self.git_dir = self.pushd = self.viax = False
+        self.writes, self.targets = False, []       # may a part of this command change a body file?
 
     def add(self, kind, msg=""):
         line = kind + ("\t" + " ".join(msg.split()) if msg else "")
@@ -356,6 +364,10 @@ class Checker:
             if kind == "var" and s == "HOME" and "HOME" not in self.vars:
                 cur.val += os.environ.get("HOME", ""); continue
             cur.exp = True
+            z = kind == "var" and re.match(r"^((?:\([^()]*\)|[=~^])+)([A-Za-z_]\w*)$", s)     # zsh: ${=x}, ${(z)x}
+            if z:
+                s = z.group(2)
+                if re.search(r"[=zsf0]", z.group(1)): quoted = False
             known = self.vars.get(s) if kind == "var" and s not in seen else None
             if known is not None:
                 vals = self.expand(known, seen + (s,)) or [Val("")]
@@ -400,6 +412,7 @@ class Checker:
         for c in cmds:
             words = [v for w in c.words for v in self.expand(w)]
             self.handle(words, c, depth)
+            self.redirects(c)
             if fed:
                 if words and base(words[0].val) in ("echo", "printf", "print"):
                     self.code("\n".join(ansi(v.val) for v in words[1:] if not v.val.startswith("-")), depth + 1)
@@ -417,7 +430,7 @@ class Checker:
             v = ws[0].val
             m = re.match(r"([A-Za-z_]\w*)\+?=", v)
             if m:
-                if m.group(1) in ("GH_CONFIG_DIR", "XDG_CONFIG_HOME", "HOME"): self.env_config = True
+                self.assigned(m.group(1), v[m.end():])
                 ws.pop(0); continue
             if v in KEYWORDS: ws.pop(0); continue
             b = base(v)
@@ -426,6 +439,7 @@ class Checker:
             if b == "command" and ws and re.match(r"^-\w*[vV]", ws[0].val): return []
             while ws and (ws[0].val.startswith("-") or (b == "env" and re.match(r"\w+=", ws[0].val))):
                 o = ws.pop(0).val
+                if b == "env" and re.match(r"\w+=", o): self.assigned(*o.split("=", 1))
                 if b == "env" and re.match(r"^(-\w*S|--split-string)", o):
                     text = re.sub(r"^(--split-string=?|-\w*?S)", "", o) + " " + " ".join(x.val for x in ws)
                     self.code(text, 1)
@@ -437,12 +451,50 @@ class Checker:
             if b.endswith("timeout") and ws: ws.pop(0)
         return ws
 
+    def assigned(self, name, value):
+        """A variable that changes where gh or git read their settings, or that holds a command they start."""
+        if name in ("GH_CONFIG_DIR", "XDG_CONFIG_HOME", "HOME"): self.env_config = True
+        if name in ("GIT_DIR", "GIT_COMMON_DIR"): self.git_dir = True
+        if name.startswith("GIT_CONFIG"): self.gitconf = True
+        if RUNS_VAR.search(name): self.starts(value)
+
+    def starts(self, value):
+        """The value of a setting that git or gh runs as a command (an editor, a pager)."""
+        if re.search(r"\s", value): self.code(value.lstrip("!"), 1)
+
+    def redirects(self, c):
+        for w in c.outs:
+            for v in self.expand(w):
+                if re.match(r"^(\d+|-|/dev/(null|stdout|stderr|tty|fd/\d+))$", v.val): continue
+                if v.dyn or v.glob or self.cwd is None: self.writes = True
+                else: self.targets.append(real(self.cwd, v.val))
+
+    def quiet(self, b, ws):
+        """Does this command leave files as they are, so that a body file still has the text that is scanned?"""
+        vals = [v.val for v in ws[1:]]
+        if b in ("gh", "gh.exe"): return not {"download", "clone", "checkout", "co"} & set(vals)
+        if b == "git": return next((x for x in vals if re.match(r"^[a-z]", x)), "") in QUIET_GIT
+        if b in SHELLS or b in (".", "source"):
+            if any(re.match(r"^-[a-zA-Z]*c", x) for x in vals): return True      # its code is walked on its own
+            return bool(vals) and base(vals[0]) in SCANNERS
+        return b in QUIET or b in SCANNERS
+
     def handle(self, words, c, depth, xargs=False):
         self.seen += 1
+        for k in range(1, len(words)):
+            if words[k].val == "always" and words[k - 1].val == "}": self.handle(words[k + 1:], c, depth, xargs)
         ws = self.strip(words)
         if not ws:
             self.plain(words, c); return
         head, b = ws[0], base(ws[0].val)
+        if re.match(r"^git-[a-z]", b):
+            ws = [Val("git"), Val(b[4:])] + ws[1:]; head, b = ws[0], "git"
+        elif head.dyn and len(ws) > 1 and ws[1].val in ("push", "send-pack"): b = "git"
+        if head.dyn:
+            m = re.search(r"\$\{[^{}]*?[-+=](.*)\}", head.val, re.S)      # ${x:-gh pr merge 1}
+            if m and re.search(r"\s", m.group(1)): self.code(m.group(1) + " " + " ".join(v.val for v in ws[1:]), depth + 1)
+        self.viax = xargs
+        if not self.quiet(b, ws): self.writes = True
         if b == "gh" or b == "gh.exe":
             self.gh(ws[1:], xargs); self.docs(c); return
         if b == "git":
@@ -452,6 +504,28 @@ class Checker:
         self.plain(words, c)
         if b == "cd" or b == "pushd":
             if len(ws) > 1: self.cd(ws[1])
+            if b == "pushd": self.pushd = True
+            return
+        if b in ("export", "declare", "typeset", "local", "readonly"):
+            for v in ws[1:]:
+                m = re.match(r"([A-Za-z_]\w*)\+?=", v.val)
+                if m: self.assigned(m.group(1), v.val[m.end():])
+            return
+        if b == "trap":
+            args = [v for v in ws[1:] if v.val != "--"]
+            if args: self.code(args[0].val, depth + 1)
+            return
+        if b in ("alias", "hash"):
+            for v in ws[1:]:
+                x = v.val.partition("=")[2] if b == "alias" else v.val
+                if base(x) in ("gh", "git"):
+                    self.block(f"{b} gives gh or git another name, so the guard cannot follow it. Use the plain command name."); return
+                if b == "alias" and re.search(r"\s", x): self.code(x, depth + 1)
+            return
+        if b in (".", "source"):
+            for d in c.docs: self.code(d, depth + 1)
+            for w in c.here:
+                for v in self.expand(w): self.code(v.val, depth + 1)
             return
         if b in SHELLS:
             rest = ws[1:]
@@ -484,6 +558,10 @@ class Checker:
                 return
 
     def program(self, s):
+        for m in RUNS_GIT.finditer(s):
+            tail = re.split(r"[)\n;]", s[m.end() - 1:m.end() + 300])[0]
+            self.viax = False
+            self.git([Val(x) for x in re.sub(r"[\"'`,()\[\]{}]+", " ", tail).split()], Cmd("", 1), 1, [])
         for m in RUNS_GH.finditer(s):
             tail = s[m.end() - 1:m.end() + 300]
             ws = [Val(x) for x in re.sub(r"[\"'`,()\[\]{};]+", " ", tail).split()]
@@ -579,7 +657,7 @@ class Checker:
                 for line in r.stdout.splitlines():
                     k, _, v = line.partition(":")
                     if k.strip() == name: exp = v.strip().strip("'\"") if v.strip()[:1] in "'\"" else v.strip()
-            except Exception: exp = None
+            except (OSError, ValueError, subprocess.SubprocessError): exp = None
         if exp is None:
             self.block(f"gh {name} is not a gh command the guard knows (an extension, or an alias it cannot read). Use the plain gh command.")
             return
@@ -594,6 +672,7 @@ class Checker:
         key = f"{group} {sub}"
         fl, pos = self.flags(ws, key)
         names = {n for n, _ in fl}
+        if key == "pr checkout": self.set_head(self.cwd, None)
         if key == "pr merge":
             self.block("gh pr merge is never allowed for a session, also not with --auto, --admin or --disable-auto (Gate 2: a person merges). " + HAND); return
         if key == "pr ready":
@@ -741,11 +820,69 @@ class Checker:
 
     # --- git push
     def git_out(self, d, *args):
-        try: return subprocess.run(["git", "-C", d, *args], capture_output=True, text=True, timeout=5).stdout.strip()
-        except Exception: return ""
+        k = (d,) + args
+        if k not in self.cache:
+            try: self.cache[k] = subprocess.run(["git", "-C", d, *args], capture_output=True, text=True, timeout=5).stdout.strip()
+            except (OSError, ValueError, subprocess.SubprocessError): self.cache[k] = ""
+        return self.cache[k]
+
+    # --- git commands that change what a later push in the same command sends
+    def top(self, d): return d and (self.git_out(d, "rev-parse", "--show-toplevel") or d)
+
+    def head(self, d):
+        """The branch after the earlier parts of this command. None: not known."""
+        t = self.top(d)
+        if t in self.heads: return self.heads[t]
+        return self.git_out(d, "symbolic-ref", "--short", "-q", "HEAD") if d else None
+
+    def set_head(self, d, name):
+        t = self.top(d)
+        if d and name and name == self.git_out(d, "symbolic-ref", "--short", "-q", "HEAD"): self.heads.pop(t, None)
+        else: self.heads[t] = name
+
+    def checkout(self, d, args):
+        pos, new, track, i = [], None, False, 0
+        while i < len(args):
+            v = args[i]; i += 1
+            m = re.match(r"^(?:-[a-zA-Z]*?[bBcC]|--orphan|--create|--force-create)=?(.*)$", v.val)
+            if m:
+                if m.group(1): new = v.cut(m.group(1))
+                elif i < len(args): new = args[i]; i += 1
+                continue
+            if v.val == "--":
+                if i < len(args) and not new: return        # files, not a branch
+                continue
+            if v.val in ("-d", "--detach"): return
+            if v.val.startswith("-t") or v.val.startswith("--track"): track = True; continue
+            if v.val.startswith("-") and v.val != "-": continue
+            pos.append(v)
+        if new: self.set_head(d, None if new.dyn else new.val); return
+        if len(pos) != 1: return
+        x = pos[0].val
+        if pos[0].dyn or x == "-" or "@{" in x: self.set_head(d, None); return
+        if track: x = x.partition("/")[2] or x
+        if x in NO_PUSH or d is None or self.git_out(d, "show-ref", "--verify", "refs/heads/" + x) \
+                or self.git_out(d, "for-each-ref", "refs/remotes/*/" + x): self.set_head(d, x)
+
+    def config(self, args, depth):
+        pos, i = [], 0
+        while i < len(args):
+            v = args[i].val; i += 1
+            if re.match(r"^(--get|--list|-l$|--unset|--remove|--rename|--edit|-e$)", v): return
+            if v in ("-f", "--file", "--type", "--blob", "--comment", "--value"): i += 1; continue
+            if not v.startswith("-"): pos.append(v)
+        if pos[:1] == ["set"]: pos.pop(0)
+        if len(pos) < 2 or "." not in pos[0]: return
+        k, v = pos[0].lower(), pos[1]
+        if k.startswith("alias."):
+            self.aliases[k[6:]] = v
+            if v.startswith("!"): self.code(v[1:], depth + 1)
+            elif re.search(r"\s", v): self.git([Val(x) for x in v.split()], Cmd("", 1), depth + 1, [])
+        elif RUNS_KEY.search(k): self.starts(v)
+        elif re.match(r"(push|remote|include|includeif)\.|branch\..*\.(remote|merge|pushremote)$", k): self.gitconf = True
 
     def git(self, ws, c, depth, words, hops=0):
-        d, conf, i = self.cwd, [], 0
+        d, conf, i, gdir = self.cwd, [], 0, self.git_dir
         while i < len(ws) and ws[i].val.startswith("-"):
             v = ws[i].val
             if v == "-C" and i + 1 < len(ws):
@@ -753,9 +890,11 @@ class Checker:
                 d = None if p.dyn or (d is None and not os.path.isabs(p.val)) else os.path.join(d or "/", os.path.expanduser(p.val))
                 i += 2
             elif v in ("-c", "--config-env") and i + 1 < len(ws): conf.append(ws[i + 1].val); i += 2
-            elif v in ("--git-dir", "--work-tree", "--namespace", "--exec-path"): i += 2
-            else: i += 1
+            elif v in ("--git-dir", "--work-tree", "--namespace"): gdir = gdir or v == "--git-dir"; i += 2
+            else: gdir = gdir or v.startswith("--git-dir="); i += 1
+        if gdir: d = None
         for k in conf:
+            if RUNS_KEY.search(k.partition("=")[0]): self.starts(k.partition("=")[2])
             m = re.match(r"alias\.[^=]+=(.*)$", k, re.S | re.I)
             if m and m.group(1).startswith("!"): self.code(m.group(1)[1:], depth + 1)
             elif m and re.search(r"push", m.group(1)): self.block("A git alias made in the command hides a push. Write git push out in full.")
@@ -767,17 +906,30 @@ class Checker:
             self.later(args, c, depth, False); return
         if sub == "send-pack":
             self.block("git send-pack pushes past the push rules. Use git push -u origin <branch>."); return
+        named = [v.val for v in args if not v.val.startswith("-")]
+        if sub in ("checkout", "switch"): self.checkout(d, args)
+        elif sub == "branch" and named and any(re.match(r"^(-[a-zA-Z]*[mM]|--move)", v.val) for v in args):
+            if len(named) == 1 or named[0] == self.head(d): self.set_head(d, named[-1])
+        elif sub == "symbolic-ref" and named[:1] == ["HEAD"] and len(named) > 1:
+            self.set_head(d, re.sub(r"^refs/heads/", "", named[1]))
+        elif sub == "config": self.config(args, depth)
+        elif sub == "remote" and any("mirror" in v.val for v in args): self.gitconf = True
+        elif sub in ("tag", "update-ref"):
+            self.newtags |= {re.sub(r"^refs/tags/", "", x) for x in named if sub == "tag" or x.startswith("refs/tags/")}
         if sub != "push":
-            if hops < 3 and d and re.match(r"^[a-z][\w-]*$", sub) and sub not in GIT_KNOWN:
-                exp = self.git_out(d, "config", "--get", "alias." + sub)
+            if hops < 3 and re.match(r"^[a-zA-Z][\w-]*$", sub) and sub not in GIT_KNOWN:
+                exp = self.aliases.get(sub.lower()) or (self.git_out(d, "config", "--get", "alias." + sub) if d else "")
                 if exp.startswith("!"): self.code(exp[1:] + " " + " ".join(v.val for v in args), depth + 1)
                 elif re.search(r"\bpush\b", exp): self.git([Val(x) for x in exp.split()] + args, c, depth + 1, words, hops + 1)
             return
-        self.push(args, d, conf, c, depth + hops, words)
+        self.push(args, d, conf, c, depth + hops, gdir or self.pushd)
 
-    def push(self, args, d, conf, c, depth, words):
+    def push(self, args, d, conf, c, depth, odd):
         route = "Push one named branch (git push -u origin <branch>)."
         notag = "A session never pushes a tag (--tags, --follow-tags, refs/tags/..., tag <name>): the person who makes the release tags it. " + route
+        if self.viax: self.block("xargs gives git push its branch, so the guard cannot read it. " + route); return
+        if self.gitconf:
+            self.block("This command changes git settings that decide what a push sends, and then pushes. Run the push in its own command: git push -u origin <branch>."); return
         pos, i, nofollow, delete = [], 0, False, False
         while i < len(args):
             v = args[i].val; i += 1
@@ -805,6 +957,11 @@ class Checker:
                 self.block("The remote is set up as a mirror, so a push sends every branch and tag. A person changes that setting first."); return
             if not refs and (self.git_out(d, "config", "--get-all", f"remote.{remote}.push") or self.git_out(d, "config", "--get", "push.default") == "matching"):
                 self.block("This checkout's settings make a plain git push send other branches too. Name the branch: git push -u origin <branch>."); return
+            if not refs and self.git_out(d, "config", "--get", "push.default") in ("upstream", "tracking"):
+                cur = self.head(d)
+                goal = self.git_out(d, "config", "--get", f"branch.{cur}.merge").replace("refs/heads/", "", 1)
+                if goal and goal != cur and (goal in NO_PUSH or "*" in NO_PUSH):
+                    self.block(f"This branch is set to push to {goal} (push.default is upstream). Name the branch: git push -u origin HEAD."); return
         dests, current = [], not refs
         for k, r in enumerate(refs):
             v = r.val
@@ -813,6 +970,7 @@ class Checker:
             src, colon, dst = v.partition(":")
             dst = dst if colon else src
             if v == "tag" or re.match(r"^(refs/)?tags/", src) or re.match(r"^(refs/)?tags/", dst): self.block(notag); return
+            if src in self.newtags and not (d and self.git_out(d, "show-ref", "--verify", "refs/heads/" + src)): self.block(notag); return
             if "*" in v or v == ":": self.block("git push with a wildcard or matching refspec can push main, develop or tags and is never allowed. " + route); return
             if d and not colon and v not in ("HEAD", "@") or delete:
                 name = v.rsplit("heads/", 1)[-1]
@@ -825,10 +983,14 @@ class Checker:
         # read (inside bash -c or $( ), another path to git, a variable, a line break) has no exception.
         raw = re.sub(r"\d*[<>]&\d|&>>?", " ", c.raw).replace("${HOME}", "~").replace("$HOME", "~")
         plain = depth == 0 and not c.sub and re.search(r"(^|\s)git\s+(.*\s)?push(\s|$)", raw) and not re.search(r"[\n\\$;&|`{]", raw)
-        if plain: return
+        moved = self.top(d) in self.heads
+        if plain and not (current and (moved or odd)): return
         if current:
-            head = self.git_out(d, "symbolic-ref", "--short", "-q", "HEAD") if d else None
-            if head is None: self.block("git push of the current branch from a folder the guard cannot read. Name the branch: git push -u origin <branch>."); return
+            head = self.head(d)
+            if head is None: self.block("git push of the current branch, but the guard cannot read the branch or cannot tell which one it is here. Name the branch: git push -u origin <branch>, or run the push in its own command."); return
+            if moved and (head in NO_PUSH or "*" in NO_PUSH):
+                self.block(f"This command changes to {head} and then pushes the current branch, and git push to {head} is never allowed (Gate 2: a person merges). Push your own branch by name. "
+                           f"Where {head} may be pushed (the PB_KIT_REPO notes repository), run git push origin HEAD:{head} in its own command."); return
             dests.append(head)
         for x in dests:
             if x in NO_PUSH or "*" in NO_PUSH:
@@ -843,10 +1005,30 @@ revert rm shortlog show show-ref sparse-checkout stash status switch symbolic-re
 worktree write-tree""".split())
 
 
+# Variables and git settings that hold a command which git or gh starts.
+RUNS_VAR = re.compile(r"(EDITOR|PAGER|BROWSER|ASKPASS|SSH_COMMAND|GIT_SSH|PROMPT_COMMAND|EXTERNAL_DIFF)$")
+RUNS_KEY = re.compile(r"(editor|pager|browser|sshcommand|fsmonitor|askpass|textconv|helper|external|cmd|command|driver)$", re.I)
+# Commands that change no file: only these may stand in one command with gh and a body file.
+SCANNERS = {"publish-check.sh", "private-ref-check.sh"}
+QUIET_GIT = set("add commit push status log diff show rev-parse branch fetch config remote ls-files symbolic-ref tag".split())
+QUIET = set("""cd pushd popd echo printf print cat head tail ls wc grep egrep fgrep rg jq cut tr test [ [[ true false : sleep date
+export local declare typeset readonly set shopt unset return exit wait pwd basename dirname shasum md5 stat file diff cmp which
+type for case select in esac done fi break continue eval trap alias hash less more""".split())
+
+
+def real(cwd, p): return os.path.realpath(os.path.join(cwd, os.path.expanduser(p))).lower()
+
+
 def brace(s):
-    m = re.search(r"\{([^{}]*,[^{}]*)\}", s)
-    if not m: return [s]
-    return list(itertools.chain.from_iterable(brace(s[:m.start()] + x + s[m.end():]) for x in m.group(1).split(",")))
+    """The words of a brace list. A list of more than 256 words is not read."""
+    todo, out = [s], []
+    while todo:
+        x = todo.pop(0)
+        m = re.search(r"\{([^{}]*,[^{}]*)\}", x)
+        if m: todo += [x[:m.start()] + y + x[m.end():] for y in m.group(1).split(",")]
+        else: out.append(x)
+        if len(todo) + len(out) > 256: raise Unreadable("brace list")
+    return out
 
 
 def clean(e):
@@ -862,14 +1044,25 @@ def clean(e):
     return re.sub(r"^api/(v3/)?", "", p)
 
 
+def too_long(*_): raise Unreadable("time")
+
+
 def main():
     with open(sys.argv[1], encoding="utf-8", errors="surrogateescape") as f: text = f.read()
     c = Checker(text, sys.argv[3] or None)
+    signal.signal(signal.SIGALRM, too_long)
+    signal.setitimer(signal.ITIMER_REAL, 30)
     try: c.code(text, 0)
-    except (Unreadable, RecursionError):
-        if not re.search(r"(^|[^\w.-])(gh\s+[a-z]|git\s.*push)", text): return
+    except Exception as e:      # also a fault in this reader: a command that names gh or a push must not pass unread
+        names = r"(^|[^\w.-])(gh\s+[a-z]|git\s.*push)" if isinstance(e, (Unreadable, RecursionError)) else r"\bgh\b|push"
+        if not re.search(names, re.sub(r"[\\'\"]", "", text)): return
         c.found = []
-        c.block("The guard cannot read this command (an unclosed quote or bracket?), and it names gh or git push. Write long text to a file and run the gh or git command on its own.")
+        c.block("The guard cannot read this command (an unclosed quote or bracket, or a very long list?), and it names gh or git push. Write long text to a file and run the gh or git command on its own.")
+    finally: signal.setitimer(signal.ITIMER_REAL, 0)
+    bodies = [x[5:] for x in c.found if x.startswith("BODY\t")]
+    if bodies and (c.writes or any(real("/", x) in c.targets for x in bodies)):
+        c.block("This command may change the body file before gh reads it, so its text cannot be scanned. Write the file in a command of its own, "
+                "then run gh (only cd, git add, commit and push, and reading commands may stand beside it).")
     if "POST" in c.found:
         with open(sys.argv[2], "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write("\n".join(t for _, t in c.posted if t.strip()) + "\n")
